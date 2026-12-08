@@ -1,0 +1,323 @@
+// Fluxo completo do CLI num projeto falso, rodando o ship como processo (como
+// o pipeline faz).
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+const _pubspec = '''
+name: demo
+description: app de teste
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.0
+
+flutter:
+  uses-material-design: true
+''';
+
+const _cmake = '''
+cmake_minimum_required(VERSION 3.14)
+project(demo LANGUAGES CXX)
+set(BINARY_NAME "demo")
+add_definitions(-DUNICODE -D_UNICODE)
+''';
+
+const _mainCpp = '''
+#include <flutter/dart_project.h>
+#include <windows.h>
+
+int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
+                      _In_ wchar_t *command_line, _In_ int show_command) {
+  FlutterWindow window(project);
+  if (!window.Create(L"demo", origin, size)) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+''';
+
+void main() {
+  final shipBin = p.absolute('bin', 'ship.dart');
+  late Directory dir;
+
+  Future<ProcessResult> ship(List<String> args, {Map<String, String>? env}) =>
+      Process.run(Platform.resolvedExecutable, [shipBin, ...args],
+          workingDirectory: dir.path,
+          environment: env,
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8);
+
+  String read(String rel) => File(p.join(dir.path, rel)).readAsStringSync();
+  bool exists(String rel) => File(p.join(dir.path, rel)).existsSync();
+
+  void git(List<String> args) {
+    final r = Process.runSync('git', args, workingDirectory: dir.path);
+    if (r.exitCode != 0) throw StateError('git ${args.join(' ')}: ${r.stderr}');
+  }
+
+  setUpAll(() async {
+    dir = await Directory.systemTemp.createTemp('ship_cli_');
+    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync(_pubspec);
+    File(p.join(dir.path, 'windows', 'CMakeLists.txt'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(_cmake);
+    File(p.join(dir.path, 'windows', 'runner', 'main.cpp'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(_mainCpp);
+    git(['init', '-q']);
+    git(['remote', 'add', 'origin', 'https://github.com/dono/demo.git']);
+  });
+
+  tearDownAll(() => dir.delete(recursive: true));
+
+  test('init detecta o projeto e cria o ship.yaml', () async {
+    final r = await ship([
+      'init',
+      '--yes',
+      '--name',
+      'Demo App',
+      '--kit-git',
+      'https://github.com/dono/flutter-ship-kit.git',
+      '--flutter-version',
+      '3.41.4',
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    final yaml = read('ship.yaml');
+    expect(yaml, contains('id: com.dono.demo'));
+    expect(yaml, contains('binary: demo'));
+    expect(yaml, contains('state: provider'));
+    expect(yaml, contains('mutex: DemoApp.SingleInstance'));
+
+    // de novo: não mexe
+    final again = await ship(['init', '--yes']);
+    expect(again.stdout, contains('já existe'));
+  });
+
+  test('add release gera e ajusta; rodar de novo não muda nada', () async {
+    final dry = await ship(['add', 'release', '--dry-run']);
+    expect(dry.exitCode, 0, reason: '${dry.stdout}${dry.stderr}');
+    expect(exists('installer/setup.iss'), isFalse);
+
+    final r = await ship(['add', 'release']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    for (final f in [
+      '.github/workflows/release.yml',
+      'installer/setup.iss',
+      'installer/build_installer.ps1',
+      'release-notes/_modelo.json',
+      'release-notes/README.md',
+      'assets/update/public_keys.json',
+      '.ship/generated.json',
+    ]) {
+      expect(exists(f), isTrue, reason: f);
+    }
+    expect(
+        read('.github/workflows/release.yml'),
+        contains(
+            'dono/flutter-ship-kit/.github/workflows/windows-release.yml@v0.1.0'));
+    final iss = read('installer/setup.iss');
+    expect(iss, contains('#define AppExeName "demo.exe"'));
+    expect(iss, contains('\r\n'));
+    expect(
+        read('windows/runner/main.cpp'), contains('L"DemoApp.SingleInstance"'));
+    expect(read('pubspec.yaml'), contains('assets/update/public_keys.json'));
+    expect(read('pubspec.yaml'), contains('packages/ship'));
+    expect(read('.gitignore'), contains('/chave-assinatura*.txt'));
+
+    final again = await ship(['add', 'release']);
+    expect(again.exitCode, 0);
+    expect(again.stdout, isNot(contains('criado')));
+    expect(again.stdout, isNot(contains('alterado')));
+  });
+
+  test('add updater gera a integração do provider', () async {
+    final r = await ship(['add', 'updater']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(read('lib/app_update/app_update.dart'),
+        contains("const kUpdateAppId = 'com.dono.demo';"));
+    expect(exists('lib/app_update/app_update_provider.dart'), isTrue);
+    expect(read('pubspec.yaml'), contains('packages/desktop_updater_flutter'));
+    expect(r.stdout, contains('package:demo/app_update/app_update.dart'));
+    expect(read('lib/app_update/app_update.dart'),
+        contains('criteria: criteriosDeAceite'));
+    expect(read('lib/app_update/criterios.dart'),
+        contains('// ship:novos-criterios'));
+  });
+
+  test('add criterion insere acima da marca; recusa repetido e id inválido',
+      () async {
+    const id = "id: 'impressora_livre'";
+    final dry =
+        await ship(['add', 'criterion', 'impressora_livre', '--dry-run']);
+    expect(dry.exitCode, 0, reason: '${dry.stdout}${dry.stderr}');
+    expect(read('lib/app_update/criterios.dart'), isNot(contains(id)));
+
+    // o exemplo comentado (fila_vazia) não conta como repetido
+    final r = await ship([
+      'add',
+      'criterion',
+      'impressora_livre',
+      '--label',
+      "Impressora d'etiquetas livre"
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    final second = await ship(['add', 'criterion', 'fila_vazia']);
+    expect(second.exitCode, 0, reason: '${second.stdout}${second.stderr}');
+    final text = read('lib/app_update/criterios.dart');
+    expect(text, contains(id));
+    expect(text, contains(r"label: 'Impressora d\'etiquetas livre'"));
+    expect(text.indexOf(id),
+        lessThan(text.indexOf("  UpdateCriterion(\n    id: 'fila_vazia'")));
+    expect(text.indexOf(id), lessThan(text.indexOf('// ship:novos-criterios')));
+
+    final again = await ship(['add', 'criterion', 'impressora_livre']);
+    expect(again.exitCode, 1);
+    expect(again.stderr, contains('já existe'));
+
+    final bad = await ship(['add', 'criterion', 'Fila-Vazia']);
+    expect(bad.exitCode, 64);
+
+    // o add updater de novo não mexe no criterios.dart do projeto
+    final upd = await ship(['add', 'updater', '--force']);
+    expect(upd.exitCode, 0);
+    expect(read('lib/app_update/criterios.dart'), contains(id));
+  });
+
+  test('doctor acusa a falta de chave', () async {
+    final r = await ship(['doctor']);
+    expect(r.exitCode, 1);
+    expect(r.stdout, contains('ship keygen'));
+  });
+
+  late String privateKey;
+  late String publicKey;
+
+  test('keygen: pública no projeto, privada só no .txt ignorado pelo git',
+      () async {
+    final r = await ship(['keygen']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    final keys =
+        (jsonDecode(read('assets/update/public_keys.json'))['keys'] as List)
+            .cast<String>();
+    expect(keys, hasLength(1));
+    publicKey = keys.single;
+
+    final backup = read('chave-assinatura.local.txt');
+    privateKey =
+        RegExp(r'PRIVADA[^\n]*\n([A-Za-z0-9+/=]{44})').firstMatch(backup)![1]!;
+    expect(backup, contains(publicKey));
+    expect('${r.stdout}${r.stderr}', isNot(contains(privateKey)));
+    expect('${r.stdout}', contains(publicKey));
+
+    // já tem chave: exige escolher --replace ou --add
+    final again = await ship(['keygen']);
+    expect(again.exitCode, 1);
+    expect(again.stderr, contains('--replace'));
+  });
+
+  test('keygen recusa gravar a privada num arquivo que o git veria', () async {
+    final r = await ship(['keygen', '--add', '--backup', 'segredo.txt']);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('.gitignore'));
+    expect(exists('segredo.txt'), isFalse);
+  });
+
+  test('prepare, check-notes, manifest, sign e verify', () async {
+    final prep = await ship(['prepare', '1.0.1']);
+    expect(prep.exitCode, 0, reason: '${prep.stdout}${prep.stderr}');
+    expect(read('pubspec.yaml'), contains('version: 1.0.1+2'));
+    expect(exists('release-notes/1.0.1.json'), isTrue);
+    expect(prep.stdout, contains('git tag v1.0.1'));
+
+    expect((await ship(['prepare', '1.0.0'])).exitCode, 1); // versão menor
+
+    final notes = await ship(['check-notes', '1.0.1']);
+    expect(notes.exitCode, 0, reason: '${notes.stdout}${notes.stderr}');
+
+    File(p.join(dir.path, 'dist', 'DemoApp-Setup-1.0.1.exe'))
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(List.generate(1000, (i) => i % 256));
+    final m = await ship([
+      'manifest',
+      '--version',
+      '1.0.1',
+      '--build',
+      '2',
+      '--installer-x64',
+      'dist/DemoApp-Setup-1.0.1.exe',
+      '--dist-repo',
+      'dono/demo-dist',
+    ]);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    final manifest = jsonDecode(read('dist/version.json'));
+    expect(manifest['app_id'], 'com.dono.demo');
+    expect(manifest['installers']['x64']['url'],
+        'https://github.com/dono/demo-dist/releases/download/v1.0.1/DemoApp-Setup-1.0.1.exe');
+
+    final noKey = await ship(['sign']);
+    expect(noKey.exitCode, 1);
+    expect(noKey.stderr, contains('UPDATE_SIGNING_KEY ausente'));
+
+    final wrong = await ship(['sign'],
+        env: {'UPDATE_SIGNING_KEY': base64.encode(List.filled(32, 7))});
+    expect(wrong.exitCode, 1);
+    expect(wrong.stderr, contains('NÃO é par'));
+
+    final s = await ship(['sign'], env: {'UPDATE_SIGNING_KEY': privateKey});
+    expect(s.exitCode, 0, reason: '${s.stdout}${s.stderr}');
+    expect('${s.stdout}${s.stderr}', isNot(contains(privateKey)));
+    final v = await ship(['verify']);
+    expect(v.exitCode, 0, reason: '${v.stdout}${v.stderr}');
+
+    final pub =
+        await ship(['public-key'], env: {'UPDATE_SIGNING_KEY': privateKey});
+    expect('${pub.stdout}'.trim(), publicKey);
+  });
+
+  test('ci-check: confere e exporta; recusa com tudo listado', () async {
+    final outFile = p.join(dir.path, 'gh_output.txt');
+    final ok = await ship([
+      'ci-check',
+      '--tag',
+      'v1.0.1',
+      '--dist-repo',
+      'dono/demo-dist',
+      '--github-output',
+      outFile,
+    ]);
+    expect(ok.exitCode, 0, reason: '${ok.stdout}${ok.stderr}');
+    final out = File(outFile).readAsStringSync();
+    expect(out, contains('version=1.0.1\n'));
+    expect(out, contains('build=2\n'));
+    expect(out, contains('setup=DemoApp-Setup-1.0.1.exe\n'));
+
+    final bad = await ship(['ci-check', '--tag', 'v1.0.2', '--dist-repo', '']);
+    expect(bad.exitCode, 1);
+    expect(bad.stderr, contains('diferente do pubspec'));
+    expect(bad.stderr, contains('VARIÁVEL'));
+    expect(bad.stderr, contains('faltou release-notes/1.0.2.json'));
+  });
+
+  test('doctor passa (com aviso para guardar a chave)', () async {
+    final r = await ship(['doctor']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(r.stdout, contains('chave-assinatura.local.txt está no projeto'));
+  });
+
+  test('editar um gerado: o ship mantém e avisa', () async {
+    final f = File(p.join(dir.path, 'installer', 'build_installer.ps1'));
+    f.writeAsStringSync('${f.readAsStringSync()}\n# minha mudança\n');
+    final r = await ship(['add', 'release']);
+    expect(r.exitCode, 0);
+    expect(r.stdout, contains('mantido     installer/build_installer.ps1'));
+    expect(f.readAsStringSync(), contains('minha mudança'));
+  });
+}

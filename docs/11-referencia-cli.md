@@ -1,0 +1,180 @@
+# 11. Referência do CLI (`ship`)
+
+```
+ship <comando> [opções]
+dart run ship:ship <comando> [opções]     # dentro do projeto (mesma versão do pipeline)
+ship <comando> --help                     # ajuda de cada comando
+```
+
+**Opções comuns:** `--root <pasta>` (raiz do projeto; padrão: pasta atual).
+Comandos que gravam aceitam `--dry-run` (mostra sem gravar) e `--force`
+(sobrescreve gerados que você editou, guardando `.bak`).
+
+**Códigos de saída:** `0` ok · `1` erro esperado (mensagem `ERRO:` no stderr,
+sem stack trace) · `64` uso errado (opção faltando/inválida).
+
+**Segredos:** só `UPDATE_SIGNING_KEY`, sempre por variável de ambiente.
+Nenhum comando imprime a chave privada.
+
+---
+
+## init
+
+Cria o `ship.yaml` detectando o projeto.
+
+| Entrada | Descrição |
+|---|---|
+| `--name`, `--id`, `--publisher` | nome exibido, app_id, publicador |
+| `--state` | `mobx` \| `getx` \| `bloc` \| `provider` \| `none` |
+| `--language` | idioma do instalador |
+| `--flutter-version` | versão do Flutter no CI |
+| `--kit-git`, `--kit-ref` | repositório e tag do kit |
+| `--yes` / `-y` | não pergunta: usa opções e padrões |
+| lê | `pubspec.yaml` (nome, versão, dependências), `windows/CMakeLists.txt` (`BINARY_NAME`), `git remote origin`, `flutter --version` |
+
+| Saída | |
+|---|---|
+| cria | `ship.yaml` (nunca sobrescreve; se existir, avisa e sai com 0) |
+| gera | `windows.installer_guid` aleatório, `windows.mutex` = `<Nome>.SingleInstance` |
+| recusa | valores inválidos (não grava nada e lista os erros) |
+
+## add release
+
+Instalador, pipeline, notas, chaves e ajustes no runner Windows.
+
+| Entrada | `ship.yaml` (todo), `pubspec.yaml`, `windows/`, `git` (branch padrão) |
+|---|---|
+| Cria/atualiza | `.github/workflows/release.yml`, `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
+| Só cria | `release-notes/_modelo.json`, `release-notes/README.md`, `assets/update/public_keys.json` |
+| Altera | `pubspec.yaml` (dev_dependency `ship`, asset das chaves), `windows/runner/main.cpp` (mutex), `windows/CMakeLists.txt` (só com `webview_windows`), `.gitignore` |
+| Avisa | `app.binary` ≠ `BINARY_NAME`; `main.cpp` com outro mutex; arquivo editado mantido |
+| Erro | `ship.yaml` inválido; `kit.git` fora do GitHub; não é projeto Flutter |
+
+Detalhes de cada arquivo: [08-referencia-arquivos.md](08-referencia-arquivos.md).
+
+## add updater
+
+Integração no app para `updater.state`.
+
+| Entrada | `ship.yaml` (`app`, `updater`, `release.public_keys`, `kit`), `pubspec.yaml` |
+|---|---|
+| Cria/atualiza | `<updater.dir>/app_update.dart` e o arquivo da gerência de estado |
+| Cria (só se não existir) | `<updater.dir>/criterios.dart` |
+| Altera | `pubspec.yaml` (dependência `desktop_updater_flutter`, asset das chaves) |
+| Imprime | o trecho para o `main.dart` (o ship não edita o seu) |
+| Avisa | pacote da gerência de estado ausente no pubspec |
+
+## add criterion `<id>`
+
+Esqueleto de critério de aceite em `<updater.dir>/criterios.dart`
+([doc 12](12-criterios-de-aceite.md)).
+
+| Entrada | Descrição |
+|---|---|
+| `<id>` | minúsculas, números e `_`, começando por letra (ex.: `fila_vazia`) |
+| `--label "Texto"` | texto no modal (padrão `TODO: <id>`) |
+| `--dry-run` | mostra o que faria |
+
+| Saída | |
+|---|---|
+| altera | `criterios.dart`: insere o esqueleto acima de `// ship:novos-criterios`, mantendo CRLF/LF |
+| sem a marca | avisa e imprime o trecho para colar (código 0) |
+| Erro 1 | `criterios.dart` não existe (rode `ship add updater`); id já usado (linhas comentadas não contam) |
+| Erro 64 | id inválido ou ausente |
+
+## keygen
+
+Novo par Ed25519.
+
+| Entrada | Descrição |
+|---|---|
+| `--replace` | troca todas as públicas pela nova |
+| `--add` | acrescenta a nova (rotação) |
+| `--backup <arquivo>` | onde gravar o par (padrão `chave-assinatura.local.txt`) |
+| `--[no-]clipboard` | copiar a privada para a área de transferência (padrão: sim, se houver terminal) |
+
+| Saída | |
+|---|---|
+| altera | `release.public_keys` (lista `keys`) |
+| cria/sobrescreve | o `--backup` com pública e **privada** |
+| área de transferência | a privada; espera Enter e limpa |
+| terminal | só a pública |
+| Erro | lista não vazia sem `--add`/`--replace`; `--backup` dentro do projeto e não ignorado pelo git; git ausente com backup dentro do projeto |
+
+## doctor
+
+Confere tudo; não grava nada.
+
+| Confere | |
+|---|---|
+| configuração | `ship.yaml`, `version: X.Y.Z+N` |
+| Windows | pasta, `BINARY_NAME`, mutex no `main.cpp`, definição de coroutine (com `webview_windows`) |
+| instalador | `AppId` e mutex do `setup.iss` iguais ao `ship.yaml`; `.ps1` com exatamente 1 BOM |
+| pipeline | `release.yml` existe e usa o `kit.ref` |
+| chaves | ≥ 1 pública válida; com `UPDATE_SIGNING_KEY` definida, se é par |
+| pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência |
+| notas | modelo e notas da versão atual |
+| git | remote; nenhum `chave-assinatura*`/`*.private` versionado; `.txt` da chave esquecido no projeto; `.gitignore` |
+
+Saída: `[ok]`, `[!]` (aviso), `[ERRO]` com `→ correção`. Código `1` se houver erro.
+
+## prepare `X.Y.Z`
+
+| Entrada | `X.Y.Z` (sem `v`), `--build N` (padrão: atual + 1), `--dry-run` |
+|---|---|
+| Altera | `pubspec.yaml` → `version: X.Y.Z+N` |
+| Só cria | `release-notes/X.Y.Z.json` (do `_modelo.json`) |
+| Imprime | os comandos de commit e tag (não os executa) |
+| Erro | versão menor que a atual; build não maior que o atual |
+
+## check-notes `X.Y.Z`
+
+Valida `release-notes/X.Y.Z.json`: `urgency`, `auto_open` (booleano),
+`notes` (lista não vazia), `warnings` (`level` + `text`),
+`min_supported_version` (≤ versão), sem campos desconhecidos. Lista todos os
+erros.
+
+## manifest
+
+| Entrada | Descrição |
+|---|---|
+| `--version X.Y.Z`, `--build N` | versão |
+| `--installer-x64 <arquivo>` | instalador (calcula tamanho e SHA-256) |
+| `--dist-repo DONO/NOME` | monta a URL `https://github.com/DONO/NOME/releases/download/vX.Y.Z/<arquivo>` |
+| `--out` | padrão `dist/version.json` |
+| lê | `app.id`, `release.channel`, `release-notes/X.Y.Z.json` |
+
+Saída: `version.json` (JSON indentado + `\n`; esses bytes exatos são assinados).
+
+## sign
+
+| Entrada | `UPDATE_SIGNING_KEY` (ambiente), `--manifest` (padrão `dist/version.json`), `release.public_keys` |
+|---|---|
+| Saída | `<manifesto>.sig` (base64); imprime a pública usada |
+| Erro | variável ausente/inválida; **chave não é par de nenhuma pública do projeto** (os apps rejeitariam) |
+
+## verify
+
+| Entrada | `--manifest`, `--keys` (padrão `release.public_keys`) |
+|---|---|
+| Saída | `Assinatura OK` ou erro `ASSINATURA INVÁLIDA` (mesma verificação do app) |
+
+## public-key
+
+Imprime **só** a pública da privada em `UPDATE_SIGNING_KEY`. Para conferir
+qual chave está num secret sem expô-la.
+
+## ci-check
+
+Primeiro passo do pipeline (rode local para simular).
+
+| Entrada | Descrição |
+|---|---|
+| `--tag vX.Y.Z` | `github.ref_name` |
+| `--dist-repo` | `vars.UPDATE_DIST_REPO` |
+| `--default-branch` | se informado, exige a tag num commit dessa branch (`git merge-base`) |
+| `--github-output <arquivo>` | onde escrever as saídas (`$GITHUB_OUTPUT`) |
+
+| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas — **todos os erros de uma vez** |
+|---|---|
+| Saídas | `version`, `build`, `setup`, `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |

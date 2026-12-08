@@ -1,0 +1,43 @@
+# Testes do próprio kit (não é usado pelos projetos).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+
+      - name: desktop_updater
+        working-directory: packages/desktop_updater
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart test
+
+      - name: desktop_updater_flutter
+        working-directory: packages/desktop_updater_flutter
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: ship
+        working-directory: packages/ship
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart test

@@ -1,0 +1,496 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:args/command_runner.dart';
+import 'package:pub_semver/pub_semver.dart';
+
+import '../config.dart';
+import '../patches.dart';
+import '../project.dart';
+import '../templates/project.dart';
+import '../templates/render.dart';
+import '../templates/updater.dart';
+import '../templates/windows.dart';
+import '../version.dart';
+import '../writer.dart';
+import 'base.dart';
+
+mixin _Writes on ShipCommand {
+  void addWriteFlags() {
+    argParser
+      ..addFlag('dry-run',
+          negatable: false, help: 'Mostra o que faria, sem gravar nada.')
+      ..addFlag('force',
+          negatable: false,
+          help: 'Sobrescreve arquivos gerados que você editou (guarda .bak).');
+  }
+
+  bool get dryRun => argResults!['dry-run'] as bool;
+
+  GeneratedFiles writer() => GeneratedFiles(root,
+      dryRun: dryRun, force: argResults!['force'] as bool, log: out);
+
+  /// Aplica [patch] em [relative] (arquivo do projeto, fora do registro).
+  void applyPatch(String relative, Patch Function(String) patch,
+      {bool createIfMissing = false}) {
+    final file = File(path(relative));
+    if (!file.existsSync() && !createIfMissing) {
+      warn('$relative não existe: pulei');
+      return;
+    }
+    final before = file.existsSync() ? file.readAsStringSync() : '';
+    final result = patch(before);
+    if (result.warning != null) warn(result.warning!);
+    if (!result.changed) {
+      out('  = sem mudança $relative');
+      return;
+    }
+    if (dryRun) {
+      out('  ~ alteraria   $relative');
+      return;
+    }
+    file.writeAsStringSync(result.text);
+    out('  ~ alterado    $relative');
+  }
+
+  Map<String, Object> kitDependency(ShipConfig c, String package) => {
+        'git': {'url': c.kitGit, 'path': 'packages/$package', 'ref': c.kitRef},
+      };
+}
+
+/// `ship init` — cria o ship.yaml.
+class InitCommand extends ShipCommand with _Writes {
+  InitCommand() {
+    addWriteFlags();
+    argParser
+      ..addOption('name', help: 'Nome exibido do app')
+      ..addOption('id', help: 'app_id (ex.: com.empresa.app)')
+      ..addOption('publisher')
+      ..addOption('state', allowed: stateManagers.toList())
+      ..addOption('language', allowed: installerLanguages.toList())
+      ..addOption('flutter-version')
+      ..addOption('kit-git', help: 'URL https do repositório do kit')
+      ..addOption('kit-ref', help: 'Tag do kit (padrão: v$kitVersion)')
+      ..addFlag('yes',
+          abbr: 'y', negatable: false, help: 'Não pergunta: usa os padrões.');
+  }
+  @override
+  final name = 'init';
+  @override
+  final description = 'Cria o ship.yaml detectando o que der do projeto '
+      '(nome, versão, .exe, gerência de estado, Flutter).';
+
+  @override
+  Future<int> run() async {
+    final project = _detect();
+    if (File(path(configFileName)).existsSync()) {
+      out('$configFileName já existe: não mexo. Edite à mão e rode '
+          '"ship add release" para atualizar os gerados.');
+      return 0;
+    }
+    final interactive = stdin.hasTerminal && !(argResults!['yes'] as bool);
+
+    String ask(String option, String question, String fallback) {
+      final given = argResults![option] as String?;
+      if (given != null && given.isNotEmpty) return given;
+      if (!interactive) return fallback;
+      stdout
+          .write(fallback.isEmpty ? '$question: ' : '$question [$fallback]: ');
+      final answer = stdin.readLineSync(encoding: utf8)?.trim() ?? '';
+      return answer.isEmpty ? fallback : answer;
+    }
+
+    if (!project.hasWindows) {
+      warn('o projeto não tem a pasta windows/. Crie com: '
+          'flutter create --platforms=windows .');
+    }
+    final owner = (project.gitOwner ?? 'example')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+    final appName = ask('name', 'Nome do app', project.displayNameGuess);
+    final appId = ask('id', 'app_id (NUNCA mude depois)',
+        'com.$owner.${project.name.toLowerCase()}');
+    final values = {
+      'app_name': appName,
+      'app_id': appId,
+      'binary': project.binaryName ?? project.name,
+      'publisher': ask('publisher', 'Publicador', project.gitOwner ?? appName),
+      'data_folder': appId,
+      'installer_guid': newGuid(),
+      'mutex': '${appName.replaceAll(RegExp(r'[^\w.-]'), '')}.SingleInstance',
+      'language': ask(
+          'language',
+          'Idioma do instalador (${installerLanguages.join('|')})',
+          'brazilianportuguese'),
+      'flutter_version': ask('flutter-version', 'Versão do Flutter no CI',
+          _flutterVersion() ?? ''),
+      'state': ask('state', 'Gerência de estado (${stateManagers.join('|')})',
+          project.stateGuess ?? 'none'),
+      'kit_git': ask('kit-git', 'Repositório do kit (https://github.com/...)',
+          kitDefaultGit),
+      'kit_ref': ask('kit-ref', 'Tag do kit', 'v$kitVersion'),
+    };
+
+    final content = render(shipYamlTemplate, values);
+    try {
+      ShipConfig.parse(content);
+    } on ShipConfigException catch (e) {
+      fail('não gravei o $configFileName: ${e.errors.join('; ')}');
+    }
+    writer().createOnly(configFileName, content);
+    out('''
+
+Pronto. Revise o $configFileName (principalmente app.id e windows.installer_guid,
+que não podem mudar depois da 1ª release) e siga:
+  dart run ship:ship add release    instalador, pipeline e chaves
+  dart run ship:ship add updater    integração no app (${values['state']})
+  dart run ship:ship keygen         chave de assinatura
+  dart run ship:ship doctor         confere tudo''');
+    return 0;
+  }
+
+  ProjectInfo _detect() {
+    try {
+      return ProjectInfo.detect(root);
+    } on ProjectException catch (e) {
+      fail(e.message);
+    }
+  }
+
+  static String? _flutterVersion() {
+    try {
+      final r = Process.runSync('flutter', ['--version', '--machine'],
+          runInShell: true);
+      if (r.exitCode != 0) return null;
+      final json =
+          jsonDecode('${r.stdout}'.substring('${r.stdout}'.indexOf('{')));
+      return json['frameworkVersion'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// GUID v4 em maiúsculas (AppId do Inno Setup).
+String newGuid([Random? random]) {
+  final r = random ?? Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h =
+      b.map((x) => x.toRadixString(16).padLeft(2, '0')).join().toUpperCase();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+/// `ship add` — release | updater.
+class AddCommand extends Command<int> {
+  AddCommand() {
+    addSubcommand(AddReleaseCommand());
+    addSubcommand(AddUpdaterCommand());
+    addSubcommand(AddCriterionCommand());
+  }
+  @override
+  final name = 'add';
+  @override
+  final description = 'Gera os arquivos de uma parte do kit no projeto.';
+}
+
+class AddReleaseCommand extends ShipCommand with _Writes {
+  AddReleaseCommand() {
+    addWriteFlags();
+  }
+  @override
+  final name = 'release';
+  @override
+  final description = 'Instalador (Inno Setup), script de build, workflow do '
+      'GitHub, notas de versão, arquivo de chaves e ajustes no runner Windows.';
+
+  @override
+  Future<int> run() async {
+    final c = config;
+    final ProjectInfo project;
+    try {
+      project = ProjectInfo.detect(root);
+    } on ProjectException catch (e) {
+      fail(e.message);
+    }
+    final (kitOwner, kitName) = parseGitHubRemote(c.kitGit);
+    if (kitOwner == null) {
+      fail('kit.git precisa ser um repositório do GitHub (o workflow é '
+          'reutilizado de lá): ${c.kitGit}');
+    }
+    if (project.binaryName != null && project.binaryName != c.binary) {
+      warn('app.binary (${c.binary}) diferente do BINARY_NAME do '
+          'windows/CMakeLists.txt (${project.binaryName}): o instalador não '
+          'vai achar o .exe');
+    }
+
+    final values = {
+      'app_name': c.appName,
+      'binary': c.binary,
+      'mutex': c.mutex,
+      'publisher': c.publisher,
+      'data_folder': c.dataFolder,
+      'installer_guid': c.installerGuid,
+      'setup_prefix': c.setupName('X').replaceAll('-Setup-X.exe', ''),
+      'language': c.language,
+      'language_file': innoLanguageFile[c.language]!,
+      'flutter_version': c.flutterVersion,
+      'kit_repo': '$kitOwner/$kitName',
+      'kit_ref': c.kitRef,
+      'default_branch': _defaultBranch(),
+    };
+    values['close_app_message'] =
+        render(innoCloseAppMessage[c.language]!, values).replaceAll("'", "''");
+    values['open_app_label'] = render(innoOpenAppLabel[c.language]!, values);
+
+    out('Arquivos:');
+    final w = writer();
+    w.write('.github/workflows/release.yml',
+        render(callerWorkflowTemplate, values));
+    w.write('installer/setup.iss', crlf(render(issTemplate, values)),
+        bom: true);
+    w.write('installer/build_installer.ps1',
+        crlf(render(buildInstallerTemplate, values)),
+        bom: true);
+    w.createOnly('${c.notesDir}/_modelo.json', releaseNotesModel);
+    w.createOnly('${c.notesDir}/README.md', releaseNotesReadme);
+    w.createOnly(c.publicKeys, publicKeysTemplate);
+    w.save();
+
+    out('Ajustes no projeto:');
+    applyPatch('pubspec.yaml', (s) {
+      final dep = ensureDependency(
+          s, 'dev_dependencies', 'ship', kitDependency(c, 'ship'),
+          replace: true);
+      final asset = ensureAsset(dep.text, c.publicKeys);
+      return Patch(asset.text, changed: dep.changed || asset.changed);
+    });
+    applyPatch('windows/runner/main.cpp', (s) => patchMainCpp(s, c.mutex));
+    if (project.usesWebviewWindows) {
+      applyPatch('windows/CMakeLists.txt', patchCmake);
+    }
+    applyPatch('.gitignore', patchGitignore, createIfMissing: true);
+
+    if (w.anySkipped) {
+      warn('arquivos que você editou foram mantidos; compare com o modelo '
+          'usando --dry-run --force ou veja docs/08-referencia-arquivos.md');
+    }
+    out('''
+
+Próximos passos:
+  flutter pub get
+  dart run ship:ship keygen        gera a chave e grava a pública em ${c.publicKeys}
+  configure o GitHub               docs/04-github.md do kit
+  dart run ship:ship doctor''');
+    return 0;
+  }
+
+  String _defaultBranch() {
+    try {
+      final r = Process.runSync(
+          'git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'],
+          workingDirectory: root);
+      final ref = '${r.stdout}'.trim();
+      if (r.exitCode == 0 && ref.startsWith('origin/')) return ref.substring(7);
+    } on ProcessException {
+      // sem git
+    }
+    return 'main';
+  }
+}
+
+class AddUpdaterCommand extends ShipCommand with _Writes {
+  AddUpdaterCommand() {
+    addWriteFlags();
+  }
+  @override
+  final name = 'updater';
+  @override
+  final description = 'Integração da atualização no app (controlador, modal, '
+      'rodapé) para a gerência de estado do ship.yaml.';
+
+  @override
+  Future<int> run() async {
+    final c = config;
+    final ProjectInfo project;
+    try {
+      project = ProjectInfo.detect(root);
+    } on ProjectException catch (e) {
+      fail(e.message);
+    }
+    if (!c.updaterDir.startsWith('lib/')) {
+      fail('updater.dir precisa ficar dentro de lib/ (está ${c.updaterDir})');
+    }
+    final pkg = statePackage[c.state];
+    if (pkg != null && !project.dependencies.contains(pkg)) {
+      warn('updater.state é ${c.state}, mas o pubspec não tem "$pkg". '
+          'Adicione (flutter pub add $pkg) ou mude updater.state.');
+    }
+
+    final values = {
+      'app_name': c.appName.replaceAll("'", r"\'"),
+      'app_id': c.appId,
+      'data_folder': c.dataFolder,
+      'keys_asset': c.publicKeys,
+    };
+    out('Arquivos:');
+    final w = writer();
+    w.write(
+        '${c.updaterDir}/app_update.dart', render(updaterCoreTemplate, values));
+    final stateFile = updaterStateFileName[c.state];
+    if (stateFile != null) {
+      w.write('${c.updaterDir}/$stateFile', updaterStateTemplates[c.state]!);
+    }
+    // do projeto: criado uma vez, nunca sobrescrito (nem com --force)
+    w.createOnly('${c.updaterDir}/criterios.dart', updaterCriteriaTemplate);
+    w.save();
+
+    out('Ajustes no projeto:');
+    applyPatch('pubspec.yaml', (s) {
+      final dep = ensureDependency(s, 'dependencies', 'desktop_updater_flutter',
+          kitDependency(c, 'desktop_updater_flutter'),
+          replace: true);
+      final asset = ensureAsset(dep.text, c.publicKeys);
+      return Patch(asset.text, changed: dep.changed || asset.changed);
+    });
+
+    final importPath = c.updaterDir.substring(4);
+    out(render(updaterNextSteps, {
+      'import_core': 'package:${project.name}/$importPath/app_update.dart',
+      'state_main': updaterStateMain[c.state]!,
+      'criteria_file': '${c.updaterDir}/criterios.dart',
+    }));
+    return 0;
+  }
+}
+
+/// `ship add criterion <id>` — esqueleto de critério em criterios.dart.
+class AddCriterionCommand extends ShipCommand {
+  AddCriterionCommand() {
+    argParser
+      ..addOption('label', help: 'Texto do critério no modal.')
+      ..addFlag('dry-run',
+          negatable: false, help: 'Mostra o que faria, sem gravar nada.');
+  }
+  @override
+  final name = 'criterion';
+  @override
+  final description = 'Acrescenta um critério de aceite (esqueleto) em '
+      '<updater.dir>/criterios.dart.';
+  @override
+  String get invocation => 'ship add criterion <id> [--label "Texto"]';
+
+  static final _id = RegExp(r'^[a-z][a-z0-9_]*$');
+
+  @override
+  Future<int> run() async {
+    final rest = argResults!.rest;
+    if (rest.length != 1) usageException('Informe o id do critério.');
+    final id = rest.single;
+    if (!_id.hasMatch(id)) {
+      usageException('id inválido: "$id" (minúsculas, números e _, começando '
+          'por letra; ex.: fila_vazia)');
+    }
+    final label = ((argResults!['label'] as String?) ?? 'TODO: $id')
+        .replaceAll(r'\', r'\\')
+        .replaceAll("'", r"\'")
+        .replaceAll(r'$', r'\$');
+    final relative = '${config.updaterDir}/criterios.dart';
+    final file = File(path(relative));
+    if (!file.existsSync()) {
+      fail('$relative não existe: rode "ship add updater" antes.');
+    }
+    final text = file.readAsStringSync();
+    // só linhas de código (o exemplo comentado não conta)
+    final existing =
+        RegExp('^\\s*id:\\s*[\'"]${RegExp.escape(id)}[\'"]', multiLine: true);
+    if (existing.hasMatch(text)) {
+      fail('o critério "$id" já existe em $relative');
+    }
+    final eol = text.contains('\r\n') ? '\r\n' : '\n';
+    final snippet = render(criterionSkeleton, {'id': id, 'label': label})
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\n', eol);
+    final marker = text.indexOf(criteriaMarker);
+    if (marker < 0) {
+      warn('não achei a marca "$criteriaMarker" em $relative. '
+          'Cole na lista de critérios:');
+      out(snippet);
+      return 0;
+    }
+    final lineStart = text.lastIndexOf('\n', marker) + 1;
+    if (argResults!['dry-run'] as bool) {
+      out('  ~ alteraria   $relative (critério "$id")');
+      return 0;
+    }
+    file.writeAsStringSync(text.substring(0, lineStart) +
+        snippet +
+        eol +
+        text.substring(lineStart));
+    out('  ~ alterado    $relative (critério "$id")');
+    out('Preencha o check (e o fix, se houver). Guia: '
+        'docs/12-criterios-de-aceite.md do kit.');
+    return 0;
+  }
+}
+
+/// `ship prepare X.Y.Z` — versão no pubspec + notas da versão.
+class PrepareCommand extends ShipCommand with _Writes {
+  PrepareCommand() {
+    addWriteFlags();
+    argParser.addOption('build',
+        help: 'Build number (padrão: o atual + 1). Precisa sempre subir.');
+  }
+  @override
+  final name = 'prepare';
+  @override
+  final description = 'Prepara uma release: versão X.Y.Z+N no pubspec e '
+      'release-notes/X.Y.Z.json a partir do modelo. Não cria tag.';
+  @override
+  String get invocation => 'ship prepare X.Y.Z [--build N]';
+
+  @override
+  Future<int> run() async {
+    final c = config;
+    final version = versionArg();
+    final ProjectInfo project;
+    try {
+      project = ProjectInfo.detect(root);
+    } on ProjectException catch (e) {
+      fail(e.message);
+    }
+    final currentBuild = project.build ?? 0;
+    final buildArg = argResults!['build'] as String?;
+    final build = buildArg == null ? currentBuild + 1 : int.tryParse(buildArg);
+    if (build == null || build < 0) fail('--build inválido: $buildArg');
+    if (build <= currentBuild) {
+      fail('o build ($build) precisa ser maior que o atual ($currentBuild): '
+          'é por ele que o app sabe que há versão nova');
+    }
+    final current =
+        project.version == null ? null : Version.parse(project.version!);
+    if (current != null && version < current) {
+      fail('a versão $version é menor que a atual ($current)');
+    }
+
+    out('Versão: ${project.version ?? '-'}+$currentBuild → $version+$build');
+    applyPatch('pubspec.yaml', (s) => setVersion(s, version.toString(), build));
+
+    final model = File(path('${c.notesDir}/_modelo.json'));
+    writer().createOnly('${c.notesDir}/$version.json',
+        model.existsSync() ? model.readAsStringSync() : releaseNotesModel);
+
+    out('''
+
+Agora:
+  1. Escreva as notas em ${c.notesDir}/$version.json (urgency, auto_open, notes)
+  2. dart run ship:ship check-notes $version
+  3. git add -A && git commit -m "release $version" && git push
+  4. git tag v$version && git push origin v$version   (dispara o pipeline)
+O ship não cria a tag: ela publica para todos os usuários.''');
+    return 0;
+  }
+}

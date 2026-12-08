@@ -1,0 +1,289 @@
+import 'dart:io';
+
+import 'package:crypto/crypto.dart' as crypto;
+import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
+import 'package:yaml/yaml.dart';
+
+import '../release.dart';
+import 'base.dart';
+
+/// `ship check-notes X.Y.Z`
+class CheckNotesCommand extends ShipCommand {
+  @override
+  final name = 'check-notes';
+  @override
+  final description = 'Valida release-notes/X.Y.Z.json.';
+  @override
+  String get invocation => 'ship check-notes X.Y.Z';
+
+  @override
+  Future<int> run() async {
+    final version = versionArg();
+    final file = path('${config.notesDir}/$version.json');
+    final notes = readNotes(file);
+    final errors = validateNotes(notes, version);
+    if (errors.isNotEmpty) {
+      fail('notas da versão $version inválidas:\n'
+          '${errors.map((e) => '  - $e').join('\n')}');
+    }
+    out('Notas da versão $version OK (urgency: ${notes['urgency']}, '
+        'auto_open: ${notes['auto_open'] ?? false})');
+    return 0;
+  }
+}
+
+/// `ship manifest` — gera dist/version.json (sem assinatura).
+class ManifestCommand extends ShipCommand {
+  ManifestCommand() {
+    argParser
+      ..addOption('version', help: 'X.Y.Z')
+      ..addOption('build', help: 'Build number (o +N do pubspec)')
+      ..addOption('installer-x64', help: 'Caminho do instalador x64')
+      ..addOption('dist-repo', help: 'DONO/NOME do repositório de distribuição')
+      ..addOption('out', defaultsTo: 'dist/version.json');
+  }
+  @override
+  final name = 'manifest';
+  @override
+  final description =
+      'Gera o version.json (manifesto, ainda sem assinatura) a partir das '
+      'notas e do instalador.';
+
+  @override
+  Future<int> run() async {
+    final c = config;
+    final version = versionArg();
+    final build = int.tryParse(option('build'));
+    if (build == null || build < 0) fail('--build inválido');
+    final distRepo = option('dist-repo');
+    if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(distRepo)) {
+      fail('--dist-repo inválido: "$distRepo" (use DONO/NOME; no GitHub é a '
+          'VARIÁVEL UPDATE_DIST_REPO, não secret)');
+    }
+
+    final installer = File(p.absolute(root, option('installer-x64')));
+    if (!installer.existsSync()) {
+      fail('instalador não existe: ${installer.path}');
+    }
+    final digest = await crypto.sha256.bind(installer.openRead()).first;
+    final setup = p.basename(installer.path);
+
+    try {
+      final manifest = buildManifest(
+        appId: c.appId,
+        channel: c.channel,
+        version: version,
+        build: build,
+        notes: readNotes(path('${c.notesDir}/$version.json')),
+        installers: {
+          'x64': {
+            'url':
+                'https://github.com/$distRepo/releases/download/v$version/$setup',
+            'size': installer.lengthSync(),
+            'sha256': digest.toString(),
+          },
+        },
+      );
+      final outFile = File(p.absolute(root, argResults!['out'] as String));
+      outFile.parent.createSync(recursive: true);
+      outFile.writeAsBytesSync(encodeManifest(manifest));
+      out('Manifesto gerado: ${outFile.path}');
+    } on ReleaseException catch (e) {
+      fail(e.message);
+    }
+    return 0;
+  }
+}
+
+/// `ship sign` — assina com UPDATE_SIGNING_KEY.
+class SignCommand extends ShipCommand {
+  SignCommand() {
+    argParser.addOption('manifest', defaultsTo: 'dist/version.json');
+  }
+  @override
+  final name = 'sign';
+  @override
+  final description =
+      'Assina o manifesto com a chave privada da variável UPDATE_SIGNING_KEY '
+      '(grava <manifesto>.sig). Recusa se a chave não for par de nenhuma '
+      'chave pública do projeto.';
+
+  @override
+  Future<int> run() async {
+    final key = signingKey();
+    final keys = readPublicKeys(path(config.publicKeys));
+    final String public;
+    try {
+      public = await publicKeyOf(key);
+    } on ReleaseException catch (e) {
+      fail('UPDATE_SIGNING_KEY inválida: ${e.message}');
+    } on FormatException {
+      fail('UPDATE_SIGNING_KEY não é base64 válido');
+    }
+    if (!keys.contains(public)) {
+      fail('a chave do UPDATE_SIGNING_KEY (pública $public) NÃO é par de '
+          'nenhuma chave em ${config.publicKeys}. Os apps instalados '
+          'rejeitariam a atualização. Corrija o secret ou o arquivo de '
+          'chaves (docs/09-problemas.md, "chave não confere").');
+    }
+    final manifest = File(p.absolute(root, argResults!['manifest'] as String));
+    if (!manifest.existsSync()) fail('manifesto não existe: ${manifest.path}');
+    final signature = await sign(manifest.readAsBytesSync(), key);
+    File('${manifest.path}.sig').writeAsStringSync(signature);
+    out('Assinado: ${manifest.path}.sig (chave pública $public)');
+    return 0;
+  }
+}
+
+/// `ship verify` — confere a assinatura contra as chaves públicas.
+class VerifyCommand extends ShipCommand {
+  VerifyCommand() {
+    argParser
+      ..addOption('manifest', defaultsTo: 'dist/version.json')
+      ..addOption('keys', help: 'Padrão: release.public_keys do ship.yaml');
+  }
+  @override
+  final name = 'verify';
+  @override
+  final description =
+      'Confere <manifesto>.sig contra as chaves públicas (o mesmo que o app faz).';
+
+  @override
+  Future<int> run() async {
+    final manifest = File(p.absolute(root, argResults!['manifest'] as String));
+    final sigFile = File('${manifest.path}.sig');
+    if (!manifest.existsSync()) fail('manifesto não existe: ${manifest.path}');
+    if (!sigFile.existsSync()) fail('assinatura não existe: ${sigFile.path}');
+    final keysPath = argResults!['keys'] as String? ?? config.publicKeys;
+    final keys = readPublicKeys(p.absolute(root, keysPath));
+    if (keys.isEmpty) {
+      fail('$keysPath sem chaves públicas (rode: dart run ship:ship keygen)');
+    }
+    final ok = await verify(
+        manifest.readAsBytesSync(), sigFile.readAsStringSync(), keys);
+    if (!ok) fail('ASSINATURA INVÁLIDA para as chaves de $keysPath');
+    out('Assinatura OK');
+    return 0;
+  }
+}
+
+/// `ship public-key` — só a pública da privada em UPDATE_SIGNING_KEY.
+class PublicKeyCommand extends ShipCommand {
+  @override
+  final name = 'public-key';
+  @override
+  final description = 'Mostra SÓ a chave pública da privada em '
+      'UPDATE_SIGNING_KEY (para conferir o par sem expor a privada).';
+
+  @override
+  Future<int> run() async {
+    try {
+      out(await publicKeyOf(signingKey()));
+    } on ReleaseException catch (e) {
+      fail('UPDATE_SIGNING_KEY inválida: ${e.message}');
+    } on FormatException {
+      fail('UPDATE_SIGNING_KEY não é base64 válido');
+    }
+    return 0;
+  }
+}
+
+/// `ship ci-check` — primeiro passo do pipeline: confere tudo e exporta os
+/// valores do ship.yaml para os próximos passos.
+class CiCheckCommand extends ShipCommand {
+  CiCheckCommand() {
+    argParser
+      ..addOption('tag', help: 'vX.Y.Z (github.ref_name)')
+      ..addOption('dist-repo', help: 'vars.UPDATE_DIST_REPO')
+      ..addOption('default-branch',
+          help: 'Se informado, a tag precisa estar nesta branch')
+      ..addOption('github-output', help: r'Arquivo $GITHUB_OUTPUT');
+  }
+  @override
+  final name = 'ci-check';
+  @override
+  final description = 'Usado pelo pipeline: confere tag, pubspec, branch, '
+      'repositório de distribuição, chaves e notas.';
+
+  @override
+  Future<int> run() async {
+    final c = config;
+    final errors = <String>[];
+
+    final tag = option('tag');
+    final m = RegExp(r'^v(\d+\.\d+\.\d+)$').firstMatch(tag);
+    if (m == null) fail('tag inválida: $tag (use vX.Y.Z)');
+    final version = m[1]!;
+
+    final pubspec = loadYaml(File(path('pubspec.yaml')).readAsStringSync());
+    final pv = RegExp(r'^(\d+\.\d+\.\d+)\+(\d+)$')
+        .firstMatch('${(pubspec as YamlMap)['version']}');
+    String build = '';
+    if (pv == null) {
+      errors.add('pubspec.yaml precisa de "version: X.Y.Z+N"');
+    } else {
+      build = pv[2]!;
+      if (pv[1] != version) {
+        errors.add('tag v$version diferente do pubspec (${pv[1]}): rode '
+            '"ship prepare $version", faça commit e recrie a tag');
+      }
+    }
+
+    final distRepo = argResults!['dist-repo'] as String? ?? '';
+    if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(distRepo)) {
+      errors.add('dist-repo inválido: "$distRepo". Crie a VARIÁVEL (não '
+          'secret) UPDATE_DIST_REPO = DONO/NOME em Settings > Secrets and '
+          'variables > Actions > Variables');
+    }
+
+    final branch = argResults!['default-branch'] as String?;
+    if (branch != null && branch.isNotEmpty) {
+      final r = Process.runSync(
+          'git', ['merge-base', '--is-ancestor', 'HEAD', 'origin/$branch'],
+          workingDirectory: root);
+      if (r.exitCode != 0) {
+        errors.add('a tag precisa apontar para um commit da branch $branch '
+            '(faça push antes de criar a tag)');
+      }
+    }
+
+    final keys = readPublicKeys(path(c.publicKeys));
+    if (keys.isEmpty) {
+      errors.add('${c.publicKeys} sem chaves públicas (rode ship keygen)');
+    }
+
+    final notesFile = '${c.notesDir}/$version.json';
+    if (!File(path(notesFile)).existsSync()) {
+      errors.add('faltou $notesFile');
+    } else {
+      errors.addAll(
+          validateNotes(readNotes(path(notesFile)), Version.parse(version))
+              .map((e) => '$notesFile: $e'));
+    }
+
+    if (errors.isNotEmpty) {
+      fail('release recusada:\n${errors.map((e) => '  - $e').join('\n')}');
+    }
+
+    final outputs = {
+      'version': version,
+      'build': build,
+      'setup': c.setupName(version),
+      'notes': notesFile,
+      'channel': c.channel,
+      'app_name': c.appName,
+      'rtdb_path': c.firebaseRtdbPath,
+      'dart_packages': c.dartPackages.join(' '),
+    };
+    final ghOutput = argResults!['github-output'] as String?;
+    if (ghOutput != null && ghOutput.isNotEmpty) {
+      File(ghOutput).writeAsStringSync(
+          outputs.entries.map((e) => '${e.key}=${e.value}\n').join(),
+          mode: FileMode.append);
+    }
+    out('Release $version+$build OK');
+    outputs.forEach((k, v) => out('  $k: $v'));
+    return 0;
+  }
+}

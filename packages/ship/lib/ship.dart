@@ -1,0 +1,10 @@
+/// CLI do flutter-ship-kit. Uso: `dart run ship:ship --help`.
+library;
+
+export 'src/config.dart';
+export 'src/patches.dart';
+export 'src/project.dart' show ProjectInfo, ProjectException, parseGitHubRemote;
+export 'src/release.dart';
+export 'src/runner.dart';
+export 'src/version.dart';
+export 'src/writer.dart';

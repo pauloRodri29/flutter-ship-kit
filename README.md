@@ -1,0 +1,81 @@
+# flutter-ship-kit
+
+Kit para publicar apps **Flutter Windows** com **atualização interna**: o app
+descobre a versão nova, baixa, confere a assinatura e se reinstala sozinho,
+sem loja e sem o usuário baixar nada.
+
+Para levar a outro projeto: cinco comandos e a configuração do GitHub (uma
+vez). Depois disso, cada versão nova é `prepare` → commit → tag.
+
+```
+flutter create / projeto existente
+        │
+        ▼
+ship init ──► ship add release ──► ship add updater ──► ship keygen ──► ship doctor
+ (ship.yaml)   (instalador,          (modal, rodapé,     (par de chaves)   (confere tudo)
+               pipeline, notas)      novidades)
+        │
+        ▼
+a cada versão:  ship prepare 1.2.0 ─► commit/push ─► git tag v1.2.0 ─► GitHub Actions publica
+```
+
+## O que vem no kit
+
+| Parte | O que é | Onde |
+|---|---|---|
+| `desktop_updater` | Motor em Dart puro: manifesto assinado (Ed25519), download retomável, urgência, pré-condições | [packages/desktop_updater](packages/desktop_updater) |
+| `desktop_updater_flutter` | Interface pronta: modal, botão "Atualização disponível" pulsando, "Verificar atualização", tela "Novidades" | [packages/desktop_updater_flutter](packages/desktop_updater_flutter) |
+| `ship` | CLI: gera os arquivos no projeto, gera chaves, prepara a release e roda os passos do pipeline | [packages/ship](packages/ship) |
+| Workflow reutilizável | Build Windows, instalador Inno Setup, assinatura e publicação no GitHub Releases | [.github/workflows/windows-release.yml](.github/workflows/windows-release.yml) |
+
+Funciona com **MobX, GetX, Bloc e Provider** (ou nenhum): o controlador é um
+`ChangeNotifier` e o `ship` gera a integração da gerência escolhida.
+
+## Começo rápido
+
+Pré-requisitos e detalhes: [docs/01-instalacao.md](docs/01-instalacao.md).
+
+```powershell
+# 1. Instalar o CLI (uma vez por máquina)
+dart pub global activate --source git https://github.com/DONO/flutter-ship-kit.git --git-path packages/ship
+
+# 2. Na raiz do projeto Flutter (com a pasta windows/)
+ship init                 # cria o ship.yaml (pergunta o que não detectar)
+ship add release          # instalador, script de build, workflow, notas, chaves
+ship add updater          # integração no app (gerência de estado do ship.yaml)
+                          # + lib/app_update/criterios.dart (seus critérios de aceite)
+flutter pub get
+dart run ship:ship keygen # par de chaves: pública no projeto, privada no secret
+dart run ship:ship doctor # confere tudo
+
+# 3. Configurar o GitHub (uma vez): docs/04-github.md
+# 4. Primeira release: docs/06-fazer-release.md
+```
+
+> O `ship` nunca cria repositório, secret, tag ou commit por você, e nunca
+> mostra a chave privada na tela. Ver [docs/02-seguranca.md](docs/02-seguranca.md).
+
+## Documentação
+
+| # | Documento | Para quê |
+|---|---|---|
+| 00 | [Visão geral](docs/00-visao-geral.md) | Como as peças se encaixam, o caminho de uma release até o app |
+| 01 | [Instalação](docs/01-instalacao.md) | Requisitos, instalar o CLI, configurar um projeto novo ou existente |
+| 02 | [Segurança e precauções](docs/02-seguranca.md) | Chaves, o que nunca fazer, trocar chave, chave vazada ou perdida |
+| 03 | [ship.yaml](docs/03-ship-yaml.md) | Cada campo: valores, padrão, validação, se pode mudar depois |
+| 04 | [GitHub](docs/04-github.md) | Repositório de distribuição, token, variáveis e secrets, plano Free |
+| 05 | [Integrar no app](docs/05-integrar-no-app.md) | main.dart, rodapé, textos/tradução, cada gerência de estado |
+| 06 | [Fazer uma release](docs/06-fazer-release.md) | Passo a passo, urgência, notas, o que o pipeline faz, corrigir versão ruim |
+| 07 | [Firebase (opcional)](docs/07-firebase.md) | Aviso em tempo real pelo Realtime Database |
+| 08 | [Arquivos gerados](docs/08-referencia-arquivos.md) | Cada arquivo criado ou alterado, onde fica, se pode editar |
+| 09 | [Problemas e soluções](docs/09-problemas.md) | Erros conhecidos: sintoma → causa → solução |
+| 10 | [Manter o kit](docs/10-manter-o-kit.md) | Versões do kit, atualizar projetos, publicar o kit, testes |
+| 11 | [Referência do CLI](docs/11-referencia-cli.md) | Cada comando: entradas, saídas, arquivos, códigos de saída |
+| 12 | [Critérios de aceite](docs/12-criterios-de-aceite.md) | O que precisa estar certo para instalar (fila vazia, nada rodando...) e as etapas antes de instalar/fechar, por projeto |
+
+## Limites atuais
+
+- **Windows** (x64; ARM por emulação). Android, macOS e Linux: release manual
+  (ver [docs/06](docs/06-fazer-release.md#outras-plataformas)).
+- **GitHub** para código, pipeline e distribuição.
+- Instalação **por usuário** (sem admin), em `%LOCALAPPDATA%\Programs\<App>`.

@@ -1,0 +1,115 @@
+// Guarda as regras de segurança do pipeline (docs/02-seguranca.md). Se este
+// teste falhar, alguém enfraqueceu o workflow: revise antes de mudar o teste.
+import 'dart:io';
+
+import 'package:ship/src/templates/project.dart';
+import 'package:ship/src/templates/render.dart';
+import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
+
+Iterable<YamlMap> _steps(YamlMap job) =>
+    (job['steps'] as YamlList).cast<YamlMap>();
+
+void main() {
+  final reusableText =
+      File('../../.github/workflows/windows-release.yml').readAsStringSync();
+  final reusable = loadYaml(reusableText) as YamlMap;
+  final callerText = render(callerWorkflowTemplate, {
+    'kit_repo': 'dono/flutter-ship-kit',
+    'kit_ref': 'v0.1.0',
+    'flutter_version': '3.41.4',
+    'default_branch': 'main',
+  });
+  final caller = loadYaml(callerText) as YamlMap;
+  final jobs = reusable['jobs'] as YamlMap;
+  final build = jobs['build'] as YamlMap;
+  final publish = jobs['publish'] as YamlMap;
+
+  test('workflow gerado chama o kit fixado numa tag', () {
+    final job = (caller['jobs'] as YamlMap)['release'] as YamlMap;
+    expect(job['uses'],
+        'dono/flutter-ship-kit/.github/workflows/windows-release.yml@v0.1.0');
+  });
+
+  test('release só por tag vX.Y.Z', () {
+    final on = caller['on'] as YamlMap;
+    expect((on['push'] as YamlMap)['tags'], ['v*.*.*']);
+    expect(on.keys, ['push']);
+  });
+
+  test('dist-repo e rtdb-url vêm de VARIÁVEIS (não de secrets)', () {
+    final w =
+        ((caller['jobs'] as YamlMap)['release'] as YamlMap)['with'] as YamlMap;
+    expect(w['dist-repo'], r'${{ vars.UPDATE_DIST_REPO }}');
+    expect(w['rtdb-url'], r'${{ vars.FIREBASE_RTDB_URL }}');
+  });
+
+  test('segredos passados um a um (nunca "inherit")', () {
+    final job = (caller['jobs'] as YamlMap)['release'] as YamlMap;
+    expect(job['secrets'], isA<YamlMap>());
+    expect((job['secrets'] as YamlMap).keys,
+        containsAll(['UPDATE_SIGNING_KEY', 'DIST_TOKEN']));
+  });
+
+  test('publicação depende do build e usa environment', () {
+    expect(publish['needs'], 'build');
+    expect(publish['environment'], isNotNull);
+  });
+
+  test('chave privada e token só no job de publicação', () {
+    final buildText = build.toString();
+    expect(buildText, isNot(contains('UPDATE_SIGNING_KEY')));
+    expect(buildText, isNot(contains('DIST_TOKEN')));
+  });
+
+  test('manifesto é conferido contra as chaves públicas depois de assinar', () {
+    final run = _steps(publish)
+        .map((s) => s['run']?.toString() ?? '')
+        .firstWhere((r) => r.contains('ship:ship sign'));
+    expect(run, contains('ship:ship verify'));
+    expect(run.indexOf('ship:ship sign'),
+        lessThan(run.indexOf('ship:ship verify')));
+  });
+
+  test('permissões mínimas', () {
+    expect(reusable['permissions'], {'contents': 'read'});
+    expect(caller['permissions'], {'contents': 'read'});
+  });
+
+  test('toda action de terceiros fixada por SHA de commit', () {
+    for (final job in [build, publish]) {
+      for (final step in _steps(job)) {
+        final uses = step['uses'] as String?;
+        if (uses == null) continue;
+        expect(uses, matches(RegExp(r'^[\w.-]+/[\w.-]+@[0-9a-f]{40}$')),
+            reason: uses);
+      }
+    }
+  });
+
+  test('valores do GitHub entram nos scripts só por env (sem injeção)', () {
+    for (final job in [build, publish]) {
+      for (final step in _steps(job)) {
+        final run = step['run'] as String?;
+        if (run == null) continue;
+        expect(run, isNot(contains(r'${{')), reason: step['name'].toString());
+      }
+    }
+  });
+
+  test('build distribuído nunca usa o modo de ensaio local', () {
+    for (final text in [reusableText, callerText]) {
+      expect(text, isNot(contains('REHEARSAL')));
+      expect(text.toLowerCase(), isNot(contains('rehearsalurl')));
+    }
+  });
+
+  test('o pipeline confere tudo antes de gastar tempo com build', () {
+    final names =
+        _steps(build).map((s) => '${s['name'] ?? s['uses']}').toList();
+    final check = names.indexWhere((n) => n.startsWith('Conferir'));
+    final buildStep = names.indexWhere((n) => n.startsWith('Build'));
+    expect(check, greaterThanOrEqualTo(0));
+    expect(check, lessThan(buildStep));
+  });
+}

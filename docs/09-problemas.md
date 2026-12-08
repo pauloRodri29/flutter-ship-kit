@@ -1,0 +1,69 @@
+# 09. Problemas e soluções
+
+Primeiro passo, sempre: `dart run ship:ship doctor`. Ele aponta a maioria dos
+problemas de configuração com a correção.
+
+No GitHub: Actions → execução → job vermelho → passo vermelho → leia as
+últimas linhas (as mensagens do `ship` começam com `ERRO:`).
+
+## Pipeline: job `build`
+
+| Mensagem | Causa | Solução |
+|---|---|---|
+| `dist-repo inválido: ""` ... `Crie a VARIÁVEL` | `UPDATE_DIST_REPO` não existe ou foi criada como **secret** | Criar em *Variables* (não *Secrets*). Ver [04](04-github.md#3-variáveis-e-secrets-no-repositório-do-código) |
+| `tag v1.2.0 diferente do pubspec (1.1.0)` | tag não bate com `version:` | `ship prepare 1.2.0`, commit, refazer a tag ([06](06-fazer-release.md#refazer-uma-tag-build-falhou-antes-do-publish)) |
+| `a tag precisa apontar para um commit da branch main` | tag criada antes do push, ou em outra branch | push na branch padrão e refazer a tag |
+| `faltou release-notes/X.Y.Z.json` | notas não commitadas | criar, `check-notes`, commit, refazer a tag |
+| `release-notes/...: "urgency" deve ser...` | notas inválidas | `ship check-notes X.Y.Z` localmente |
+| `... sem chaves públicas (rode ship keygen)` | arquivo de chaves vazio | `ship keygen`, commit |
+| `ship.yaml inválido` | campo errado | `ship doctor` lista todos |
+| `Could not find package "ship"` / `dart run ship:ship` falha | `ship` fora do `dev_dependencies`, ou `kit.git`/`kit.ref` errados | `ship add release`; conferir se a tag do kit existe |
+| Falha em "Testes do app" | teste quebrado | `flutter test` localmente |
+| `error C2338 ... STL1011` (`<experimental/coroutine>`) | Visual Studio 2026 no GitHub recusa cabeçalho antigo de plugin (ex.: `webview_windows`) | `ship add release` adiciona a definição quando detecta `webview_windows` (direto no pubspec ou transitivo, pelo `pubspec.lock`: rode `flutter pub get` antes). Com outro plugin: a mesma linha no `windows/CMakeLists.txt` ([08](08-referencia-arquivos.md)) |
+| `Failed to run ... cppwinrt` | antivírus travando arquivo do build | o script já tenta 3 vezes; rode de novo (Re-run) |
+| `EndUpdateResource failed (110)` | antivírus travando o `.exe` do ISCC | o script já compila em pasta temporária; rode de novo |
+| `O <app>.exe é da versão X, esperado Y` | build antigo reaproveitado com `-SkipBuild` | rodar sem `-SkipBuild` |
+| `Build não encontrado: ...\<binary>.exe` | `app.binary` diferente do `BINARY_NAME` | igualar os dois |
+| `Inno Setup 6 (ISCC.exe) não encontrado` (local) | sem Inno Setup | `winget install JRSoftware.InnoSetup --scope user` |
+| `Runtime do Visual C++ não encontrado` (local) | Visual Studio sem C++ | instalar a carga "Desenvolvimento para desktop com C++" |
+
+## Pipeline: job `publish`
+
+| Mensagem | Causa | Solução |
+|---|---|---|
+| `UPDATE_SIGNING_KEY ausente` | secret não existe (ou nome diferente) | criar o secret ([04](04-github.md)) |
+| `a chave do UPDATE_SIGNING_KEY ... NÃO é par` | o secret e `public_keys.json` são de pares diferentes | colar no secret a privada do par certo (`chave-assinatura.local.txt`), **ou** gerar par novo com `ship keygen --replace` (aí precisa novo build e quem já instalou precisa reinstalar) |
+| `ASSINATURA INVÁLIDA` | idem (versão antiga do kit) | idem |
+| 401/403/404 no `gh release create` | `DIST_TOKEN` vencido, sem *Contents: Read and write* ou de outro repositório | gerar token novo ([04](04-github.md#2-token-dist_token)) |
+| `Repository is empty` | repositório de distribuição sem commit | criar um README nele |
+| `release already exists` | tentativa anterior criou a release | apagar a release **e a tag** no repositório de distribuição, depois refazer |
+| `releases/latest NÃO aponta para esta versão` | outra release marcada como *latest*, ou CDN lenta | conferir em Releases qual é a *Latest*; rodar o job de novo |
+| Falha no Firebase | `FIREBASE_SA_KEY` inválida ou sem permissão | ver [07](07-firebase.md). A release **já foi publicada**: os apps descobrem pela checagem normal |
+
+## No app
+
+| Sintoma | Causa provável | Como conferir / resolver |
+|---|---|---|
+| Rodapé mostra só a versão, sem "Verificar atualização" | atualização desligada: `flutter run`, build sem `-DistRepo`, sem chave pública no asset, ou não é Windows | log `desktop_updater_flutter: desligado (motivo)` |
+| "Não foi possível verificar" | sem internet, firewall, ou repositório de distribuição sem release | abrir `https://github.com/DONO/DIST/releases/latest/download/version.json` no navegador da máquina |
+| Nunca acha a versão nova | release com versão/build não maior; outro `app_id`/canal; chave do app não é par do secret | conferir `version.json` publicado; `ship doctor` |
+| "não passou na verificação de segurança" | assinatura não confere com as chaves embutidas (app construído com outro `public_keys.json`) | instalar manualmente um build com a chave atual |
+| Botão "Atualizar agora" desabilitado | critério de aceite recusado (✗), `acknowledge` ou aviso `check` sem "Estou ciente", bateria, rede limitada | o modal lista o motivo em "Antes de atualizar" ([12](12-criterios-de-aceite.md)) |
+| Critério sempre "não foi possível verificar" / "não respondeu a tempo" | o `check` lança exceção ou passa do `timeout` (padrão 5 s) | ver o log (`desktop_updater_flutter: critério ...`); tratar o erro dentro do `check` ou aumentar o `timeout` |
+| Não foi possível concluir "X" antes de atualizar | a etapa `beforeInstall` "X" lançou exceção; nada foi instalado | corrigir a etapa; "Tentar novamente" roda tudo de novo |
+| Instalou mas não reabriu | instalador cancelado (app não fechou em 30 s), antivírus | abrir pelo menu Iniciar; ver `%TEMP%\Setup Log*.txt` |
+| Duas instalações em "Aplicativos" | `installer_guid` mudou | desinstalar a errada; nunca mude o GUID |
+| "Novidades" não apareceu | a instalação falhou e reabriu a versão antiga (descartado de propósito), ou notas vazias | — |
+| Abre duas janelas do app | `main.cpp` sem o mutex | `ship doctor` / `ship add release` |
+
+## Na sua máquina
+
+| Mensagem | Solução |
+|---|---|
+| `ship: command not found` | adicionar `%LOCALAPPDATA%\Pub\Cache\bin` ao PATH, ou `dart pub global run ship:ship` |
+| `keygen`: `... NÃO está no .gitignore` | `ship add release` (adiciona `/chave-assinatura*.txt`) ou `--backup` fora do projeto |
+| `keygen`: `já tem N chave(s)` | escolha `--add` (rotação) ou `--replace` ([02](02-seguranca.md#trocar-a-chave)) |
+| `prepare`: `o build (N) precisa ser maior` | o build já está à frente: use `--build` com um número maior |
+| `! mantido ... (você editou)` | intencional: compare com `--dry-run --force` ou sobrescreva com `--force` (fica `.bak`) |
+| PowerShell: erro estranho em `#` ou `param` no `.ps1` | arquivo salvo com BOM duplicado/sem BOM por um editor | `ship doctor` detecta; `ship add release --force` regrava |
+| `running scripts is disabled on this system` | política do PowerShell | `powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1` |

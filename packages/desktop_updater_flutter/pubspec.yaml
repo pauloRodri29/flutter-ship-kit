@@ -1,0 +1,25 @@
+name: desktop_updater_flutter
+description: >-
+  Interface e controlador Flutter da atualização interna (modal, rodapé
+  "Atualização disponível", "Novidades" depois de atualizar). Sem gerência de
+  estado imposta: o UpdateController é um ChangeNotifier.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  desktop_updater:
+    path: ../desktop_updater
+  package_info_plus: ">=8.0.0 <10.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  crypto: ^3.0.6
+  cryptography: ^2.7.0

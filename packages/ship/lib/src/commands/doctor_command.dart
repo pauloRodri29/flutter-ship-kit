@@ -1,0 +1,299 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+import '../config.dart';
+import '../project.dart';
+import '../release.dart';
+import '../templates/updater.dart';
+import 'base.dart';
+
+enum _Level { ok, warn, error }
+
+class _Check {
+  final _Level level;
+  final String text;
+  final String? fix;
+  const _Check(this.level, this.text, [this.fix]);
+}
+
+/// `ship doctor` — confere se o projeto está pronto para a release.
+class DoctorCommand extends ShipCommand {
+  @override
+  final name = 'doctor';
+  @override
+  final description = 'Confere configuração, arquivos gerados, chaves e git. '
+      'Sai com erro se algo impede a release.';
+
+  @override
+  Future<int> run() async {
+    final checks = <_Check>[];
+    void ok(String t) => checks.add(_Check(_Level.ok, t));
+    void warning(String t, [String? fix]) =>
+        checks.add(_Check(_Level.warn, t, fix));
+    void error(String t, [String? fix]) =>
+        checks.add(_Check(_Level.error, t, fix));
+
+    final ShipConfig c;
+    try {
+      c = ShipConfig.load(root);
+      ok('$configFileName válido');
+    } on ShipConfigException catch (e) {
+      error(e.toString());
+      return _report(checks);
+    }
+    final ProjectInfo project;
+    try {
+      project = ProjectInfo.detect(root);
+    } on ProjectException catch (e) {
+      error(e.message);
+      return _report(checks);
+    }
+
+    // Versão ----------------------------------------------------------------
+    if (project.version == null || project.build == null) {
+      error('pubspec.yaml sem "version: X.Y.Z+N"', 'ship prepare 1.0.0');
+    } else {
+      ok('versão ${project.version}+${project.build}');
+    }
+
+    // Windows ---------------------------------------------------------------
+    if (!project.hasWindows) {
+      error('sem a pasta windows/', 'flutter create --platforms=windows .');
+    } else if (project.binaryName != c.binary) {
+      error(
+          'app.binary "${c.binary}" ≠ BINARY_NAME "${project.binaryName}" '
+              'do windows/CMakeLists.txt',
+          'deixe os dois iguais');
+    } else {
+      ok('executável ${c.binary}.exe');
+    }
+
+    final mainCpp = _read('windows/runner/main.cpp');
+    if (mainCpp == null ||
+        !mainCpp.contains('kSingleInstanceMutex[] = L"${c.mutex}"')) {
+      error(
+          'main.cpp sem o mutex "${c.mutex}" (o instalador não detecta o '
+              'app aberto)',
+          'ship add release');
+    } else {
+      ok('instância única (${c.mutex})');
+    }
+
+    if (project.usesWebviewWindows) {
+      final cmake = _read('windows/CMakeLists.txt') ?? '';
+      if (!cmake
+          .contains('_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS')) {
+        error(
+            'webview_windows sem a definição de coroutine (build falha no '
+                'Visual Studio 2026: STL1011)',
+            'ship add release');
+      } else {
+        ok('webview_windows com a definição de coroutine');
+      }
+    }
+
+    // Instalador ------------------------------------------------------------
+    final iss = _read('installer/setup.iss');
+    if (iss == null) {
+      error('installer/setup.iss não existe', 'ship add release');
+    } else {
+      if (!iss.contains('AppId={{${c.installerGuid}}')) {
+        error('setup.iss com AppId diferente do ship.yaml', 'ship add release');
+      }
+      if (!iss.contains('#define AppMutexName "${c.mutex}"')) {
+        error('setup.iss com mutex diferente do ship.yaml', 'ship add release');
+      }
+      if (iss.contains('AppId={{${c.installerGuid}}') &&
+          iss.contains('#define AppMutexName "${c.mutex}"')) {
+        ok('instalador em dia com o ship.yaml');
+      }
+    }
+    final ps1 = File(path('installer/build_installer.ps1'));
+    if (!ps1.existsSync()) {
+      error('installer/build_installer.ps1 não existe', 'ship add release');
+    } else {
+      final b = ps1.readAsBytesSync();
+      final boms = _countBoms(b);
+      if (boms != 1) {
+        error(
+            'build_installer.ps1 com $boms BOM(s): o PowerShell 5.1 precisa '
+                'de exatamente 1 (UTF-8 com BOM)',
+            'ship add release --force');
+      } else {
+        ok('script de build (UTF-8 com BOM)');
+      }
+    }
+
+    // Pipeline --------------------------------------------------------------
+    final workflow = _read('.github/workflows/release.yml');
+    if (workflow == null) {
+      error('.github/workflows/release.yml não existe', 'ship add release');
+    } else if (!workflow.contains('windows-release.yml@${c.kitRef}')) {
+      warning(
+          'release.yml usa outra versão do kit que o ship.yaml (${c.kitRef})',
+          'ship add release');
+    } else {
+      ok('workflow chama o kit ${c.kitRef}');
+    }
+
+    // Chaves ----------------------------------------------------------------
+    var keys = <String>[];
+    try {
+      keys = (jsonDecode(_read(c.publicKeys) ?? '{}')['keys'] as List?)
+              ?.cast<String>() ??
+          [];
+    } catch (_) {
+      error('${c.publicKeys} ilegível');
+    }
+    final valid = keys.where((k) {
+      try {
+        return base64.decode(k).length == 32;
+      } on FormatException {
+        return false;
+      }
+    }).toList();
+    if (valid.isEmpty) {
+      error(
+          'nenhuma chave pública em ${c.publicKeys} (o app desliga a '
+              'atualização)',
+          'ship keygen');
+    } else if (valid.length != keys.length) {
+      error('${c.publicKeys} tem chave inválida');
+    } else {
+      ok('${valid.length} chave(s) pública(s)');
+    }
+    final secret = Platform.environment['UPDATE_SIGNING_KEY'];
+    if (secret != null && secret.trim().isNotEmpty) {
+      try {
+        final pub = await publicKeyOf(secret);
+        if (valid.contains(pub)) {
+          ok('UPDATE_SIGNING_KEY (local) é par de uma chave do projeto');
+        } else {
+          error('UPDATE_SIGNING_KEY (local) NÃO é par de nenhuma chave do '
+              'projeto (pública $pub)');
+        }
+      } catch (_) {
+        error('UPDATE_SIGNING_KEY (local) inválida');
+      }
+    }
+
+    // pubspec ---------------------------------------------------------------
+    final pubspec = loadYaml(_read('pubspec.yaml')!) as YamlMap;
+    final assets = (pubspec['flutter'] as YamlMap?)?['assets'] as YamlList?;
+    final dir = c.publicKeys.substring(0, c.publicKeys.lastIndexOf('/') + 1);
+    if (assets == null ||
+        !(assets.contains(c.publicKeys) || assets.contains(dir))) {
+      error(
+          '${c.publicKeys} não está em flutter.assets (o app não acha as '
+              'chaves)',
+          'ship add release');
+    } else {
+      ok('chaves declaradas como asset');
+    }
+    if (!project.devDependencies.contains('ship')) {
+      error(
+          'ship não está em dev_dependencies (o pipeline usa "dart run ship:ship")',
+          'ship add release');
+    }
+    if (!project.dependencies.contains('desktop_updater_flutter')) {
+      warning('desktop_updater_flutter não está nas dependências',
+          'ship add updater');
+    }
+    final pkg = statePackage[c.state];
+    if (pkg != null && !project.dependencies.contains(pkg)) {
+      warning('updater.state é ${c.state}, mas falta o pacote $pkg');
+    }
+
+    // Notas -----------------------------------------------------------------
+    final model = _read('${c.notesDir}/_modelo.json');
+    if (model == null) {
+      warning('${c.notesDir}/_modelo.json não existe', 'ship add release');
+    }
+    if (project.version != null) {
+      final notes = _read('${c.notesDir}/${project.version}.json');
+      if (notes == null) {
+        warning(
+            'sem ${c.notesDir}/${project.version}.json (a tag '
+                'v${project.version} vai falhar)',
+            'ship prepare X.Y.Z');
+      } else {
+        ok('notas da versão ${project.version} existem '
+            '(confira: ship check-notes ${project.version})');
+      }
+    }
+
+    // Git -------------------------------------------------------------------
+    if (project.gitOwner == null) {
+      warning('sem remote "origin" do GitHub');
+    }
+    final tracked = _git(['ls-files', '--', 'chave-assinatura*', '*.private']);
+    if (tracked != null && tracked.trim().isNotEmpty) {
+      error(
+          'arquivo de chave no git: ${tracked.trim().replaceAll('\n', ', ')}. '
+          'Remova do histórico E troque a chave (ship keygen --replace)');
+    }
+    final local = Directory(root)
+        .listSync()
+        .whereType<File>()
+        .where((f) => p.basename(f.path).startsWith('chave-assinatura'));
+    for (final f in local) {
+      warning('${p.basename(f.path)} está no projeto (fora do git). Guarde '
+          'fora do computador e apague');
+    }
+    final ignore = _read('.gitignore') ?? '';
+    if (!ignore.contains('/chave-assinatura*.txt') ||
+        !ignore.contains('/dist/')) {
+      warning('.gitignore sem /dist/ ou /chave-assinatura*.txt',
+          'ship add release');
+    }
+
+    return _report(checks);
+  }
+
+  String? _read(String relative) {
+    final f = File(path(relative));
+    return f.existsSync() ? f.readAsStringSync() : null;
+  }
+
+  String? _git(List<String> args) {
+    try {
+      final r = Process.runSync('git', args, workingDirectory: root);
+      return r.exitCode == 0 ? '${r.stdout}' : null;
+    } on ProcessException {
+      return null;
+    }
+  }
+
+  static int _countBoms(List<int> b) {
+    var n = 0;
+    while (b.length >= (n + 1) * 3 &&
+        b[n * 3] == 0xEF &&
+        b[n * 3 + 1] == 0xBB &&
+        b[n * 3 + 2] == 0xBF) {
+      n++;
+    }
+    return n;
+  }
+
+  int _report(List<_Check> checks) {
+    for (final c in checks) {
+      final mark = switch (c.level) {
+        _Level.ok => '[ok]  ',
+        _Level.warn => '[!]   ',
+        _Level.error => '[ERRO]',
+      };
+      out('$mark ${c.text}');
+      if (c.fix != null) out('       → ${c.fix}');
+    }
+    final errors = checks.where((c) => c.level == _Level.error).length;
+    final warnings = checks.where((c) => c.level == _Level.warn).length;
+    out('');
+    out(errors == 0
+        ? 'Pronto para release ($warnings aviso(s)).'
+        : '$errors erro(s), $warnings aviso(s). Detalhes: docs/09-problemas.md');
+    return errors == 0 ? 0 : 1;
+  }
+}

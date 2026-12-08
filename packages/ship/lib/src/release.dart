@@ -1,0 +1,208 @@
+/// Lógica da release (sem I/O de linha de comando): notas, manifesto, chaves.
+///
+/// Formato do manifesto (schema 1) — o app valida exatamente estes campos:
+/// ```json
+/// {
+///   "schema": 1,
+///   "app_id": "com.example.app",
+///   "channel": "stable",
+///   "version": "1.0.1",
+///   "build": 9,
+///   "urgency": "normal",
+///   "auto_open": false,
+///   "min_supported_version": null,
+///   "published_at": "2026-12-08T12:00:00.000Z",
+///   "installers": {
+///     "x64": { "url": "https://...", "size": 17045574, "sha256": "..." }
+///   },
+///   "notes": ["..."],
+///   "warnings": [{ "level": "info", "text": "..." }]
+/// }
+/// ```
+/// A assinatura (version.json.sig) é Ed25519, em base64, sobre os BYTES
+/// exatos do version.json. O app verifica antes de fazer o parse.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:pub_semver/pub_semver.dart';
+
+const int manifestSchema = 1;
+const Set<String> urgencies = {'normal', 'urgent', 'critical'};
+const Set<String> warningLevels = {'info', 'action_required', 'check'};
+const Set<String> architectures = {'x64', 'arm64'};
+
+class ReleaseException implements Exception {
+  final String message;
+  const ReleaseException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Valida o release-notes/X.Y.Z.json. Retorna a lista de erros (vazia = ok).
+List<String> validateNotes(Map<String, dynamic> notes, Version version) {
+  final errors = <String>[];
+
+  final urgency = notes['urgency'];
+  if (urgency is! String || !urgencies.contains(urgency)) {
+    errors.add('"urgency" deve ser um de: ${urgencies.join(', ')}');
+  }
+
+  final autoOpen = notes['auto_open'];
+  if (autoOpen != null && autoOpen is! bool) {
+    errors.add('"auto_open" deve ser true ou false');
+  }
+
+  final list = notes['notes'];
+  if (list is! List ||
+      list.isEmpty ||
+      list.any((e) => e is! String || e.trim().isEmpty)) {
+    errors.add('"notes" deve ser uma lista não vazia de textos');
+  }
+
+  final warnings = notes['warnings'] ?? const [];
+  if (warnings is! List) {
+    errors.add('"warnings" deve ser uma lista');
+  } else {
+    for (final w in warnings) {
+      if (w is! Map ||
+          !warningLevels.contains(w['level']) ||
+          w['text'] is! String ||
+          (w['text'] as String).trim().isEmpty) {
+        errors.add('aviso inválido: $w '
+            '(level: ${warningLevels.join(' | ')}, text obrigatório)');
+      }
+    }
+  }
+
+  final min = notes['min_supported_version'];
+  if (min != null) {
+    try {
+      if (min is! String) throw const FormatException();
+      if (Version.parse(min) > version) {
+        errors
+            .add('"min_supported_version" ($min) maior que a versão $version');
+      }
+    } on FormatException {
+      errors.add('"min_supported_version" inválido: $min (use X.Y.Z ou null)');
+    }
+  }
+
+  const known = {
+    'urgency',
+    'auto_open',
+    'notes',
+    'warnings',
+    'min_supported_version',
+  };
+  for (final key in notes.keys) {
+    if (!known.contains(key)) errors.add('campo desconhecido: "$key"');
+  }
+  return errors;
+}
+
+/// Monta o manifesto. [installers]: arquitetura → {url, size, sha256}.
+Map<String, dynamic> buildManifest({
+  required String appId,
+  required String channel,
+  required Version version,
+  required int build,
+  required Map<String, dynamic> notes,
+  required Map<String, Map<String, dynamic>> installers,
+  DateTime? publishedAt,
+}) {
+  final errors = validateNotes(notes, version);
+  if (errors.isNotEmpty) throw ReleaseException(errors.join('\n'));
+  if (installers.isEmpty) throw const ReleaseException('nenhum instalador');
+
+  for (final MapEntry(key: arch, value: inst) in installers.entries) {
+    if (!architectures.contains(arch)) {
+      throw ReleaseException('arquitetura desconhecida: $arch');
+    }
+    final url = inst['url'];
+    if (url is! String || !url.startsWith('https://')) {
+      throw ReleaseException('$arch: url precisa ser https');
+    }
+    if (inst['size'] is! int || (inst['size'] as int) <= 0) {
+      throw ReleaseException('$arch: size inválido');
+    }
+    if (inst['sha256'] is! String ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(inst['sha256'] as String)) {
+      throw ReleaseException('$arch: sha256 inválido');
+    }
+  }
+
+  return {
+    'schema': manifestSchema,
+    'app_id': appId,
+    'channel': channel,
+    'version': version.toString(),
+    'build': build,
+    'urgency': notes['urgency'],
+    'auto_open': notes['auto_open'] ?? false,
+    'min_supported_version': notes['min_supported_version'],
+    'published_at': (publishedAt ?? DateTime.now()).toUtc().toIso8601String(),
+    'installers': installers,
+    'notes': notes['notes'],
+    'warnings': notes['warnings'] ?? const [],
+  };
+}
+
+/// Bytes que vão para o version.json (e que são assinados).
+Uint8List encodeManifest(Map<String, dynamic> manifest) => Uint8List.fromList(
+    utf8.encode('${const JsonEncoder.withIndent('  ').convert(manifest)}\n'));
+
+/// Gera um par Ed25519: (privada = seed de 32 bytes, pública), em base64.
+Future<({String privateKey, String publicKey})> generateKeyPair() async {
+  final pair = await Ed25519().newKeyPair();
+  final seed = await pair.extractPrivateKeyBytes();
+  final pub = await pair.extractPublicKey();
+  return (privateKey: base64.encode(seed), publicKey: base64.encode(pub.bytes));
+}
+
+Future<String> publicKeyOf(String privateKeyB64) async {
+  final pair = await Ed25519().newKeyPairFromSeed(_decodeKey(privateKeyB64));
+  return base64.encode((await pair.extractPublicKey()).bytes);
+}
+
+/// Assina [bytes] com a chave privada (seed base64). Retorna a assinatura em
+/// base64.
+Future<String> sign(List<int> bytes, String privateKeyB64) async {
+  final algo = Ed25519();
+  final pair = await algo.newKeyPairFromSeed(_decodeKey(privateKeyB64));
+  final signature = await algo.sign(bytes, keyPair: pair);
+  return base64.encode(signature.bytes);
+}
+
+/// true se [signatureB64] confere com alguma das [publicKeysB64].
+Future<bool> verify(
+    List<int> bytes, String signatureB64, List<String> publicKeysB64) async {
+  final List<int> sig;
+  try {
+    sig = base64.decode(signatureB64.trim());
+  } on FormatException {
+    return false;
+  }
+  if (sig.length != 64) return false;
+  final algo = Ed25519();
+  for (final key in publicKeysB64) {
+    final ok = await algo.verify(
+      bytes,
+      signature: Signature(sig,
+          publicKey:
+              SimplePublicKey(_decodeKey(key), type: KeyPairType.ed25519)),
+    );
+    if (ok) return true;
+  }
+  return false;
+}
+
+List<int> _decodeKey(String b64) {
+  final bytes = base64.decode(b64.trim());
+  if (bytes.length != 32) {
+    throw const ReleaseException('chave Ed25519 precisa ter 32 bytes');
+  }
+  return bytes;
+}

@@ -1,0 +1,326 @@
+/// Integração da atualização no app (`ship add updater`).
+library;
+
+const updaterCoreTemplate =
+    r'''// Integração da atualização interna. Gerado pelo flutter-ship-kit
+// ("ship add updater"). PODE editar: o ship não sobrescreve arquivo alterado.
+// Guia: docs/05-integrar-no-app.md do kit.
+import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
+import 'package:flutter/material.dart';
+
+import 'criterios.dart';
+
+/// Valores do ship.yaml (não mude o id depois da 1ª release).
+const kUpdateAppId = '@@app_id@@';
+const kUpdateDataFolder = '@@data_folder@@';
+const kUpdateKeysAsset = '@@keys_asset@@';
+
+/// Textos do modal e do rodapé. Troque por `UpdateTexts.en(...)` ou monte a
+/// partir do seu sistema de tradução (docs/05, "Textos").
+final appUpdateTexts = UpdateTexts.pt(appName: '@@app_name@@');
+
+/// O controlador único da atualização (um `ChangeNotifier`). Os critérios
+/// de aceite e as etapas do projeto ficam em criterios.dart.
+final appUpdate = UpdateController(
+  criteria: criteriosDeAceite,
+  steps: etapas,
+  // Bateria, conexão limitada e espaço em disco (docs/12, "Do aparelho"):
+  // device: UpdateDeviceInfo(batteryPercent: ..., charging: ...),
+);
+
+/// Chame no `main()` SEM await (não atrasa a abertura do app):
+/// `unawaited(startAppUpdate());`
+Future<void> startAppUpdate() async {
+  await appUpdate.start(await UpdateSettings.load(
+    appId: kUpdateAppId,
+    dataFolder: kUpdateDataFolder,
+    keysAsset: kUpdateKeysAsset,
+  ));
+}
+
+/// No MaterialApp: `builder: appUpdateBuilder`. Mostra o modal e o
+/// "Novidades" por cima de qualquer tela.
+Widget appUpdateBuilder(BuildContext context, Widget? child) => UpdateOverlay(
+      controller: appUpdate,
+      texts: appUpdateTexts,
+      child: child ?? const SizedBox.shrink(),
+    );
+''';
+
+const updaterCriteriaTemplate =
+    r'''// Critérios de aceite da atualização: o que precisa estar certo para o app
+// poder instalar uma versão nova, e o que fazer antes de instalar e de fechar.
+// Arquivo SEU: o ship cria uma vez e não mexe mais (o "ship add criterion"
+// só acrescenta esqueletos acima da marca no fim da lista).
+// Guia: docs/12-criterios-de-aceite.md do kit.
+import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
+
+/// Avaliados quando há versão nova: ao achar, ao abrir o modal, a cada 10 s
+/// com ele aberto e logo antes de instalar. Cada `check` devolve:
+/// - `Criterion.pass()`: aceito;
+/// - `Criterion.fail('motivo')`: impede instalar (aparece no modal);
+/// - `Criterion.acknowledge('aviso')`: instala depois do "Estou ciente".
+/// Exceção ou demora (mais que `timeout`, padrão 5 s) conta como fail.
+final criteriosDeAceite = <UpdateCriterion>[
+  // Exemplo: fila local vazia, com botão para enviar (auto: tenta sozinho).
+  // UpdateCriterion(
+  //   id: 'fila_vazia',
+  //   label: 'Dados enviados ao servidor',
+  //   check: () async {
+  //     final n = await fila.quantidade();
+  //     return n == 0 ? Criterion.pass() : Criterion.fail('$n aguardando envio');
+  //   },
+  //   fix: CriterionAction('Sincronizar agora', fila.enviar, auto: true),
+  // ),
+  //
+  // Exemplo: nada em andamento.
+  // UpdateCriterion(
+  //   id: 'nada_rodando',
+  //   label: 'Nenhuma tarefa em andamento',
+  //   check: () async => tarefas.rodando
+  //       ? Criterion.fail('pause ou conclua a tarefa')
+  //       : Criterion.pass(),
+  // ),
+
+  // ship:novos-criterios (o "ship add criterion" insere acima desta linha)
+];
+
+/// Etapas, em ordem.
+/// - beforeInstall: logo antes de abrir o instalador. Se uma falhar, nada é
+///   instalado e o modal mostra o nome dela.
+/// - beforeExit: com o instalador aberto, antes de fechar o app (até 10 s no
+///   total; erro só vai para o log).
+final etapas = UpdateSteps(
+  beforeInstall: [
+    // UpdateStep('Backup dos dados', () => banco.backup()),
+  ],
+  beforeExit: [
+    // UpdateStep('Fechar banco local', () => banco.close()),
+  ],
+);
+''';
+
+/// Marca, em criterios.dart, acima da qual o `ship add criterion` insere.
+const criteriaMarker = '// ship:novos-criterios';
+
+/// Esqueleto de um critério novo (`ship add criterion <id>`).
+const criterionSkeleton = r'''  UpdateCriterion(
+    id: '@@id@@',
+    label: '@@label@@',
+    check: () async {
+      // TODO: Criterion.pass(), Criterion.fail('motivo') ou
+      // Criterion.acknowledge('aviso').
+      return Criterion.pass();
+    },
+    // fix: CriterionAction('Resolver agora', () async {}),
+  ),
+''';
+
+/// Pacote que cada gerência de estado precisa no pubspec.
+const statePackage = {
+  'mobx': 'mobx',
+  'getx': 'get',
+  'bloc': 'flutter_bloc',
+  'provider': 'provider',
+};
+
+const updaterStateTemplates = {
+  'provider':
+      r'''// Integração com Provider. Gerado pelo flutter-ship-kit. PODE editar.
+import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
+
+import 'app_update.dart';
+
+/// Envolva o app (acima do MaterialApp):
+/// `runApp(AppUpdateProvider(child: MyApp()));`
+///
+/// Em qualquer tela: `context.watch<UpdateController>().blocksNewWork`.
+class AppUpdateProvider extends StatelessWidget {
+  final Widget child;
+  const AppUpdateProvider({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) =>
+      ChangeNotifierProvider<UpdateController>.value(
+          value: appUpdate, child: child);
+}
+''',
+  'getx': r'''// Integração com GetX. Gerado pelo flutter-ship-kit. PODE editar.
+import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
+import 'package:get/get.dart';
+
+import 'app_update.dart';
+
+/// Registre no main: `Get.put(AppUpdateService(), permanent: true);`
+///
+/// Em qualquer tela: `Obx(() => ... AppUpdateService.to.blocksNewWork.value)`.
+class AppUpdateService extends GetxService {
+  static AppUpdateService get to => Get.find();
+
+  UpdateController get controller => appUpdate;
+  final hasUpdate = false.obs;
+  final blocksNewWork = false.obs;
+  final modalOpen = false.obs;
+
+  void _sync() {
+    hasUpdate.value = appUpdate.hasUpdate;
+    blocksNewWork.value = appUpdate.blocksNewWork;
+    modalOpen.value = appUpdate.modalOpen;
+  }
+
+  void openModal() => appUpdate.openModal();
+  Future<void> checkForUpdates() => appUpdate.checkForUpdates();
+
+  @override
+  void onInit() {
+    super.onInit();
+    appUpdate.addListener(_sync);
+    _sync();
+  }
+
+  @override
+  void onClose() {
+    appUpdate.removeListener(_sync);
+    super.onClose();
+  }
+}
+''',
+  'bloc':
+      r'''// Integração com Bloc (Cubit). Gerado pelo flutter-ship-kit. PODE editar.
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'app_update.dart';
+
+/// Retrato do que a interface do app costuma precisar.
+class AppUpdateView {
+  final bool hasUpdate;
+  final bool blocksNewWork;
+  final bool modalOpen;
+  const AppUpdateView(
+      {required this.hasUpdate,
+      required this.blocksNewWork,
+      required this.modalOpen});
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppUpdateView &&
+      other.hasUpdate == hasUpdate &&
+      other.blocksNewWork == blocksNewWork &&
+      other.modalOpen == modalOpen;
+
+  @override
+  int get hashCode => Object.hash(hasUpdate, blocksNewWork, modalOpen);
+}
+
+/// Forneça acima do MaterialApp:
+/// `BlocProvider(create: (_) => AppUpdateCubit(), child: MyApp())`
+///
+/// Em qualquer tela:
+/// `context.select((AppUpdateCubit c) => c.state.blocksNewWork)`.
+class AppUpdateCubit extends Cubit<AppUpdateView> {
+  AppUpdateCubit() : super(_snapshot()) {
+    appUpdate.addListener(_onChange);
+  }
+
+  static AppUpdateView _snapshot() => AppUpdateView(
+        hasUpdate: appUpdate.hasUpdate,
+        blocksNewWork: appUpdate.blocksNewWork,
+        modalOpen: appUpdate.modalOpen,
+      );
+
+  void _onChange() => emit(_snapshot());
+
+  void openModal() => appUpdate.openModal();
+  Future<void> checkForUpdates() => appUpdate.checkForUpdates();
+
+  @override
+  Future<void> close() {
+    appUpdate.removeListener(_onChange);
+    return super.close();
+  }
+}
+''',
+  'mobx':
+      r'''// Integração com MobX (sem build_runner). Gerado pelo flutter-ship-kit.
+// PODE editar.
+import 'package:mobx/mobx.dart';
+
+import 'app_update.dart';
+
+/// Em qualquer tela:
+/// `Observer(builder: (_) => ... appUpdateStore.blocksNewWork.value)`.
+///
+/// Usa Observable direto (sem @observable): não precisa de codegen. Se o
+/// projeto registra stores num injetor (Modular, GetIt...), registre
+/// `appUpdateStore` como singleton.
+class AppUpdateStore {
+  final hasUpdate = Observable(false);
+  final blocksNewWork = Observable(false);
+  final modalOpen = Observable(false);
+
+  AppUpdateStore() {
+    appUpdate.addListener(_sync);
+    _sync();
+  }
+
+  void _sync() => runInAction(() {
+        hasUpdate.value = appUpdate.hasUpdate;
+        blocksNewWork.value = appUpdate.blocksNewWork;
+        modalOpen.value = appUpdate.modalOpen;
+      });
+
+  void openModal() => appUpdate.openModal();
+  Future<void> checkForUpdates() => appUpdate.checkForUpdates();
+
+  void dispose() => appUpdate.removeListener(_sync);
+}
+
+final appUpdateStore = AppUpdateStore();
+''',
+};
+
+/// Trecho mostrado no fim do `add updater` (o ship não edita seu main.dart).
+const updaterNextSteps = r'''
+Próximos passos (o ship NÃO edita seu main.dart):
+
+  // main.dart
+  import 'dart:async';
+  import '@@import_core@@';
+
+  void main() {
+    WidgetsFlutterBinding.ensureInitialized();
+    unawaited(startAppUpdate());
+@@state_main@@    runApp(...);
+  }
+
+  // no MaterialApp (ou MaterialApp.router / GetMaterialApp):
+  builder: appUpdateBuilder,
+
+  // critérios de aceite e etapas: @@criteria_file@@
+  // (novo critério: ship add criterion <id>)
+
+  // onde quiser o botão "Atualização disponível" / "Verificar atualização":
+  const UpdateFooter()
+
+Guia completo: docs/05-integrar-no-app.md do kit.
+''';
+
+const updaterStateMain = {
+  'provider':
+      '    // envolva o app: runApp(AppUpdateProvider(child: MyApp()));\n',
+  'getx': '    Get.put(AppUpdateService(), permanent: true);\n',
+  'bloc':
+      '    // runApp(BlocProvider(create: (_) => AppUpdateCubit(), child: MyApp()));\n',
+  'mobx':
+      '    // appUpdateStore já nasce ligado (lib/app_update/app_update_store.dart)\n',
+  'none': '',
+};
+
+const updaterStateFileName = {
+  'provider': 'app_update_provider.dart',
+  'getx': 'app_update_service.dart',
+  'bloc': 'app_update_cubit.dart',
+  'mobx': 'app_update_store.dart',
+};
