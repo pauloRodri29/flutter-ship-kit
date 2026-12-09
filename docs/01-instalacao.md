@@ -15,7 +15,7 @@ No GitHub Actions nada disso precisa ser instalado: o workflow do kit cuida.
 ## 1. Instalar o CLI (uma vez por máquina)
 
 ```powershell
-dart pub global activate --source git https://github.com/DONO/flutter-ship-kit.git --git-path packages/ship
+dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship
 ship --version
 ```
 
@@ -46,7 +46,7 @@ O `init` detecta e sugere; tecle Enter para aceitar.
 | Idioma do instalador | `brazilianportuguese` | `english`, `portuguese`, `spanish` |
 | Versão do Flutter no CI | `flutter --version` local | a mesma que você usa |
 | Gerência de estado | dependências do pubspec | `mobx`, `getx`, `bloc`, `provider`, `none` |
-| Repositório do kit | — | URL `https://github.com/.../flutter-ship-kit.git` |
+| Repositório do kit | — | URL `https://github.com/pauloRodri29/flutter-ship-kit.git` |
 
 Sem perguntas (CI, scripts): `ship init --yes --kit-git <url>`. Todas as
 opções: [11-referencia-cli.md](11-referencia-cli.md#init).

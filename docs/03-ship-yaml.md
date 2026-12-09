@@ -40,7 +40,7 @@ updater:
   dir: lib/app_update
 
 kit:
-  git: https://github.com/DONO/flutter-ship-kit.git
+  git: https://github.com/pauloRodri29/flutter-ship-kit.git
   ref: v0.1.0
 ```
 
