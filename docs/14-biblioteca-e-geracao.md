@@ -307,8 +307,13 @@ Não ganham arquivo seu. O que variar por projeto entra como campo do
 | `release.yml` com `@vX.Y.Z` (formato antigo) | o `doctor` acusa SHA diferente do lock | `dart run ship:ship add release` |
 | projeto com os pacotes **copiados** em `packages/` (`path:`) | nada automático | trocar as linhas por `git` com a tag (seção 3.1), apagar a cópia, `flutter pub get`, mover a personalização para os arquivos seus |
 
-O `ship doctor` detecta o caso do `release.yml`, os gerados editados e as
-dependências `path:` para `desktop_updater*`, e diz o que fazer.
+O `ship doctor` detecta todos os casos da tabela e diz o que fazer: o
+`kit.ref: v0.1.0` (erro), o `release.yml` no formato antigo, os gerados
+editados, o `app_update.dart` e o `setup.iss` de versão antiga (sem o
+`ajustes.dart` / sem o `#include` do `setup.extra.iss`), o
+`appUpdateTexts.xxx` no código do app e os pacotes do kit por `path:`,
+`dependency_overrides` ou `desktop_updater` direto. Lista das mensagens:
+[09-problemas.md](09-problemas.md#na-sua-máquina).
 
 ## 9. Testes
 

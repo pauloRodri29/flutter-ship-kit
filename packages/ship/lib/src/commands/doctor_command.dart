@@ -152,7 +152,13 @@ class DoctorCommand extends ShipCommand {
     }
 
     // Pipeline --------------------------------------------------------------
-    if (c.kitRefIsRelease) {
+    if (kitRefsNeverPublished.contains(c.kitRef)) {
+      error(
+          'kit.ref "${c.kitRef}": essa tag nunca foi publicada no kit, e o '
+              'flutter pub get falha',
+          'kit.ref: v$kitVersion no $configFileName, flutter pub get, '
+              'ship add release (de novo) e ship add updater');
+    } else if (c.kitRefIsRelease) {
       ok('kit na versão ${c.kitRef}');
     } else {
       warning(
@@ -273,10 +279,41 @@ class DoctorCommand extends ShipCommand {
     if (pkg != null && !project.dependencies.contains(pkg)) {
       warning('updater.state é ${c.state}, mas falta o pacote $pkg');
     }
+    _checkKitSources(pubspec, ok, warning);
 
     // Aparência (update_ui.dart) -----------------------------------------
     // Só depois do "add updater" (o app_update.dart existe).
-    if (_read('${c.updaterDir}/app_update.dart') != null) {
+    final core = _read('${c.updaterDir}/app_update.dart');
+    if (core != null) {
+      // Ajustes (ajustes.dart, desde a 0.3.0) ------------------------------
+      final ajustesPath = '${c.updaterDir}/ajustes.dart';
+      final newCore = core.contains("import 'ajustes.dart';");
+      final hasAjustes = _read(ajustesPath) != null;
+      if (!newCore) {
+        warning(
+            'app_update.dart de versão antiga do kit (textos dentro dele, '
+                'sem o ajustes.dart)',
+            'ship add updater --dry-run, leve o que mudou no app_update.dart '
+                'para o ajustes.dart que ele cria e rode ship add updater');
+      } else if (!hasAjustes) {
+        error('$ajustesPath não existe (o app_update.dart importa ele)',
+            'ship add updater (cria o modelo)');
+      } else {
+        ok('textos, aparelho e armazenamento em $ajustesPath');
+      }
+      final oldUses = _oldTextsUses();
+      if (oldUses.isNotEmpty) {
+        final shown = oldUses.take(5).join(', ');
+        final more = oldUses.length > 5 ? ' e mais ${oldUses.length - 5}' : '';
+        final msg = 'appUpdateTexts.xxx em $shown$more: desde a 0.3.0 os '
+            'textos são uma função';
+        const fix = 'troque por appUpdateTexts(context).xxx (importe o '
+            'ajustes.dart)';
+        // Com o app_update.dart novo isso não compila; com o antigo, ainda
+        // compila, mas quebra no próximo "add updater".
+        newCore ? error(msg, fix) : warning(msg, fix);
+      }
+
       final uiPath = '${c.updaterDir}/$updateUiFile';
       final ui = _read(uiPath);
       if (ui == null) {
@@ -355,6 +392,67 @@ class DoctorCommand extends ShipCommand {
     }
 
     return _report(checks);
+  }
+
+  /// Pacotes do kit fora do git preso à tag: cópia por `path:`,
+  /// `dependency_overrides`, ou o motor (`desktop_updater`) direto.
+  void _checkKitSources(YamlMap pubspec, void Function(String) ok,
+      void Function(String, [String?]) warning) {
+    var clean = true;
+    for (final section in ['dependencies', 'dev_dependencies']) {
+      final deps = pubspec[section];
+      if (deps is! YamlMap) continue;
+      for (final name in kitPackages) {
+        final spec = deps[name];
+        if (spec is YamlMap && spec['path'] != null) {
+          clean = false;
+          warning(
+              '$name por path: (${spec['path']}) em $section: o projeto usa '
+                  'uma cópia do kit, não a tag do kit.ref',
+              'troque por git com o kit.ref (ship add release / ship add '
+                  'updater regravam a linha), apague a cópia e rode flutter '
+                  'pub get; o que era personalização vai para os arquivos '
+                  'seus (docs/08)');
+        }
+      }
+    }
+    final overrides = pubspec['dependency_overrides'];
+    if (overrides is YamlMap) {
+      for (final name in kitPackages.where(overrides.containsKey)) {
+        clean = false;
+        warning(
+            '$name em dependency_overrides: o build usa essa fonte, não a '
+                'tag do kit.ref',
+            'só para testar o kit; remova antes da release e rode flutter '
+                'pub get');
+      }
+    }
+    final deps = pubspec['dependencies'];
+    if (deps is YamlMap && deps.containsKey('desktop_updater')) {
+      clean = false;
+      warning(
+          'desktop_updater direto nas dependências: ele já vem pelo '
+              'desktop_updater_flutter',
+          'remova a linha do pubspec.yaml e rode flutter pub get');
+    }
+    if (clean) ok('pacotes do kit pela tag do kit.ref');
+  }
+
+  /// Usos de `appUpdateTexts.xxx` (variável até a 0.2.0) no código do app.
+  List<String> _oldTextsUses() {
+    final lib = Directory(path('lib'));
+    if (!lib.existsSync()) return const [];
+    final use = RegExp(r'\bappUpdateTexts\.\w+');
+    final found = <String>[];
+    for (final f in lib.listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      final rel = p.relative(f.path, from: root).replaceAll(r'\', '/');
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (use.hasMatch(lines[i])) found.add('$rel:${i + 1}');
+      }
+    }
+    return found..sort();
   }
 
   String? _read(String relative) {

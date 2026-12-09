@@ -77,6 +77,13 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `keygen`: `... NÃO está no .gitignore` | `ship add release` (adiciona `/chave-assinatura*.txt`) ou `--backup` fora do projeto |
 | `keygen`: `já tem N chave(s)` | escolha `--add` (rotação) ou `--replace` ([02](02-seguranca.md#trocar-a-chave)) |
 | `prepare`: `o build (N) precisa ser maior` | o build já está à frente: use `--build` com um número maior |
-| `~ substituído ... (havia edição sua)` / perdi uma mudança num gerado | os gerados são sempre substituídos (sem `.bak`) | `git diff` mostra o que mudou; leve para o `ship.yaml` ou os arquivos seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)). Antes do próximo `add`, o `doctor` avisa quais gerados têm edição |
-| PowerShell: erro estranho em `#` ou `param` no `.ps1` | arquivo salvo com BOM duplicado/sem BOM por um editor | `ship doctor` detecta; `ship add release` regrava |
-| `running scripts is disabled on this system` | política do PowerShell | `powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1` |
+| `~ substituído ... (havia edição sua)` / perdi uma mudança num gerado | os gerados são sempre substituídos (sem `.bak`): `git diff` mostra o que mudou; leve para o `ship.yaml` ou os arquivos seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)). Antes do próximo `add`, o `doctor` avisa quais gerados têm edição |
+| PowerShell: erro estranho em `#` ou `param` no `.ps1` | arquivo salvo com BOM duplicado/sem BOM por um editor: `ship doctor` detecta; `ship add release` regrava |
+| `doctor`: `kit.ref "v0.1.0": essa tag nunca foi publicada` | `kit.ref: v` + a versão atual no `ship.yaml`, `flutter pub get`, `add release` (de novo, para prender o workflow ao lock) e `add updater` |
+| `doctor`: `<pacote> por path: (...)` | o projeto usa uma cópia do kit. Troque a linha por `git` com o `kit.ref` (o `add release`/`add updater` regravam), apague a cópia, `flutter pub get`, e leve a personalização para os arquivos seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)) |
+| `doctor`: `<pacote> em dependency_overrides` | só para testar o kit localmente; remova antes da release e rode `flutter pub get` |
+| `doctor`: `desktop_updater direto nas dependências` | remova a linha: ele já vem pelo `desktop_updater_flutter` |
+| `doctor`: `app_update.dart de versão antiga do kit` | `add updater --dry-run`; leve o que você tinha mudado no `app_update.dart` para o `ajustes.dart` (criado pelo `add`) e rode `add updater` |
+| `doctor`: `appUpdateTexts.xxx em lib/...` / `The getter 'newWorkBlocked' isn't defined for the type 'UpdateTexts Function(BuildContext)'` | desde a 0.3.0 os textos são função: `appUpdateTexts(context).xxx`, importando o `ajustes.dart` ([05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-ajustesdart)) |
+| `doctor`: `.../ajustes.dart não existe` | `add updater` cria o modelo |
+| `running scripts is disabled on this system` | política do PowerShell: `powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1` |

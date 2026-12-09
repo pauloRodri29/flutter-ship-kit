@@ -396,7 +396,92 @@ void main() {
     final r = await ship(['doctor']);
     expect(r.stdout, contains('kit.ref "main" não é uma versão do kit'));
     expect(r.stdout, contains('volte para uma tag antes da release'));
+
+    // v0.1.0 nunca foi publicada: erro
+    yaml.writeAsStringSync(
+        saved.replaceFirst('ref: v$kitVersion', 'ref: v0.1.0'));
+    final old = await ship(['doctor']);
+    expect(old.exitCode, 1);
+    expect(old.stdout, contains('kit.ref "v0.1.0": essa tag nunca foi'));
     yaml.writeAsStringSync(saved);
+  });
+
+  test('doctor: pacotes do kit fora da tag (path, override, motor direto)',
+      () async {
+    final pubspec = File(p.join(dir.path, 'pubspec.yaml'));
+    final saved = pubspec.readAsStringSync();
+    final ok = await ship(['doctor']);
+    expect(ok.stdout, contains('pacotes do kit pela tag do kit.ref'));
+
+    final doc = loadYaml(saved) as YamlMap;
+    expect(doc['dependency_overrides'], isNull);
+    pubspec.writeAsStringSync('$saved\n'
+        'dependency_overrides:\n'
+        '  desktop_updater_flutter:\n'
+        '    path: ../kit/packages/desktop_updater_flutter\n');
+    final over = await ship(['doctor']);
+    expect(over.stdout,
+        contains('desktop_updater_flutter em dependency_overrides'));
+    expect(over.stdout, isNot(contains('pacotes do kit pela tag')));
+
+    pubspec.writeAsStringSync(saved.replaceFirst(
+        RegExp(r'  desktop_updater_flutter:\n    git:\n(      .*\n)+'),
+        '  desktop_updater_flutter:\n'
+        '    path: packages/desktop_updater_flutter\n'
+        '  desktop_updater:\n'
+        '    path: packages/desktop_updater\n'));
+    final copied = await ship(['doctor']);
+    expect(
+        copied.stdout,
+        contains('desktop_updater_flutter por path: '
+            '(packages/desktop_updater_flutter) em dependencies'));
+    expect(copied.stdout, contains('desktop_updater por path:'));
+    expect(copied.stdout, contains('desktop_updater direto nas dependências'));
+    pubspec.writeAsStringSync(saved);
+  });
+
+  test('doctor: app_update.dart antigo, ajustes.dart e appUpdateTexts.xxx',
+      () async {
+    const coreRel = 'lib/app_update/app_update.dart';
+    const ajustesRel = 'lib/app_update/ajustes.dart';
+    final core = File(p.join(dir.path, coreRel));
+    final ajustes = File(p.join(dir.path, ajustesRel));
+    final savedCore = core.readAsStringSync();
+    final savedAjustes = ajustes.readAsStringSync();
+    final ok = await ship(['doctor']);
+    expect(
+        ok.stdout, contains('textos, aparelho e armazenamento em $ajustesRel'));
+
+    // ajustes.dart apagado: o app não compila
+    ajustes.deleteSync();
+    final missing = await ship(['doctor']);
+    expect(missing.exitCode, 1);
+    expect(missing.stdout, contains('$ajustesRel não existe'));
+    ajustes.writeAsStringSync(savedAjustes);
+
+    // uso antigo no código do app: erro com o app_update.dart novo
+    final tela = File(p.join(dir.path, 'lib/telas/pedido.dart'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync('// tela\n'
+          'void f() => aviso(appUpdateTexts.newWorkBlocked);\n');
+    final uses = await ship(['doctor']);
+    expect(uses.exitCode, 1);
+    expect(
+        uses.stdout, contains('appUpdateTexts.xxx em lib/telas/pedido.dart:2'));
+    expect(uses.stdout, contains('appUpdateTexts(context).xxx'));
+
+    // app_update.dart da 0.2.0 (sem o ajustes.dart): aviso, e o uso antigo
+    // ainda compila, então também só avisa
+    core.writeAsStringSync(savedCore
+        .replaceFirst("import 'ajustes.dart';\n", '')
+        .replaceFirst(
+            'texts: appUpdateTexts(context),', 'texts: appUpdateTexts,'));
+    final old = await ship(['doctor']);
+    expect(old.stdout, contains('app_update.dart de versão antiga do kit'));
+    expect(old.stdout, contains('[!]    appUpdateTexts.xxx em'));
+
+    tela.parent.deleteSync(recursive: true);
+    core.writeAsStringSync(savedCore);
   });
 
   test('release.yml preso ao commit do lock: doctor, ci-check e add release',

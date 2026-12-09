@@ -114,9 +114,10 @@ Confere tudo; não grava nada.
 | configuração | `ship.yaml`, `version: X.Y.Z+N` |
 | Windows | pasta, `BINARY_NAME`, mutex no `main.cpp`, definição de coroutine (com `webview_windows`) |
 | instalador | `AppId` e mutex do `setup.iss` iguais ao `ship.yaml`; `.ps1` com exatamente 1 BOM; `setup.iss` com o `#include` do `setup.extra.iss` (aviso se faltar), `setup.extra.iss` existente (erro se faltar) e com 1 BOM (aviso) |
-| pipeline | `kit.ref` é uma tag `vX.Y.Z` (branch ou commit: aviso "fora de uma versão do kit"); kit do `pubspec.lock` na mesma tag do `kit.ref` (aviso); `release.yml` existe e chama o kit **no commit do `ship` do lock** (erro se diferente, sem lock ou no formato antigo `@tag`; aviso com override por `path:`) |
+| pipeline | `kit.ref` é uma tag `vX.Y.Z` (branch ou commit: aviso "fora de uma versão do kit"; `v0.1.0`, que nunca foi publicada: erro); kit do `pubspec.lock` na mesma tag do `kit.ref` (aviso); `release.yml` existe e chama o kit **no commit do `ship` do lock** (erro se diferente, sem lock ou no formato antigo `@tag`; aviso com override por `path:`) |
 | chaves | ≥ 1 pública válida; com `UPDATE_SIGNING_KEY` definida, se é par |
-| pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência |
+| pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência; pacotes do kit fora da tag: `path:` (cópia do kit), `dependency_overrides` ou `desktop_updater` direto (avisos) |
+| ajustes | depois do `add updater`: `app_update.dart` de versão antiga, sem o `ajustes.dart` (aviso); `ajustes.dart` ausente (erro); `appUpdateTexts.xxx` no código do app (erro com o `app_update.dart` novo, que não compila; aviso com o antigo) |
 | aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_exemplo.dart` esquecido (só avisos) |
 | gerados | algum arquivo gerado editado à mão (hash diferente do `.ship/generated.json`): aviso "será substituído no próximo `add`" |
 | notas | modelo e notas da versão atual |
