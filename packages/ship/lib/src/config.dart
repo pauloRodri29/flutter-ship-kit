@@ -7,6 +7,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'version.dart';
+
+/// Forma de uma versão publicada do kit em `kit.ref`.
+final kitReleaseRef = RegExp(r'^v\d+\.\d+\.\d+$');
+
 const configFileName = 'ship.yaml';
 const configFormat = 1;
 
@@ -82,6 +87,10 @@ class ShipConfig {
     required this.kitRef,
   });
 
+  /// `kit.ref` é uma versão publicada do kit (tag `vX.Y.Z`). Branch ou
+  /// commit são aceitos só para testar (o `doctor` avisa).
+  bool get kitRefIsRelease => kitReleaseRef.hasMatch(kitRef);
+
   /// Nome do instalador gerado para [version].
   String setupName(String version) =>
       '$appName-Setup-$version.exe'.replaceAll(' ', '');
@@ -156,9 +165,11 @@ class ShipConfig {
       updaterDir: r.path('updater.dir', fallback: 'lib/app_update'),
       ui: r.oneOf('updater.ui', updaterUiModes, fallback: 'default'),
       kitGit: r.str('kit.git', RegExp(r'^https://\S+$'),
-          'URL https do repositório do kit'),
-      kitRef:
-          r.str('kit.ref', RegExp(r'^[\w./-]+$'), 'tag do kit (ex.: v0.2.0)'),
+          'URL https do repositório do kit',
+          fallback: kitDefaultGit.isEmpty ? null : kitDefaultGit),
+      kitRef: r.str('kit.ref', RegExp(r'^[\w./-]+$'),
+          'tag do kit, ex.: v$kitVersion; branch ou commit só para testar',
+          fallback: 'v$kitVersion'),
     );
     if (config.architectures.contains('arm64')) {
       errors.add('release.architectures: arm64 ainda não é suportado pelo '

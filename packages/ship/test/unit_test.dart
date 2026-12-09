@@ -37,6 +37,40 @@ void main() {
       expect(c.setupName('1.2.0'), 'DemoApp-Setup-1.2.0.exe');
     });
 
+    group('kit', () {
+      String withRef(String ref) =>
+          validYaml.replaceFirst('ref: v0.1.0', 'ref: $ref');
+
+      test('kit.ref aceita tag, branch e commit', () {
+        final tag = ShipConfig.parse(withRef('v0.2.0'));
+        expect(tag.kitRef, 'v0.2.0');
+        expect(tag.kitRefIsRelease, isTrue);
+        for (final ref in [
+          'main',
+          'feature/novo-writer',
+          '8a709101a7571e037ca03be0635f3c03ea8699e9',
+          'v0.3.0-beta.1',
+        ]) {
+          final c = ShipConfig.parse(withRef(ref));
+          expect(c.kitRef, ref);
+          expect(c.kitRefIsRelease, isFalse, reason: ref);
+        }
+      });
+
+      test('kit.ref com caractere inválido é recusado', () {
+        expect(() => ShipConfig.parse(withRef('"v0.2.0; rm -rf"')),
+            throwsA(isA<ShipConfigException>()));
+      });
+
+      test('sem a seção kit: padrões da versão do ship', () {
+        final noKit = validYaml.substring(0, validYaml.indexOf('kit:'));
+        final c = ShipConfig.parse(noKit);
+        expect(c.kitRef, 'v$kitVersion');
+        expect(c.kitGit, kitDefaultGit);
+        expect(c.kitRefIsRelease, isTrue);
+      });
+    });
+
     test('lista TODOS os erros de uma vez', () {
       final bad = validYaml
           .replaceFirst('com.example.demo\n  binary', 'Com Example\n  binary')

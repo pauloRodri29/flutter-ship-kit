@@ -9,6 +9,7 @@ import '../project.dart';
 import '../release.dart';
 import '../templates/update_ui.dart';
 import '../templates/updater.dart';
+import '../version.dart';
 import 'base.dart';
 
 enum _Level { ok, warn, error }
@@ -129,6 +130,16 @@ class DoctorCommand extends ShipCommand {
     }
 
     // Pipeline --------------------------------------------------------------
+    if (c.kitRefIsRelease) {
+      ok('kit na versão ${c.kitRef}');
+    } else {
+      warning(
+          'kit.ref "${c.kitRef}" não é uma versão do kit (vX.Y.Z): o projeto '
+              'está fora de uma versão do kit; volte para uma tag antes da '
+              'release',
+          'kit.ref: v$kitVersion no $configFileName, depois ship add release '
+              'e ship add updater');
+    }
     final workflow = _read('.github/workflows/release.yml');
     if (workflow == null) {
       error('.github/workflows/release.yml não existe', 'ship add release');

@@ -100,8 +100,8 @@ Caminhos: relativos à raiz, com `/`, sem `..` e sem espaço.
 
 | Campo | Obrigatório | Formato | Efeito |
 |---|---|---|---|
-| `git` | sim | URL `https://github.com/...` | de onde vêm os pacotes e o workflow reutilizável |
-| `ref` | sim | tag do kit, ex.: `v0.2.0` (o `ship init` sugere a versão do próprio `ship`) | versão do kit usada no pubspec e no `release.yml` |
+| `git` | não (padrão: `https://github.com/pauloRodri29/flutter-ship-kit.git`, o `kitDefaultGit` do `ship`) | URL `https://github.com/...` | de onde vêm os pacotes e o workflow reutilizável |
+| `ref` | não (padrão: a versão do `ship` em uso, ex.: `v0.2.0`) | tag do kit `vX.Y.Z`; branch ou commit só para testar (o `doctor` avisa) | versão do kit usada no pubspec e no `release.yml` |
 
 O `ref` precisa ser uma **tag que existe** no repositório do kit: com uma que
 não existe, o `flutter pub get` falha. A `v0.1.0` nunca foi publicada. Uma

@@ -74,13 +74,26 @@ dev_dependencies:
   `add release` escreve só o `ship`, o `add updater` só o
   `desktop_updater_flutter`): o passo 3 vira um teste que garante isso.
 
-**A conferir no passo 1:** dentro do kit, o `desktop_updater_flutter`
-depende do `desktop_updater` por `path: ../desktop_updater`. O pub resolve
-um `path` relativo dentro de um pacote git como o mesmo repositório e o mesmo
-commit. Confirmar com um projeto de teste (`flutter pub get` com as linhas
-acima, apontando para a tag `v0.2.0`). Se não resolver, trocar no
-`pubspec.yaml` do `desktop_updater_flutter` por dependência git do próprio
-kit, com a mesma tag, e registrar aqui.
+**Conferido no passo 1 (2026-12-09, Flutter 3.41.4):** dentro do kit, o
+`desktop_updater_flutter` depende do `desktop_updater` por
+`path: ../desktop_updater`. Num app novo, com só as duas linhas acima
+apontando para `ref: v0.2.0` e sem nenhum `path:` local, o pub resolveu o
+`desktop_updater` como **git, mesmo repositório, mesmo commit**:
+
+```yaml
+desktop_updater:
+  dependency: transitive
+  description:
+    path: "packages/desktop_updater"
+    ref: "8a709101a7571e037ca03be0635f3c03ea8699e9"
+    resolved-ref: "8a709101a7571e037ca03be0635f3c03ea8699e9"
+    url: "https://github.com/pauloRodri29/flutter-ship-kit.git"
+  source: git
+  version: "0.2.0"
+```
+
+`dart run ship:ship --version` respondeu `0.2.0`. **Nada muda** no
+`pubspec.yaml` do `desktop_updater_flutter`.
 
 ### 3.2 `ship.yaml`: `kit`
 

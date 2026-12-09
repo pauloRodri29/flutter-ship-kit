@@ -111,7 +111,7 @@ Confere tudo; não grava nada.
 | configuração | `ship.yaml`, `version: X.Y.Z+N` |
 | Windows | pasta, `BINARY_NAME`, mutex no `main.cpp`, definição de coroutine (com `webview_windows`) |
 | instalador | `AppId` e mutex do `setup.iss` iguais ao `ship.yaml`; `.ps1` com exatamente 1 BOM |
-| pipeline | `release.yml` existe e usa o `kit.ref` |
+| pipeline | `kit.ref` é uma tag `vX.Y.Z` (branch ou commit: aviso "fora de uma versão do kit"); `release.yml` existe e usa o `kit.ref` |
 | chaves | ≥ 1 pública válida; com `UPDATE_SIGNING_KEY` definida, se é par |
 | pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência |
 | aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_exemplo.dart` esquecido (só avisos) |

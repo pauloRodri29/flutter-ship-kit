@@ -249,6 +249,21 @@ void main() {
     ui.writeAsStringSync(saved);
   });
 
+  test('doctor avisa kit.ref fora de uma versão do kit', () async {
+    final yaml = File(p.join(dir.path, 'ship.yaml'));
+    final saved = yaml.readAsStringSync();
+    expect(saved, contains('ref: v$kitVersion'));
+    final ok = await ship(['doctor']);
+    expect(ok.stdout, contains('kit na versão v$kitVersion'));
+
+    yaml.writeAsStringSync(
+        saved.replaceFirst('ref: v$kitVersion', 'ref: main'));
+    final r = await ship(['doctor']);
+    expect(r.stdout, contains('kit.ref "main" não é uma versão do kit'));
+    expect(r.stdout, contains('volte para uma tag antes da release'));
+    yaml.writeAsStringSync(saved);
+  });
+
   test('doctor acusa a falta de chave', () async {
     final r = await ship(['doctor']);
     expect(r.exitCode, 1);
