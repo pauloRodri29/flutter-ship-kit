@@ -4,6 +4,10 @@ A atualização interna instala programas nas máquinas dos usuários sem
 perguntar. Quem conseguir publicar uma "atualização" aceita pelo app controla
 essas máquinas. Tudo abaixo existe para que **só você** consiga isso.
 
+Este documento é o **como fazer**. O que o kit protege e o que não protege,
+quem pode atacar e os riscos de operação estão em
+[16-riscos.md](16-riscos.md).
+
 ## As chaves
 
 | | Chave PÚBLICA | Chave PRIVADA |
@@ -21,6 +25,10 @@ essas máquinas. Tudo abaixo existe para que **só você** consiga isso.
    projeto se o git não estiver ignorando o arquivo.
 2. **A privada nunca aparece no terminal.** `keygen` copia para a área de
    transferência e limpa depois. `sign` e `public-key` só mostram a pública.
+   **Atenção:** o histórico da área de transferência do Windows (Win+V) e a
+   sincronização entre dispositivos guardam uma cópia que a limpeza não
+   apaga. Desligue os dois antes do `keygen` (Configurações → Sistema → Área
+   de transferência) ou use `--no-clipboard` e copie do arquivo de backup.
 3. **A privada entra só por variável de ambiente** (`UPDATE_SIGNING_KEY`),
    nunca por argumento: argumentos ficam no histórico do shell e em logs.
 4. **Guarde a cópia offline** (cofre de senhas, drive pessoal) e **apague o
@@ -51,14 +59,19 @@ uma das chaves que ele já conhece. Por isso a ordem importa.
    antiga. Ainda **não** troque o secret.
 2. Publique uma versão (assinada com a chave **antiga**, que ainda está no
    secret). Ela leva as duas públicas para dentro dos apps.
-3. Espere os apps atualizarem.
+3. Espere os apps atualizarem. Uma máquina que ficar desligada e só voltar
+   depois do passo 4 não conhece a chave nova e precisa ser **reinstalada
+   manualmente**. Por isso, espere o bastante para as máquinas que abrem
+   raramente.
 4. Troque o secret `UPDATE_SIGNING_KEY` pela privada nova.
 5. Remova a pública antiga de `public_keys.json` numa versão seguinte.
 
 ### Chave privada vazou
 
-Quem tem a chave pode publicar atualização **enquanto os apps aceitarem
-essa chave**. Faça a rotação acima o quanto antes, com urgência `critical` no
+Quem tem a chave pode assinar atualizações que os apps aceitam **enquanto
+eles aceitarem essa chave**. Para entregá-las, ainda precisa publicar no seu
+repositório de distribuição (ver [16](16-riscos.md#1-o-que-precisa-ser-verdade-para-o-app-instalar-algo)),
+mas trate como vazamento completo. Faça a rotação acima o quanto antes, com urgência `critical` no
 passo 2, e remova a antiga assim que possível. Troque também o `DIST_TOKEN`:
 sem ele, ninguém publica no seu repositório de distribuição.
 
@@ -89,7 +102,13 @@ Regras travadas por teste (`packages/ship/test/workflow_test.dart`): se
 alguém enfraquecer o workflow, o CI do kit falha.
 
 - A chave privada e o token só existem no job `publish`; o `build` (que roda
-  código do projeto e dependências) não vê nenhum segredo.
+  código do projeto e dependências) não vê nenhum segredo. Mas o que o
+  `build` produz é assinado: uma dependência maliciosa vira uma atualização
+  assinada. Revise as dependências.
+- O workflow e o `ship` que rodam no `publish` vêm do **repositório do
+  kit**, na tag de `kit.ref`. Quem pode alterar o kit tem acesso à chave na
+  próxima release: use sempre uma tag (nunca branch) e restrinja a escrita no
+  kit.
 - `sign` é sempre seguido de `verify` com as chaves do projeto.
 - Actions de terceiros fixadas por SHA de commit (não por tag, que pode ser
   movida).

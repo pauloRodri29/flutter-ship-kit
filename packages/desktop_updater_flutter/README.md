@@ -83,3 +83,7 @@ Com o `ship`, escolha o nível em `updater.ui` e ele gera um
 Testes: `flutter test`. Veja `test/update_ui_test.dart` para usar
 `UpdateController.test` com fakes e `test/support/fake_controller.dart` para
 testar as visões e os níveis sem o motor.
+
+Por dentro (quando checa, bloqueios, instalação, arquivos na máquina):
+[docs/15-como-funciona.md](../../docs/15-como-funciona.md). Riscos:
+[docs/16-riscos.md](../../docs/16-riscos.md).

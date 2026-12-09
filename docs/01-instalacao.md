@@ -19,10 +19,14 @@ dart pub global activate --source git https://github.com/pauloRodri29/flutter-sh
 ship --version
 ```
 
-- Troque `DONO` pelo dono do repositório do kit.
 - Se `ship` não for reconhecido, adicione `%LOCALAPPDATA%\Pub\Cache\bin` ao
   PATH, ou use `dart pub global run ship:ship` no lugar de `ship`.
-- Para uma versão fixa do kit: acrescente `--git-ref v0.1.0`.
+- **Recomendado:** prenda numa versão publicada do kit com
+  `--git-ref vX.Y.Z` (ex.: `--git-ref v0.2.0`). Sem isso, você instala o
+  que estiver no `main` naquele momento, que pode não ter sido publicado. As
+  versões existentes estão nas tags do repositório e no `CHANGELOG.md`.
+- A tag `v0.1.0` **nunca foi publicada**: a primeira versão publicada do kit
+  é a `v0.2.0`.
 
 Depois do `ship add release`, o projeto passa a ter o `ship` como
 `dev_dependency`: dentro dele prefira `dart run ship:ship ...`, que usa

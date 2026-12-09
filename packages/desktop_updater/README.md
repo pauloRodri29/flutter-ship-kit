@@ -73,6 +73,13 @@ Os códigos dos motivos (`low_battery`, `metered_connection`, `low_disk_space`,
 ## Testes
 
 ```powershell
-dart test                              # 70 testes, servidor HTTP local
+dart test                              # unitários e com servidor HTTP local
 dart run tool/github_cdn_check.dart    # retomada contra o CDN real do GitHub
 ```
+
+## Mais
+
+- Cada etapa, a ordem da validação, os estados, os tempos e os limites:
+  [docs/15-como-funciona.md](../../docs/15-como-funciona.md).
+- O que o pacote protege e o que não protege:
+  [docs/16-riscos.md](../../docs/16-riscos.md).

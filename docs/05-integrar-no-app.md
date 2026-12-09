@@ -70,6 +70,10 @@ final etapas = UpdateSteps(
 
 Novo critério com esqueleto: `dart run ship:ship add criterion <id>`.
 
+> **Não pule esta parte.** Uma release `critical` instala sozinha 60 s
+> depois de pronta, quando nada bloqueia. Sem critérios, isso pode acontecer
+> no meio de um trabalho. Ver [16](16-riscos.md#interromper-o-trabalho-do-usuário).
+
 O modal reavalia a cada 10 s enquanto aberto. Ao terminar um trabalho, avise
 para reavaliar na hora (e checar versão nova, um bom momento):
 
@@ -260,7 +264,14 @@ aí as regras ficam por sua conta.
 - `flutter run`: atualização desligada (o rodapé mostra só a versão). É o
   esperado: o build do pipeline embute `UPDATE_DIST_REPO`.
 - Para ver o fluxo real numa máquina de teste: instale o `.exe` de uma release
-  publicada e publique uma versão seguinte.
+  publicada e publique uma versão seguinte. Sem publicar: o ensaio local
+  ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)).
+- O kit registra o que faz no log com o prefixo `desktop_updater_flutter:`
+  (console do `flutter run`, DevTools). Num build de release isso não vai
+  para arquivo: para diagnóstico em produção, registre `appUpdate.state` e
+  `appUpdate.lastError` no log do seu app.
+- Não guarde dados do usuário na pasta do programa: o instalador a
+  sobrescreve ([16](16-riscos.md#dados)).
 - Testes de widget: `UpdateController.test(...)` aceita um `DesktopUpdater`
   com fakes e `MemoryUpdateStorage`. Exemplo completo:
   `packages/desktop_updater_flutter/test/update_ui_test.dart`.

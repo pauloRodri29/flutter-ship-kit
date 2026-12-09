@@ -42,7 +42,7 @@ updater:
 
 kit:
   git: https://github.com/pauloRodri29/flutter-ship-kit.git
-  ref: v0.1.0
+  ref: v0.2.0
 ```
 
 ## Campos
@@ -101,7 +101,14 @@ Caminhos: relativos à raiz, com `/`, sem `..` e sem espaço.
 | Campo | Obrigatório | Formato | Efeito |
 |---|---|---|---|
 | `git` | sim | URL `https://github.com/...` | de onde vêm os pacotes e o workflow reutilizável |
-| `ref` | sim | tag do kit, ex.: `v0.1.0` | versão do kit usada no pubspec e no `release.yml` |
+| `ref` | sim | tag do kit, ex.: `v0.2.0` (o `ship init` sugere a versão do próprio `ship`) | versão do kit usada no pubspec e no `release.yml` |
+
+O `ref` precisa ser uma **tag que existe** no repositório do kit: com uma que
+não existe, o `flutter pub get` falha. A `v0.1.0` nunca foi publicada. Uma
+branch (`main`) também é aceita, mas o projeto passa a receber qualquer
+commit do kit sem aviso, e quem escreve no kit passa a controlar o seu
+pipeline ([16](16-riscos.md#2-raízes-de-confiança)). Use branch só para
+testar.
 
 Para atualizar o kit no projeto: [10-manter-o-kit.md](10-manter-o-kit.md#atualizar-um-projeto).
 

@@ -82,8 +82,10 @@ pontuais, detectáveis e idempotentes.
 | Caminho | O quê |
 |---|---|
 | `%LOCALAPPDATA%\Programs\<App>\` | o app instalado (sem admin) |
-| `%LOCALAPPDATA%\<data_folder>\updates\` | instaladores baixados |
-| `%LOCALAPPDATA%\<data_folder>\state.json` | "Lembrar mais tarde" e "Novidades" |
+| `%LOCALAPPDATA%\<data_folder>\updates\` | o instalador da versão nova e o download parcial (`.part`). Versões antigas são apagadas a cada checagem |
+| `%LOCALAPPDATA%\<data_folder>\state.json` | "Lembrar mais tarde" (`postpone`) e "Novidades" (`whats_new`). Gravado via `state.json.tmp` |
 | Menu Iniciar e Área de Trabalho | atalhos |
+| `%TEMP%\Setup Log*.txt` | log do instalador |
 
-A desinstalação remove só a pasta do programa; os dados do app ficam.
+A desinstalação remove só a pasta do programa; os dados do app e a pasta do
+kit ficam. Cada arquivo em detalhe: [15 §6](15-como-funciona.md#6-o-que-fica-na-máquina-do-usuário).

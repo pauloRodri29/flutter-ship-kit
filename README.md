@@ -58,6 +58,9 @@ dart run ship:ship doctor # confere tudo
 
 ## Documentação
 
+Nunca usou o kit? Comece pela [visão geral](docs/00-visao-geral.md): ela diz
+o que ler em cada situação e traz o glossário.
+
 | # | Documento | Para quê |
 |---|---|---|
 | 00 | [Visão geral](docs/00-visao-geral.md) | Como as peças se encaixam, o caminho de uma release até o app |
@@ -74,6 +77,9 @@ dart run ship:ship doctor # confere tudo
 | 11 | [Referência do CLI](docs/11-referencia-cli.md) | Cada comando: entradas, saídas, arquivos, códigos de saída |
 | 12 | [Critérios de aceite](docs/12-criterios-de-aceite.md) | O que precisa estar certo para instalar (fila vazia, nada rodando...) e as etapas antes de instalar/fechar, por projeto |
 | 13 | [Interface personalizada](docs/13-interface-personalizada.md) | O visual do kit ou o do seu sistema de design: tokens, peças trocáveis ou modal/rodapé/"Novidades" do zero |
+| 14 | [Biblioteca e geração](docs/14-biblioteca-e-geracao.md) | **Planejado para a 0.3.0, ainda não vale:** kit como dependência presa a uma tag, workflow preso ao commit, arquivos gerados sempre substituídos |
+| 15 | [Como funciona por dentro](docs/15-como-funciona.md) | Cada etapa da tag ao app reaberto: pipeline, manifesto, validação, estados, download, instalador, arquivos na máquina, rede, tempos e limites |
+| 16 | [Riscos e modelo de ameaças](docs/16-riscos.md) | O que o kit protege e o que não protege, raízes de confiança, riscos de operação e checklist antes de produção |
 
 ## Limites atuais
 
@@ -81,3 +87,7 @@ dart run ship:ship doctor # confere tudo
   (ver [docs/06](docs/06-fazer-release.md#outras-plataformas)).
 - **GitHub** para código, pipeline e distribuição.
 - Instalação **por usuário** (sem admin), em `%LOCALAPPDATA%\Programs\<App>`.
+- O instalador não tem certificado de código (Authenticode): a primeira
+  instalação manual mostra o aviso do SmartScreen.
+- O app não usa o proxy do Windows: em rede que exige proxy, não atualiza.
+- Detalhes e outros riscos: [docs/16](docs/16-riscos.md).

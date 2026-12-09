@@ -1,5 +1,17 @@
 # 00. Visão geral
 
+## Por onde começar
+
+| Você quer | Leia, nesta ordem |
+|---|---|
+| Entender o que é o kit | este documento → [15. Como funciona](15-como-funciona.md) |
+| Colocar num projeto | [01](01-instalacao.md) → [04](04-github.md) → [05](05-integrar-no-app.md) → [12](12-criterios-de-aceite.md) → [06](06-fazer-release.md) |
+| Avaliar a segurança | [02](02-seguranca.md) → [16. Riscos](16-riscos.md) → [15 §5](15-como-funciona.md#5-uma-checagem-do-começo-ao-fim) |
+| Mudar a aparência | [13](13-interface-personalizada.md) |
+| Resolver um erro | [09](09-problemas.md) |
+| Consultar um campo, arquivo ou comando | [03](03-ship-yaml.md), [08](08-referencia-arquivos.md), [11](11-referencia-cli.md) |
+| Manter ou publicar o kit | [10](10-manter-o-kit.md) e o plano da próxima versão, [14](14-biblioteca-e-geracao.md) |
+
 ## O problema
 
 Um app Flutter Windows distribuído por `.zip` ou `.exe` não se atualiza
@@ -80,5 +92,30 @@ Comportamento de cada urgência: [06-fazer-release.md](06-fazer-release.md#urgê
 **Não garante:**
 - migração dos seus dados entre versões (é do seu app);
 - que a versão nova funcione: teste antes da tag;
+- que o código assinado seja seguro: a assinatura prova que saiu do seu
+  pipeline, com as dependências que você usou;
 - atualização de quem instalou antes de existir a chave (precisa reinstalar
-  uma vez).
+  uma vez);
+- atualização em rede que exige proxy, nem instalador com certificado de
+  código (Authenticode).
+
+Todos os riscos, de ataque e de operação: [16-riscos.md](16-riscos.md).
+
+## Glossário
+
+| Termo | O que é |
+|---|---|
+| **kit** | este repositório: os três pacotes, o workflow reutilizável e a documentação |
+| **ship** | o CLI do kit. Gera arquivos no projeto e roda os passos da release |
+| **`ship.yaml`** | a configuração única do projeto ([03](03-ship-yaml.md)) |
+| **manifesto** | o `version.json` publicado: versão, urgência, notas e o instalador com tamanho e SHA-256 ([15 §2.4](15-como-funciona.md#24-o-manifesto-versionjson-schema-1)) |
+| **assinatura** | o `version.json.sig`: Ed25519 sobre os bytes do manifesto, feita com a chave privada |
+| **chave pública / privada** | o par Ed25519. A pública vai dentro do app; a privada fica só no secret `UPDATE_SIGNING_KEY` e na sua cópia offline ([02](02-seguranca.md)) |
+| **repositório de distribuição** | repositório público do GitHub só com releases (`.exe`, manifesto, assinatura). O app baixa de lá |
+| **urgência** | `normal`, `urgent` ou `critical`: quanto o app insiste ([06](06-fazer-release.md#urgência)) |
+| **bloqueio** | motivo para não baixar ou não instalar agora (bateria, rede limitada, critério recusado) |
+| **critério de aceite** | condição do seu projeto para poder instalar, como "fila de sincronização vazia" ([12](12-criterios-de-aceite.md)) |
+| **etapa** | ação do seu projeto antes de instalar (backup) ou antes de fechar (fechar o banco) |
+| **"Novidades"** | o modal com as notas, mostrado na primeira abertura depois de atualizar |
+| **ensaio** | build local que se atualiza a partir de `127.0.0.1`, para testar o fluxo ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
+| **arquivo gerado / seu / alterado** | como o `ship` trata cada arquivo que escreve ([08](08-referencia-arquivos.md)) |

@@ -23,11 +23,19 @@ instalados precisam entender o manifesto publicado.
 4. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 **Uma tag do kit nunca deve ser movida ou apagada:** projetos apontam para
-ela no pubspec e no `release.yml`.
+ela no pubspec e no `release.yml`, e o workflow dela roda com a chave
+privada de cada projeto ([16](16-riscos.md#2-raízes-de-confiança)). Restrinja
+quem tem escrita neste repositório e use autenticação em dois fatores.
 
-Na primeira publicação, ajuste `kitDefaultGit` em
+**Primeira publicação:** a `0.1.0` existiu só no código, sem tag. A primeira
+tag é a `v0.2.0`. Nela, ajuste também `kitDefaultGit` em
 `packages/ship/lib/src/version.dart` para a URL deste repositório (o
 `ship init` passa a sugerir sozinho).
+
+Antes da tag, confira a documentação: valores que mudaram no código (tempos,
+limites, nomes de arquivo) aparecem na tabela de
+[15 §12](15-como-funciona.md#12-tabela-de-valores), e riscos novos entram em
+[16](16-riscos.md).
 
 ## Atualizar um projeto
 

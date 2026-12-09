@@ -8,7 +8,9 @@ Interface personalizável: o visual do kit ou o do sistema de design do
 projeto, com as regras sempre no kit. Guia:
 [docs/13-interface-personalizada.md](docs/13-interface-personalizada.md).
 
-**Ação nos projetos: nenhuma.** Opcional: `kit.ref: v0.2.0` e
+**Ação nos projetos:** quem tem `kit.ref: v0.1.0` precisa trocar para
+`v0.2.0` (a tag `v0.1.0` nunca existiu, e o `pub get` falha com ela).
+Fora isso, nenhuma. Opcional:
 `dart run ship:ship add updater` para ganhar o `update_ui.dart`. Um
 `app_update.dart` que você editou é mantido e continua compilando.
 
@@ -41,10 +43,27 @@ projeto, com as regras sempre no kit. Guia:
     `update_ui_<modo>_exemplo.dart` ao lado e avisa.
   - `doctor`: avisa `update_ui.dart` ausente, modo diferente do `ship.yaml`
     e exemplo esquecido.
+- Documentação:
+  - [15. Como funciona por dentro](docs/15-como-funciona.md): pipeline passo a
+    passo, formato do manifesto e das chaves, ordem da validação, estados,
+    bloqueios, download, instalação, instalador, arquivos na máquina, rede,
+    logs, ensaio local e a tabela de tempos e limites.
+  - [16. Riscos e modelo de ameaças](docs/16-riscos.md): raízes de
+    confiança, cenários de ataque, riscos residuais, riscos de operação e
+    checklist antes de produção.
+  - Visão geral com "por onde começar" e glossário; avisos novos no doc 02
+    (histórico da área de transferência, dependências e kit como raízes de
+    confiança, rotação com máquinas desligadas); `kit.ref` explicado no doc
+    03; correções no doc 09 (o instalador segue depois de 30 s; proxy;
+    SmartScreen; tag inexistente).
+  - [14. Biblioteca e geração](docs/14-biblioteca-e-geracao.md): plano da
+    0.3.0 (ainda não implementado).
 
-## 0.1.0 — 2026-12-08
+## 0.1.0 — 2026-12-08 (sem tag)
 
 Primeira versão, extraída do sistema de atualização interna do app de origem.
+Existiu só no código: a tag `v0.1.0` nunca foi criada. A primeira versão
+publicada é a `0.2.0`.
 
 - `desktop_updater`: manifesto assinado (Ed25519), download retomável,
   urgência (`normal`/`urgent`/`critical`), `auto_open`, agendador de

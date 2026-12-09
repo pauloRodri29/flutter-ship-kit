@@ -18,6 +18,7 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `... sem chaves públicas (rode ship keygen)` | arquivo de chaves vazio | `ship keygen`, commit |
 | `ship.yaml inválido` | campo errado | `ship doctor` lista todos |
 | `Could not find package "ship"` / `dart run ship:ship` falha | `ship` fora do `dev_dependencies`, ou `kit.git`/`kit.ref` errados | `ship add release`; conferir se a tag do kit existe |
+| `pub get` falha com `could not find git ref 'v0.1.0'` (ou outra tag) | a tag não existe no repositório do kit (a `v0.1.0` nunca foi publicada) | `kit.ref` com uma tag existente (ex.: `v0.2.0`), `ship add release`, `ship add updater`, `flutter pub get` |
 | Falha em "Testes do app" | teste quebrado | `flutter test` localmente |
 | `error C2338 ... STL1011` (`<experimental/coroutine>`) | Visual Studio 2026 no GitHub recusa cabeçalho antigo de plugin (ex.: `webview_windows`) | `ship add release` adiciona a definição quando detecta `webview_windows` (direto no pubspec ou transitivo, pelo `pubspec.lock`: rode `flutter pub get` antes). Com outro plugin: a mesma linha no `windows/CMakeLists.txt` ([08](08-referencia-arquivos.md)) |
 | `Failed to run ... cppwinrt` | antivírus travando arquivo do build | o script já tenta 3 vezes; rode de novo (Re-run) |
@@ -51,7 +52,10 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | Botão "Atualizar agora" desabilitado | critério de aceite recusado (✗), `acknowledge` ou aviso `check` sem "Estou ciente", bateria, rede limitada | o modal lista o motivo em "Antes de atualizar" ([12](12-criterios-de-aceite.md)) |
 | Critério sempre "não foi possível verificar" / "não respondeu a tempo" | o `check` lança exceção ou passa do `timeout` (padrão 5 s) | ver o log (`desktop_updater_flutter: critério ...`); tratar o erro dentro do `check` ou aumentar o `timeout` |
 | Não foi possível concluir "X" antes de atualizar | a etapa `beforeInstall` "X" lançou exceção; nada foi instalado | corrigir a etapa; "Tentar novamente" roda tudo de novo |
-| Instalou mas não reabriu | instalador cancelado (app não fechou em 30 s), antivírus | abrir pelo menu Iniciar; ver `%TEMP%\Setup Log*.txt` |
+| Instalou mas não reabriu | o instalador falhou ou foi barrado (antivírus, arquivo em uso). O app fechado demais não é a causa: depois de 30 s o instalador segue e o Windows fecha o que sobrou | abrir pelo menu Iniciar; ver `%TEMP%\Setup Log*.txt` |
+| "Não foi possível verificar" só na rede da empresa | a rede exige proxy; o app conecta direto (não usa o proxy do Windows) | liberar no firewall os destinos de [15 §8](15-como-funciona.md#8-rede-e-privacidade) |
+| Atualização recusada ("não passou na verificação de segurança") logo depois de trocar a chave | o secret foi trocado antes de os apps receberem a pública nova | ver a ordem em [02](02-seguranca.md#troca-planejada-rotação); máquinas que ficaram para trás precisam reinstalar |
+| Windows mostra "O Windows protegeu o computador" na 1ª instalação | o instalador não tem certificado de código (Authenticode) | "Mais informações" → "Executar assim mesmo"; ver [16 §4](16-riscos.md#4-instalador-sem-certificado-de-código-authenticode) |
 | Duas instalações em "Aplicativos" | `installer_guid` mudou | desinstalar a errada; nunca mude o GUID |
 | "Novidades" não apareceu | a instalação falhou e reabriu a versão antiga (descartado de propósito), ou notas vazias | — |
 | Abre duas janelas do app | `main.cpp` sem o mutex | `ship doctor` / `ship add release` |
