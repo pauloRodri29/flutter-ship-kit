@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:ship/src/version.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 const _pubspec = '''
 name: demo
@@ -158,6 +159,45 @@ void main() {
     expect(read('lib/app_update/app_update.dart'),
         contains('style: appUpdateStyle(context),'));
     expect(r.stdout, contains('lib/app_update/update_ui.dart (modo default)'));
+  });
+
+  test('pubspec do projeto: kit por git no kit.ref, sem desktop_updater direto',
+      () async {
+    // add release e add updater já rodaram nos testes acima.
+    final pubspec = loadYaml(read('pubspec.yaml')) as YamlMap;
+    Map<String, Object?> gitOf(String section, String package) {
+      final dep = (pubspec[section] as YamlMap)[package];
+      expect(dep, isA<YamlMap>(), reason: '$section.$package');
+      return Map<String, Object?>.from((dep as YamlMap)['git'] as YamlMap);
+    }
+
+    expect(gitOf('dependencies', 'desktop_updater_flutter'), {
+      'url': 'https://github.com/dono/flutter-ship-kit.git',
+      'path': 'packages/desktop_updater_flutter',
+      'ref': 'v$kitVersion',
+    });
+    expect(gitOf('dev_dependencies', 'ship'), {
+      'url': 'https://github.com/dono/flutter-ship-kit.git',
+      'path': 'packages/ship',
+      'ref': 'v$kitVersion',
+    });
+    // O motor chega como dependência do desktop_updater_flutter (doc 14).
+    for (final section in [
+      'dependencies',
+      'dev_dependencies',
+      'dependency_overrides'
+    ]) {
+      final deps = pubspec[section];
+      if (deps is YamlMap) {
+        expect(deps.containsKey('desktop_updater'), isFalse, reason: section);
+      }
+    }
+
+    // Rodar de novo não acrescenta nada.
+    final before = read('pubspec.yaml');
+    await ship(['add', 'release']);
+    await ship(['add', 'updater']);
+    expect(read('pubspec.yaml'), before);
   });
 
   test('add criterion insere acima da marca; recusa repetido e id inválido',
