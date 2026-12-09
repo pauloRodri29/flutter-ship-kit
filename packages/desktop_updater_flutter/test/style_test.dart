@@ -138,8 +138,8 @@ void main() {
     });
 
     testWidgets('sem token: Text usa o textTheme como hoje', (tester) async {
-      await pump(tester, FakeController(), const UpdateStyle(),
-          const UpdateModal());
+      await pump(
+          tester, FakeController(), const UpdateStyle(), const UpdateModal());
       expect(styleOf(tester, t.title), theme.textTheme.headlineSmall);
       expect(styleOf(tester, t.checking), theme.textTheme.bodyMedium);
     });

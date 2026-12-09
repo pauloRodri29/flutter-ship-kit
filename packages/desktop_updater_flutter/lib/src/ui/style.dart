@@ -160,8 +160,8 @@ class UpdateStyle {
       countdownStyle:
           countdownStyle ?? (text.titleSmall ?? none).copyWith(color: warning),
       buttonTextStyle: buttonTextStyle ?? text.labelLarge ?? none,
-      footerVersionStyle: footerVersionStyle ??
-          (text.bodySmall ?? none).copyWith(color: muted),
+      footerVersionStyle:
+          footerVersionStyle ?? (text.bodySmall ?? none).copyWith(color: muted),
       footerButtonStyle: footerButtonStyle ??
           (text.labelLarge ?? none)
               .copyWith(color: onAccent, fontWeight: FontWeight.bold),
@@ -237,13 +237,37 @@ class UpdateStyle {
       );
 
   List<Object?> get _props => [
-        accent, success, warning, danger, barrier, radius, maxWidth,
-        titleStyle, subtitleStyle, sectionStyle, bodyStyle, captionStyle,
-        versionValueStyle, countdownStyle, buttonTextStyle,
-        footerVersionStyle, footerButtonStyle, footerLinkStyle,
-        surface, border, panel, onAccent, muted,
-        padding, gap, buttonHeight, maxHeight, footerButtonRadius,
-        icons, pulseDuration, pulseScale,
+        accent,
+        success,
+        warning,
+        danger,
+        barrier,
+        radius,
+        maxWidth,
+        titleStyle,
+        subtitleStyle,
+        sectionStyle,
+        bodyStyle,
+        captionStyle,
+        versionValueStyle,
+        countdownStyle,
+        buttonTextStyle,
+        footerVersionStyle,
+        footerButtonStyle,
+        footerLinkStyle,
+        surface,
+        border,
+        panel,
+        onAccent,
+        muted,
+        padding,
+        gap,
+        buttonHeight,
+        maxHeight,
+        footerButtonRadius,
+        icons,
+        pulseDuration,
+        pulseScale,
       ];
 
   // Por valor: o estilo costuma ser montado a cada build e o UpdateScope
@@ -307,8 +331,18 @@ class UpdateIcons {
       };
 
   List<Object> get _props => [
-        pass, fail, acknowledge, blocked, info, warning, check, error,
-        downloaded, whatsNew, footerUpdate, refresh,
+        pass,
+        fail,
+        acknowledge,
+        blocked,
+        info,
+        warning,
+        check,
+        error,
+        downloaded,
+        whatsNew,
+        footerUpdate,
+        refresh,
       ];
 
   @override

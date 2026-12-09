@@ -95,9 +95,23 @@ class UpdateComponents {
   });
 
   List<Object?> get _props => [
-        footerVersion, footerUpdateButton, footerManualCheck, frame, header,
-        versions, releaseNotes, status, checklist, criterion, acknowledge,
-        countdown, restartNotice, actions, button, line, whatsNewHeader,
+        footerVersion,
+        footerUpdateButton,
+        footerManualCheck,
+        frame,
+        header,
+        versions,
+        releaseNotes,
+        status,
+        checklist,
+        criterion,
+        acknowledge,
+        countdown,
+        restartNotice,
+        actions,
+        button,
+        line,
+        whatsNewHeader,
       ];
 
   @override

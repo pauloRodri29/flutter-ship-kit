@@ -49,8 +49,7 @@ class UpdateFooter extends StatelessWidget {
 class DefaultUpdateFooter extends StatelessWidget {
   final UpdateFooterView view;
   final bool showVersion;
-  const DefaultUpdateFooter(this.view,
-      {super.key, this.showVersion = true});
+  const DefaultUpdateFooter(this.view, {super.key, this.showVersion = true});
 
   @override
   Widget build(BuildContext context) {

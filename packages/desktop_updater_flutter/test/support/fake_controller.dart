@@ -112,5 +112,7 @@ UpdateCandidate fakeCandidate(
 
 UpdateCriterion fakeCriterion(String id, {CriterionAction? fix}) =>
     UpdateCriterion(
-        id: id, label: 'Rótulo $id', check: () async => Criterion.pass(), fix: fix);
-
+        id: id,
+        label: 'Rótulo $id',
+        check: () async => Criterion.pass(),
+        fix: fix);

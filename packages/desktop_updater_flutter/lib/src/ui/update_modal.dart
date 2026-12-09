@@ -523,9 +523,8 @@ class _Line extends StatelessWidget {
   const _Line(this.line);
 
   @override
-  Widget build(BuildContext context) => updateComponentsOf(context)
-      .line
-      .apply(context, line, _DefaultLine(line));
+  Widget build(BuildContext context) =>
+      updateComponentsOf(context).line.apply(context, line, _DefaultLine(line));
 }
 
 class _DefaultLine extends StatelessWidget {

@@ -103,13 +103,15 @@ void main() {
       }),
       const UpdateModal(),
     );
-    expect(lines, containsAll([
-      'Confira o backup', // aviso das notas
-      t.downloaded, // status
-      'Rótulo fila: 3 envios', // critério
-      t.blockerMessage(const UpdateBlocker(BlockerCodes.lowBattery,
-          data: {'current': 10, 'required': 30})), // motor
-    ]));
+    expect(
+        lines,
+        containsAll([
+          'Confira o backup', // aviso das notas
+          t.downloaded, // status
+          'Rótulo fila: 3 envios', // critério
+          t.blockerMessage(const UpdateBlocker(BlockerCodes.lowBattery,
+              data: {'current': 10, 'required': 30})), // motor
+        ]));
   });
 
   testWidgets('cada peça do modal recebe os dados da visão', (tester) async {
@@ -187,7 +189,8 @@ void main() {
           alignment: Alignment.bottomCenter,
           child: Card(
             key: const ValueKey('meu-cartao'),
-            child: Column(mainAxisSize: MainAxisSize.min, children: data.children),
+            child:
+                Column(mainAxisSize: MainAxisSize.min, children: data.children),
           ),
         ),
         whatsNewHeader: (context, view, _) => Text('Oba! ${view.version}'),
@@ -235,8 +238,7 @@ void main() {
       expect(find.text('[${t.versionLabel('1.0.0')}]'), findsOneWidget);
     });
 
-    testWidgets('botão de atualização próprio com UpdatePulse',
-        (tester) async {
+    testWidgets('botão de atualização próprio com UpdatePulse', (tester) async {
       final c = FakeController()
         ..hasUpdate = true
         ..state = UpdateAvailable(fakeCandidate(), const []);
@@ -256,8 +258,8 @@ void main() {
         const UpdateFooter(),
       );
       expect(got!.pulsing, isTrue);
-      expect(find.byKey(const ValueKey('update-footer-available')),
-          findsNothing);
+      expect(
+          find.byKey(const ValueKey('update-footer-available')), findsNothing);
       await tester.tap(find.text(t.available));
       expect(c.calls, ['openModal']);
       // Pulsando: para o teste não esperar a animação infinita.

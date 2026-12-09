@@ -110,7 +110,8 @@ void main() {
 
   group('modal: status', () {
     test('ordem: instalando > erro > estado', () {
-      c.state = UpdateDownloading(fakeCandidate(), const DownloadProgress(1, 2));
+      c.state =
+          UpdateDownloading(fakeCandidate(), const DownloadProgress(1, 2));
       c.lastError = 'x';
       c.installing = true;
       expect(modal().status, isA<UpdateStatusInstalling>());
@@ -197,7 +198,9 @@ void main() {
       ]);
       final ch = modal().checklist!;
       expect(ch.title, t.beforeUpdate);
-      expect([for (final l in ch.engine) (l.tone, l.icon)], [
+      expect([
+        for (final l in ch.engine) (l.tone, l.icon)
+      ], [
         (UpdateTone.danger, UpdateIconKind.blocked),
         (UpdateTone.warning, UpdateIconKind.info),
       ]);
@@ -215,11 +218,12 @@ void main() {
 
     test('critérios: texto, tom e correção só quando bloqueia', () {
       final fix = CriterionAction('Sincronizar', () async {});
-      c.state = UpdateAvailable(fakeCandidate(),
-          const [UpdateBlocker(KitBlockerCodes.criterion)]);
+      c.state = UpdateAvailable(
+          fakeCandidate(), const [UpdateBlocker(KitBlockerCodes.criterion)]);
       c.criteriaStates = [
         CriterionState(fakeCriterion('ok', fix: fix), Criterion.pass()),
-        CriterionState(fakeCriterion('ruim', fix: fix), Criterion.fail('3 envios')),
+        CriterionState(
+            fakeCriterion('ruim', fix: fix), Criterion.fail('3 envios')),
         CriterionState(
             fakeCriterion('ciente', fix: fix), Criterion.acknowledge('aviso')),
         CriterionState(fakeCriterion('sem_fix'), Criterion.fail('')),
@@ -239,8 +243,8 @@ void main() {
     });
 
     test('correção em andamento: rótulo "running" e carregando', () {
-      c.state = UpdateAvailable(fakeCandidate(),
-          const [UpdateBlocker(KitBlockerCodes.criterion)]);
+      c.state = UpdateAvailable(
+          fakeCandidate(), const [UpdateBlocker(KitBlockerCodes.criterion)]);
       c.criteriaStates = [
         CriterionState(
             fakeCriterion('ruim', fix: CriterionAction('Sync', () async {})),
@@ -272,14 +276,15 @@ void main() {
       expect(c.calls, ['openModal']);
 
       c.modalOpen = true;
-      c.state = UpdateDownloading(fakeCandidate(), const DownloadProgress(1, 4));
+      c.state =
+          UpdateDownloading(fakeCandidate(), const DownloadProgress(1, 4));
       a = footer().action as UpdateFooterAvailable;
       expect((a.label, a.pulsing, a.percent),
           (t.downloadingPercent(25), false, 25));
 
       c.state = UpdateReady(fakeCandidate(), File('x'), const []);
-      expect((footer().action as UpdateFooterAvailable).label,
-          t.readyToInstall);
+      expect(
+          (footer().action as UpdateFooterAvailable).label, t.readyToInstall);
     });
 
     test('verificação manual: texto, tom e ação só em idle', () {

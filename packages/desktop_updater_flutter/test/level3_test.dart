@@ -65,8 +65,7 @@ void main() {
       expect(c.calls, ['download']);
     });
 
-    testWidgets('visão nova a cada notificação do controlador',
-        (tester) async {
+    testWidgets('visão nova a cada notificação do controlador', (tester) async {
       final c = FakeController()
         ..modalOpen = true
         ..state = UpdateAvailable(fakeCandidate(), const []);
@@ -97,8 +96,7 @@ void main() {
       expect(barriers(), findsOneWidget);
     });
 
-    testWidgets('modal tem prioridade sobre o whatsNewBuilder',
-        (tester) async {
+    testWidgets('modal tem prioridade sobre o whatsNewBuilder', (tester) async {
       final c = FakeController()
         ..modalOpen = true
         ..whatsNew = news;
@@ -147,8 +145,8 @@ void main() {
         tester,
         c,
         footer: const UpdateFooter(showVersion: false),
-        footerBuilder: (context, v, {required showVersion}) => switch (
-            v.action) {
+        footerBuilder: (context, v, {required showVersion}) =>
+            switch (v.action) {
           UpdateFooterManualCheck(:final text, :final onCheck) => TextButton(
               onPressed: onCheck,
               child: Text('$text / versão: $showVersion'),

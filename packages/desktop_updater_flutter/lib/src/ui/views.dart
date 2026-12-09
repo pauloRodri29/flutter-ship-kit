@@ -369,8 +369,9 @@ class UpdateChecklistView {
     final needsAck = blockers.any((b) => !b.blocking);
     return UpdateChecklistView(
       title: t.beforeUpdate,
-      criteria: List.unmodifiable(
-          [for (final s in c.criteriaStates) UpdateCriterionView.from(c, t, s)]),
+      criteria: List.unmodifiable([
+        for (final s in c.criteriaStates) UpdateCriterionView.from(c, t, s)
+      ]),
       // Os critérios já aparecem acima, cada um com a sua linha.
       engine: List.unmodifiable([
         for (final b in blockers)
@@ -600,8 +601,7 @@ class WhatsNewView {
     required this.close,
   });
 
-  factory WhatsNewView.from(
-          WhatsNew w, UpdateTexts t, VoidCallback onClose) =>
+  factory WhatsNewView.from(WhatsNew w, UpdateTexts t, VoidCallback onClose) =>
       WhatsNewView(
         title: t.whatsNewTitle(w.version),
         subtitle: t.whatsNewSubtitle,
