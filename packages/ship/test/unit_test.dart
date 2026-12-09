@@ -229,36 +229,80 @@ void main() {
     tearDown(() => dir.delete(recursive: true));
 
     List<String> logs = [];
-    GeneratedFiles files({bool dryRun = false, bool force = false}) =>
-        GeneratedFiles(dir.path, dryRun: dryRun, force: force, log: logs.add);
+    GeneratedFiles files({bool dryRun = false}) => GeneratedFiles(dir.path,
+        dryRun: dryRun,
+        kitRef: 'v0.3.0',
+        kitCommit: '8a709101a7571e037ca03be0635f3c03ea8699e9',
+        log: logs.add);
+    String x() => File('${dir.path}/a/x.txt').readAsStringSync();
 
-    test('cria, atualiza o que não foi editado, mantém o editado', () {
+    test('cria, atualiza o que não foi editado, substitui o editado', () {
       final w = files()..write('a/x.txt', 'v1');
       w.save();
-      expect(File('${dir.path}/a/x.txt').readAsStringSync(), 'v1');
+      expect(x(), 'v1');
+
+      // modelo igual: nada
+      expect(files().write('a/x.txt', 'v1'), WriteResult.unchanged);
 
       // modelo mudou, arquivo intacto: atualiza
       final w2 = files();
       expect(w2.write('a/x.txt', 'v2'), WriteResult.updated);
+      expect(w2.replacedEdits, isEmpty);
       w2.save();
 
-      // usuário editou: mantém
+      // usuário editou: substitui e avisa, sem .bak
       File('${dir.path}/a/x.txt').writeAsStringSync('meu');
+      logs.clear();
       final w3 = files();
-      expect(w3.write('a/x.txt', 'v3'), WriteResult.skipped);
-      expect(File('${dir.path}/a/x.txt').readAsStringSync(), 'meu');
+      expect(w3.write('a/x.txt', 'v3'), WriteResult.replaced);
+      expect(x(), 'v3');
+      expect(w3.replacedEdits, ['a/x.txt']);
+      expect(logs.single, contains('~ substituído a/x.txt (havia edição sua)'));
+      expect(File('${dir.path}/a/x.txt.bak').existsSync(), isFalse);
+      w3.save();
 
-      // --force: sobrescreve com .bak
-      final w4 = files(force: true);
-      expect(w4.write('a/x.txt', 'v3'), WriteResult.updated);
-      expect(File('${dir.path}/a/x.txt.bak').readAsStringSync(), 'meu');
+      // registrado de novo: a próxima mudança do modelo é só "atualizado"
+      expect(files().write('a/x.txt', 'v4'), WriteResult.updated);
     });
 
-    test('dry-run não grava nada', () {
+    test('dry-run não grava nada e diz o que substituiria', () {
       final w = files(dryRun: true);
       expect(w.write('x.txt', 'v1'), WriteResult.wouldCreate);
       w.save();
       expect(dir.listSync(), isEmpty);
+
+      files()
+        ..write('x.txt', 'v1')
+        ..save();
+      File('${dir.path}/x.txt').writeAsStringSync('meu');
+      logs.clear();
+      final dry = files(dryRun: true);
+      expect(dry.write('x.txt', 'v2'), WriteResult.wouldReplace);
+      expect(dry.replacedEdits, ['x.txt']);
+      expect(logs.single, contains('~ substituiria x.txt (havia edição sua)'));
+      expect(File('${dir.path}/x.txt').readAsStringSync(), 'meu');
+    });
+
+    test('sem registro (ou ilegível): diferente do modelo conta como edição',
+        () {
+      File('${dir.path}/x.txt').writeAsStringSync('antigo');
+      Directory('${dir.path}/.ship').createSync();
+      File('${dir.path}/${GeneratedFiles.lockPath}').writeAsStringSync('{');
+      expect(files().write('x.txt', 'v1'), WriteResult.replaced);
+    });
+
+    test('registro grava hashes, kit_ref e kit_commit', () {
+      files()
+        ..write('a/x.txt', 'v1')
+        ..save();
+      final json = jsonDecode(
+              File('${dir.path}/${GeneratedFiles.lockPath}').readAsStringSync())
+          as Map<String, dynamic>;
+      expect(json['kit_ref'], 'v0.3.0');
+      expect(json['kit_commit'], '8a709101a7571e037ca03be0635f3c03ea8699e9');
+      expect(
+          json['files'], {'a/x.txt': GeneratedFiles.hashOf(utf8.encode('v1'))});
+      expect(GeneratedFiles.registeredHashes(dir.path).keys, ['a/x.txt']);
     });
 
     test('BOM: exatamente um', () {
@@ -269,10 +313,42 @@ void main() {
       expect(utf8.decode(bytes.sublist(3)), 'Write-Host "ã"');
     });
 
+    test('lockedPackage lê o ship do pubspec.lock (git ou path)', () {
+      expect(lockedPackage(dir.path, 'ship'), isNull); // sem lock
+      File('${dir.path}/pubspec.lock').writeAsStringSync('''
+packages:
+  ship:
+    dependency: "direct dev"
+    description:
+      path: "packages/ship"
+      ref: "v0.3.0"
+      resolved-ref: "8a709101a7571e037ca03be0635f3c03ea8699e9"
+      url: "https://github.com/dono/flutter-ship-kit.git"
+    source: git
+    version: "0.3.0"
+  desktop_updater_flutter:
+    dependency: "direct overridden"
+    description:
+      path: "../flutter-ship-kit/packages/desktop_updater_flutter"
+      relative: true
+    source: path
+    version: "0.3.0"
+''');
+      final ship = lockedPackage(dir.path, 'ship')!;
+      expect(ship.source, 'git');
+      expect(ship.ref, 'v0.3.0');
+      expect(ship.commit, '8a709101a7571e037ca03be0635f3c03ea8699e9');
+      final local = lockedPackage(dir.path, 'desktop_updater_flutter')!;
+      expect(local.source, 'path');
+      expect(local.commit, isNull);
+      expect(lockedPackage(dir.path, 'provider'), isNull);
+      File('${dir.path}/pubspec.lock').writeAsStringSync('packages: [');
+      expect(lockedPackage(dir.path, 'ship'), isNull); // ilegível
+    });
+
     test('createOnly nunca sobrescreve', () {
       File('${dir.path}/n.json').writeAsStringSync('meu');
-      expect(files(force: true).createOnly('n.json', 'modelo'),
-          WriteResult.unchanged);
+      expect(files().createOnly('n.json', 'modelo'), WriteResult.unchanged);
       expect(File('${dir.path}/n.json').readAsStringSync(), 'meu');
     });
   });

@@ -93,7 +93,15 @@ if (appUpdate.blocksNewWork) {
 
 ## 4. Textos e tradução
 
-`UpdateTexts.pt(appName: ...)` e `UpdateTexts.en(...)` vêm prontos. Ajustes:
+`UpdateTexts.pt(appName: ...)` e `UpdateTexts.en(...)` vêm prontos.
+
+> **Atenção:** os textos ficam hoje no `app_update.dart`, que é **gerado** e
+> substituído a cada `ship add updater`. Depois de cada `add`, refaça a sua
+> mudança (o aviso do `add` e o `git diff` mostram o que foi trocado). Na
+> 0.3.0 eles passam para um arquivo seu, o `ajustes.dart`
+> ([doc 14 §6.1](14-biblioteca-e-geracao.md#61-ajustesdart-novo-seu)).
+
+Ajustes:
 
 ```dart
 final appUpdateTexts = UpdateTexts.pt(appName: 'Meu App').copyWith(

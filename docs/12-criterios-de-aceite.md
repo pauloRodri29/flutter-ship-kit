@@ -17,7 +17,7 @@ imprimindo, outro não precisa de nada. Isso entra como **critérios de aceite**
 `lib/app_update/criterios.dart` (pasta de `updater.dir` no `ship.yaml`):
 
 - o `ship add updater` cria uma vez, com exemplos comentados;
-- **é seu**: o ship nunca sobrescreve, nem com `--force`;
+- **é seu**: o ship nunca sobrescreve;
 - o `ship add criterion <id>` só acrescenta um esqueleto acima da linha
   `// ship:novos-criterios`.
 

@@ -139,7 +139,6 @@ Patch patchCmake(String source) {
 const gitignoreEntries = {
   '/dist/': 'instaladores e manifesto gerados localmente',
   '/chave-assinatura*.txt': 'cópia local da chave privada (ship keygen)',
-  '*.bak': 'cópias feitas pelo ship --force',
 };
 
 /// Garante as entradas de [gitignoreEntries].

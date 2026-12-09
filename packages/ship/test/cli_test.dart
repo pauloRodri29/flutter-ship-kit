@@ -426,12 +426,43 @@ void main() {
     expect(r.stdout, contains('aparência da atualização: modo default'));
   });
 
-  test('editar um gerado: o ship mantém e avisa', () async {
-    final f = File(p.join(dir.path, 'installer', 'build_installer.ps1'));
+  test('editar um gerado: o doctor avisa e o ship substitui, sem .bak',
+      () async {
+    const rel = 'installer/build_installer.ps1';
+    final f = File(p.join(dir.path, rel));
+    final original = f.readAsBytesSync();
     f.writeAsStringSync('${f.readAsStringSync()}\n# minha mudança\n');
-    final r = await ship(['add', 'release']);
-    expect(r.exitCode, 0);
-    expect(r.stdout, contains('mantido     installer/build_installer.ps1'));
+
+    final doctor = await ship(['doctor']);
+    expect(doctor.stdout,
+        contains('arquivo gerado editado à mão: $rel será substituído'));
+    expect(doctor.stdout, contains('"ship add release"'));
+
+    final dry = await ship(['add', 'release', '--dry-run']);
+    expect(dry.stdout, contains('~ substituiria $rel (havia edição sua)'));
+    expect(dry.stderr, contains('seriam substituídos'));
     expect(f.readAsStringSync(), contains('minha mudança'));
+
+    final r = await ship(['add', 'release', '--force']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(r.stdout, contains('~ substituído $rel (havia edição sua)'));
+    expect(r.stderr, contains('--force não é mais necessário'));
+    expect(r.stderr, contains('foram substituídos'));
+    expect(r.stderr, contains('git diff'));
+    expect(f.readAsBytesSync(), original);
+    expect(File('${f.path}.bak').existsSync(), isFalse);
+
+    final after = await ship(['doctor']);
+    expect(after.stdout, isNot(contains('editado à mão')));
+    expect(after.stdout, contains('arquivos gerados sem edição à mão'));
+  });
+
+  test('generated.json guarda kit_ref e kit_commit', () {
+    final json = jsonDecode(read('.ship/generated.json')) as Map;
+    expect(json['kit_ref'], 'v$kitVersion');
+    // O projeto de teste não tem pubspec.lock com o ship: commit vazio.
+    expect(json['kit_commit'], '');
+    expect((json['files'] as Map).keys,
+        containsAll(['installer/setup.iss', 'lib/app_update/app_update.dart']));
   });
 }

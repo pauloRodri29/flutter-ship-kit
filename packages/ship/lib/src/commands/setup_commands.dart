@@ -24,13 +24,37 @@ mixin _Writes on ShipCommand {
           negatable: false, help: 'Mostra o que faria, sem gravar nada.')
       ..addFlag('force',
           negatable: false,
-          help: 'Sobrescreve arquivos gerados que você editou (guarda .bak).');
+          help: 'Sem efeito: arquivos gerados são sempre substituídos e os '
+              'seus nunca são tocados. Aceito para não quebrar scripts.');
   }
 
   bool get dryRun => argResults!['dry-run'] as bool;
 
-  GeneratedFiles writer() => GeneratedFiles(root,
-      dryRun: dryRun, force: argResults!['force'] as bool, log: out);
+  /// [config]: grava `kit.ref` e o commit do `ship` no lock no registro.
+  GeneratedFiles writer([ShipConfig? config]) {
+    if (argResults!['force'] as bool) {
+      warn('--force não é mais necessário: arquivos gerados são sempre '
+          'substituídos, e os seus (ship.yaml, criterios.dart, '
+          'update_ui.dart, notas, chaves) nunca são tocados.');
+    }
+    final locked = lockedPackage(root, 'ship');
+    return GeneratedFiles(root,
+        dryRun: dryRun,
+        kitRef: config?.kitRef ?? '',
+        kitCommit: locked?.source == 'git' ? locked?.commit ?? '' : '',
+        log: out);
+  }
+
+  /// Aviso final quando um gerado editado à mão foi (ou seria) substituído.
+  void warnReplaced(GeneratedFiles w) {
+    final edited = w.replacedEdits;
+    if (edited.isEmpty) return;
+    warn('${dryRun ? 'seriam substituídos' : 'foram substituídos'} arquivos '
+        'gerados que tinham edição sua: ${edited.join(', ')}. Veja o que '
+        '${dryRun ? 'perderia' : 'perdeu'} com "git diff". O que é seu vai '
+        'nos arquivos do projeto (criterios.dart, update_ui.dart) ou no '
+        '$configFileName.');
+  }
 
   /// Aplica [patch] em [relative] (arquivo do projeto, fora do registro).
   void applyPatch(String relative, Patch Function(String) patch,
@@ -248,7 +272,7 @@ class AddReleaseCommand extends ShipCommand with _Writes {
     values['open_app_label'] = render(innoOpenAppLabel[c.language]!, values);
 
     out('Arquivos:');
-    final w = writer();
+    final w = writer(c);
     w.write('.github/workflows/release.yml',
         render(callerWorkflowTemplate, values));
     w.write('installer/setup.iss', crlf(render(issTemplate, values)),
@@ -275,10 +299,7 @@ class AddReleaseCommand extends ShipCommand with _Writes {
     }
     applyPatch('.gitignore', patchGitignore, createIfMissing: true);
 
-    if (w.anySkipped) {
-      warn('arquivos que você editou foram mantidos; compare com o modelo '
-          'usando --dry-run --force ou veja docs/08-referencia-arquivos.md');
-    }
+    warnReplaced(w);
     out('''
 
 Próximos passos:
@@ -338,14 +359,14 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
         uiFile.existsSync() ? updateUiModeOf(uiFile.readAsStringSync()) : null;
 
     out('Arquivos:');
-    final w = writer();
+    final w = writer(c);
     w.write(
         '${c.updaterDir}/app_update.dart', render(updaterCoreTemplate, values));
     final stateFile = updaterStateFileName[c.state];
     if (stateFile != null) {
       w.write('${c.updaterDir}/$stateFile', updaterStateTemplates[c.state]!);
     }
-    // do projeto: criados uma vez, nunca sobrescritos (nem com --force)
+    // do projeto: criados uma vez, nunca sobrescritos
     w.createOnly('${c.updaterDir}/criterios.dart', updaterCriteriaTemplate);
     w.createOnly(uiPath, updaterUiTemplates[c.ui]!);
     final modeChanged = uiMode != null && uiMode != c.ui;
@@ -355,6 +376,7 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
       w.write(example, updaterUiTemplates[c.ui]!);
     }
     w.save();
+    warnReplaced(w);
 
     if (modeChanged) {
       warn('updater.ui mudou de $uiMode para ${c.ui}, mas $uiPath é seu e '

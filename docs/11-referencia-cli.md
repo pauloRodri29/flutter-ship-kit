@@ -7,8 +7,10 @@ ship <comando> --help                     # ajuda de cada comando
 ```
 
 **Opções comuns:** `--root <pasta>` (raiz do projeto; padrão: pasta atual).
-Comandos que gravam aceitam `--dry-run` (mostra sem gravar) e `--force`
-(sobrescreve gerados que você editou, guardando `.bak`).
+Comandos que gravam aceitam `--dry-run` (mostra sem gravar). Arquivos
+gerados são sempre substituídos, mesmo editados (sem `.bak`; o aviso final
+lista os que tinham edição sua). `--force` ainda é aceito, mas não tem
+efeito ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
 
 **Códigos de saída:** `0` ok · `1` erro esperado (mensagem `ERRO:` no stderr,
 sem stack trace) · `64` uso errado (opção faltando/inválida).
@@ -47,7 +49,7 @@ Instalador, pipeline, notas, chaves e ajustes no runner Windows.
 | Cria/atualiza | `.github/workflows/release.yml`, `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
 | Só cria | `release-notes/_modelo.json`, `release-notes/README.md`, `assets/update/public_keys.json` |
 | Altera | `pubspec.yaml` (dev_dependency `ship`, asset das chaves), `windows/runner/main.cpp` (mutex), `windows/CMakeLists.txt` (só com `webview_windows`), `.gitignore` |
-| Avisa | `app.binary` ≠ `BINARY_NAME`; `main.cpp` com outro mutex; arquivo editado mantido |
+| Avisa | `app.binary` ≠ `BINARY_NAME`; `main.cpp` com outro mutex; gerado com edição sua substituído (`git diff` mostra o que mudou) |
 | Erro | `ship.yaml` inválido; `kit.git` fora do GitHub; não é projeto Flutter |
 
 Detalhes de cada arquivo: [08-referencia-arquivos.md](08-referencia-arquivos.md).
@@ -115,6 +117,7 @@ Confere tudo; não grava nada.
 | chaves | ≥ 1 pública válida; com `UPDATE_SIGNING_KEY` definida, se é par |
 | pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência |
 | aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_exemplo.dart` esquecido (só avisos) |
+| gerados | algum arquivo gerado editado à mão (hash diferente do `.ship/generated.json`): aviso "será substituído no próximo `add`" |
 | notas | modelo e notas da versão atual |
 | git | remote; nenhum `chave-assinatura*`/`*.private` versionado; `.txt` da chave esquecido no projeto; `.gitignore` |
 

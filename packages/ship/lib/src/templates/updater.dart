@@ -2,8 +2,9 @@
 library;
 
 const updaterCoreTemplate =
-    r'''// Integração da atualização interna. Gerado pelo flutter-ship-kit
-// ("ship add updater"). PODE editar: o ship não sobrescreve arquivo alterado.
+    r'''// Integração da atualização interna (flutter-ship-kit).
+// Gerado: substituído a cada "ship add updater". Não edite: o que é seu
+// fica em criterios.dart e update_ui.dart.
 // Guia: docs/05-integrar-no-app.md do kit.
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/material.dart';
@@ -128,8 +129,9 @@ const statePackage = {
 };
 
 const updaterStateTemplates = {
-  'provider':
-      r'''// Integração com Provider. Gerado pelo flutter-ship-kit. PODE editar.
+  'provider': r'''// Integração com Provider (flutter-ship-kit).
+// Gerado: substituído a cada "ship add updater". Não edite: o que é seu
+// fica em criterios.dart e update_ui.dart.
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -150,7 +152,9 @@ class AppUpdateProvider extends StatelessWidget {
           value: appUpdate, child: child);
 }
 ''',
-  'getx': r'''// Integração com GetX. Gerado pelo flutter-ship-kit. PODE editar.
+  'getx': r'''// Integração com GetX (flutter-ship-kit).
+// Gerado: substituído a cada "ship add updater". Não edite: o que é seu
+// fica em criterios.dart e update_ui.dart.
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:get/get.dart';
 
@@ -190,8 +194,9 @@ class AppUpdateService extends GetxService {
   }
 }
 ''',
-  'bloc':
-      r'''// Integração com Bloc (Cubit). Gerado pelo flutter-ship-kit. PODE editar.
+  'bloc': r'''// Integração com Bloc (Cubit) (flutter-ship-kit).
+// Gerado: substituído a cada "ship add updater". Não edite: o que é seu
+// fica em criterios.dart e update_ui.dart.
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'app_update.dart';
@@ -245,9 +250,9 @@ class AppUpdateCubit extends Cubit<AppUpdateView> {
   }
 }
 ''',
-  'mobx':
-      r'''// Integração com MobX (sem build_runner). Gerado pelo flutter-ship-kit.
-// PODE editar.
+  'mobx': r'''// Integração com MobX, sem build_runner (flutter-ship-kit).
+// Gerado: substituído a cada "ship add updater". Não edite: o que é seu
+// fica em criterios.dart e update_ui.dart.
 import 'package:mobx/mobx.dart';
 
 import 'app_update.dart';

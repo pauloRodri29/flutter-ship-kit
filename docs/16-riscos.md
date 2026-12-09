@@ -130,6 +130,15 @@ Não são ataques: são formas de o próprio processo dar errado.
 - Sem o mutex no `main.cpp` (ou com nome diferente do `setup.iss`), o
   instalador não percebe o app aberto. O `ship doctor` confere.
 
+### Edição num arquivo gerado
+
+O `ship add release` e o `ship add updater` **substituem** os arquivos
+gerados, mesmo editados ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
+Uma mudança feita à mão no `setup.iss` ou no `app_update.dart` some no
+próximo `add`, e o build seguinte sai sem ela. O `doctor` avisa antes, o
+`add` avisa depois, e o `git diff` mostra o que mudou: revise antes do
+commit.
+
 ### Dados
 
 - O kit **não migra dados** entre versões: isso é do seu app.

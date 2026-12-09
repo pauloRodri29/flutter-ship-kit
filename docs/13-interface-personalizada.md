@@ -51,8 +51,8 @@ O ship cria `lib/app_update/update_ui.dart` com o modelo do nível:
 | `components` | o estilo + `appUpdateComponents` com cada peça em exemplo comentado | `style:`, `components:` |
 | `custom` | o estilo + `buildUpdateModal`, `buildWhatsNew` e `buildUpdateFooter` completos, reproduzindo o padrão, com marcas `// TROQUE:` | `style:`, `modalBuilder:`, `whatsNewBuilder:`, `footerBuilder:` |
 
-O `update_ui.dart` é **seu**: o ship cria uma vez e nunca sobrescreve, nem
-com `--force`. A primeira linha (`// ship:ui=<modo>`) diz o modo. O
+O `update_ui.dart` é **seu**: o ship cria uma vez e nunca sobrescreve. A
+primeira linha (`// ship:ui=<modo>`) diz o modo. O
 `ship doctor` avisa se ela não bater com o `ship.yaml`.
 
 O `appUpdateStyle` recebe o `context` do `MaterialApp.builder`, então
@@ -69,8 +69,9 @@ enxerga o tema do app (inclusive uma `ThemeExtension` sua).
    `// ship:ui=<modo>` e apague o exemplo (o `doctor` avisa enquanto ele
    existir).
 
-O `app_update.dart` só é regravado se você não o editou (regra de todos os
-arquivos gerados). Se editou, ligue você mesmo os argumentos do modo novo.
+O `app_update.dart` é **gerado**: o `add updater` o substitui sempre, já com
+os argumentos do modo novo. Não o edite: o que é seu fica em
+`update_ui.dart` e `criterios.dart`.
 
 ## 3. Nível 1: tokens
 

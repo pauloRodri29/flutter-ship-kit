@@ -10,6 +10,7 @@ import '../release.dart';
 import '../templates/update_ui.dart';
 import '../templates/updater.dart';
 import '../version.dart';
+import '../writer.dart';
 import 'base.dart';
 
 enum _Level { ok, warn, error }
@@ -123,7 +124,7 @@ class DoctorCommand extends ShipCommand {
         error(
             'build_installer.ps1 com $boms BOM(s): o PowerShell 5.1 precisa '
                 'de exatamente 1 (UTF-8 com BOM)',
-            'ship add release --force');
+            'ship add release');
       } else {
         ok('script de build (UTF-8 com BOM)');
       }
@@ -149,6 +150,28 @@ class DoctorCommand extends ShipCommand {
           'ship add release');
     } else {
       ok('workflow chama o kit ${c.kitRef}');
+    }
+
+    // Gerados ---------------------------------------------------------------
+    // O ship substitui os gerados a cada "add": edição à mão se perde.
+    final registered = GeneratedFiles.registeredHashes(root);
+    final edited = [
+      for (final MapEntry(key: rel, value: hash) in registered.entries)
+        if (File(path(rel)) case final f when f.existsSync())
+          if (GeneratedFiles.hashOf(f.readAsBytesSync()) != hash) rel
+    ];
+    for (final rel in edited) {
+      final command = rel.startsWith('${c.updaterDir}/')
+          ? 'ship add updater'
+          : 'ship add release';
+      warning(
+          'arquivo gerado editado à mão: $rel será substituído no próximo '
+              '"$command"',
+          'leve o que é seu para criterios.dart, update_ui.dart ou o '
+              '$configFileName; veja a diferença com "git diff"');
+    }
+    if (registered.isNotEmpty && edited.isEmpty) {
+      ok('arquivos gerados sem edição à mão');
     }
 
     // Chaves ----------------------------------------------------------------

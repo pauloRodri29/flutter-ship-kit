@@ -443,7 +443,7 @@ distribua** um instalador de ensaio: ele não se atualiza pelo GitHub.
 |---|---|---|
 | Configuração | `lib/src/config.dart` | lê o `ship.yaml`, valida tudo e junta todos os erros numa mensagem |
 | Modelos | `lib/src/templates/*.dart` | texto dos arquivos gerados, com marcadores `@@nome@@` (não `{{ }}`, que conflita com o Actions e o Inno Setup). Marcador sem valor é erro |
-| Gravação | `lib/src/writer.dart` | `write` (gerado, com hash em `.ship/generated.json`) e `createOnly` (arquivo seu: cria uma vez) |
+| Gravação | `lib/src/writer.dart` | `write` (gerado: substitui sempre; hash, `kit_ref` e `kit_commit` em `.ship/generated.json`, só para avisar edição) e `createOnly` (arquivo seu: cria uma vez) |
 | Alterações | `lib/src/patches.dart` | mudanças pontuais e idempotentes em `pubspec.yaml`, `main.cpp`, `CMakeLists.txt`, `.gitignore`, mantendo CRLF/LF |
 | Projeto | `lib/src/project.dart` | detecta nome, `BINARY_NAME`, gerência de estado, pacotes do `pubspec.lock`, remote do git |
 | Release | `lib/src/release.dart` | valida notas, monta o manifesto, assina e confere |

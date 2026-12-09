@@ -71,6 +71,6 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `keygen`: `... NÃO está no .gitignore` | `ship add release` (adiciona `/chave-assinatura*.txt`) ou `--backup` fora do projeto |
 | `keygen`: `já tem N chave(s)` | escolha `--add` (rotação) ou `--replace` ([02](02-seguranca.md#trocar-a-chave)) |
 | `prepare`: `o build (N) precisa ser maior` | o build já está à frente: use `--build` com um número maior |
-| `! mantido ... (você editou)` | intencional: compare com `--dry-run --force` ou sobrescreva com `--force` (fica `.bak`) |
-| PowerShell: erro estranho em `#` ou `param` no `.ps1` | arquivo salvo com BOM duplicado/sem BOM por um editor | `ship doctor` detecta; `ship add release --force` regrava |
+| `~ substituído ... (havia edição sua)` / perdi uma mudança num gerado | os gerados são sempre substituídos (sem `.bak`) | `git diff` mostra o que mudou; leve para o `ship.yaml` ou os arquivos seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)). Antes do próximo `add`, o `doctor` avisa quais gerados têm edição |
+| PowerShell: erro estranho em `#` ou `param` no `.ps1` | arquivo salvo com BOM duplicado/sem BOM por um editor | `ship doctor` detecta; `ship add release` regrava |
 | `running scripts is disabled on this system` | política do PowerShell | `powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1` |

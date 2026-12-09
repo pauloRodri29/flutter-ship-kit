@@ -3,7 +3,13 @@ library;
 
 export 'src/config.dart';
 export 'src/patches.dart';
-export 'src/project.dart' show ProjectInfo, ProjectException, parseGitHubRemote;
+export 'src/project.dart'
+    show
+        LockedPackage,
+        ProjectInfo,
+        ProjectException,
+        lockedPackage,
+        parseGitHubRemote;
 export 'src/release.dart';
 export 'src/runner.dart';
 export 'src/version.dart';

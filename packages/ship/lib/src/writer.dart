@@ -1,11 +1,13 @@
-/// Gravação dos arquivos gerados, segura para rodar de novo.
+/// Gravação dos arquivos que o ship escreve, segura para rodar de novo.
 ///
-/// Cada arquivo gerado tem o SHA-256 registrado em `.ship/generated.json`
-/// (vai para o git). Ao gerar de novo:
-/// - não existe → cria;
-/// - igual ao registrado (ninguém mexeu) → atualiza para o modelo novo;
-/// - diferente (você editou) → NÃO toca, avisa; `--force` sobrescreve
-///   (guardando uma cópia `.bak`).
+/// Três tipos de arquivo (docs/14-biblioteca-e-geracao.md, seção 2):
+/// - **gerado** ([GeneratedFiles.write]): o ship escreve o arquivo inteiro e
+///   rodar de novo **substitui sempre**, mesmo editado. O SHA-256 de cada um
+///   fica em `.ship/generated.json` (vai para o git) só para detectar edição
+///   e avisar; o git é o histórico (sem `.bak`);
+/// - **seu** ([GeneratedFiles.createOnly]): criado uma vez, se não existir,
+///   e nunca mais tocado;
+/// - **alterado**: mudanças pontuais em arquivos do projeto (`patches.dart`).
 library;
 
 import 'dart:convert';
@@ -17,10 +19,13 @@ import 'package:path/path.dart' as p;
 enum WriteResult {
   created,
   updated,
+
+  /// Gerado que tinha edição à mão: substituído (o aviso lista).
+  replaced,
   unchanged,
-  skipped,
   wouldCreate,
-  wouldUpdate
+  wouldUpdate,
+  wouldReplace,
 }
 
 class GeneratedFiles {
@@ -28,28 +33,38 @@ class GeneratedFiles {
 
   final String root;
   final bool dryRun;
-  final bool force;
+
+  /// `kit.ref` e o commit do `ship` no `pubspec.lock` usados na geração
+  /// (vazio se o lock ainda não tem o `ship`). Vão para o registro.
+  final String kitRef;
+  final String kitCommit;
   final void Function(String line) log;
   final Map<String, String> _hashes;
   final results = <String, WriteResult>{};
 
-  GeneratedFiles._(this.root, this.dryRun, this.force, this.log, this._hashes);
+  GeneratedFiles._(this.root, this.dryRun, this.kitRef, this.kitCommit,
+      this.log, this._hashes);
 
   factory GeneratedFiles(String root,
       {bool dryRun = false,
-      bool force = false,
+      String kitRef = '',
+      String kitCommit = '',
       void Function(String line)? log}) {
+    return GeneratedFiles._(root, dryRun, kitRef, kitCommit,
+        log ?? stdout.writeln, registeredHashes(root));
+  }
+
+  /// Hashes gravados em `.ship/generated.json` (vazio se não existe ou está
+  /// ilegível: aí todo gerado diferente do modelo conta como editado).
+  static Map<String, String> registeredHashes(String root) {
     final lock = File(p.join(root, lockPath));
-    var hashes = <String, String>{};
-    if (lock.existsSync()) {
-      try {
-        hashes = (jsonDecode(lock.readAsStringSync())['files'] as Map)
-            .cast<String, String>();
-      } catch (_) {
-        // registro corrompido: trata tudo como "editado" (não sobrescreve)
-      }
+    if (!lock.existsSync()) return {};
+    try {
+      return (jsonDecode(lock.readAsStringSync())['files'] as Map)
+          .cast<String, String>();
+    } catch (_) {
+      return {};
     }
-    return GeneratedFiles._(root, dryRun, force, log ?? stdout.writeln, hashes);
   }
 
   static String hashOf(List<int> bytes) => sha256.convert(bytes).toString();
@@ -72,17 +87,14 @@ class GeneratedFiles {
       if (current == hash) {
         _hashes[relative] = hash;
         result = WriteResult.unchanged;
-      } else if (_hashes[relative] == current || force) {
+      } else if (_hashes[relative] == current) {
         result = dryRun ? WriteResult.wouldUpdate : WriteResult.updated;
-        if (!dryRun && _hashes[relative] != current) {
-          file.copySync('${file.path}.bak');
-        }
       } else {
-        result = WriteResult.skipped;
+        result = dryRun ? WriteResult.wouldReplace : WriteResult.replaced;
       }
     }
 
-    if (result == WriteResult.created || result == WriteResult.updated) {
+    if (!dryRun && result != WriteResult.unchanged) {
       file.parent.createSync(recursive: true);
       file.writeAsBytesSync(bytes);
       _hashes[relative] = hash;
@@ -92,8 +104,8 @@ class GeneratedFiles {
     return result;
   }
 
-  /// Arquivo que só deve ser criado (ex.: notas, chaves): se existir, não
-  /// mexe nunca, nem com `--force`.
+  /// Arquivo seu (ex.: notas, chaves, `criterios.dart`): se existir, não
+  /// mexe nunca.
   WriteResult createOnly(String relative, String content) {
     final file = File(p.join(root, relative));
     final WriteResult result;
@@ -120,20 +132,30 @@ class GeneratedFiles {
         _hashes.entries.toList()..sort((a, b) => a.key.compareTo(b.key)));
     lock.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert({
           'comment': 'Gerado pelo ship: hash de cada arquivo gerado, para '
-              'saber se você o editou. Mantenha no git.',
+              'avisar quando um foi editado à mão (o ship o substitui). '
+              'Mantenha no git.',
+          'kit_ref': kitRef,
+          'kit_commit': kitCommit,
           'files': sorted,
         })}\n');
   }
 
-  bool get anySkipped => results.values.contains(WriteResult.skipped);
+  /// Gerados que tinham edição à mão e foram (ou, no `--dry-run`, seriam)
+  /// substituídos.
+  List<String> get replacedEdits => [
+        for (final MapEntry(:key, :value) in results.entries)
+          if (value == WriteResult.replaced ||
+              value == WriteResult.wouldReplace)
+            key
+      ];
 
   static String _describe(String path, WriteResult r) => switch (r) {
         WriteResult.created => '  + criado      $path',
         WriteResult.updated => '  ~ atualizado  $path',
+        WriteResult.replaced => '  ~ substituído $path (havia edição sua)',
         WriteResult.unchanged => '  = sem mudança $path',
-        WriteResult.skipped =>
-          '  ! mantido     $path (você editou; --force sobrescreve com .bak)',
         WriteResult.wouldCreate => '  + criaria     $path',
         WriteResult.wouldUpdate => '  ~ atualizaria $path',
+        WriteResult.wouldReplace => '  ~ substituiria $path (havia edição sua)',
       };
 }

@@ -2,53 +2,75 @@
 
 ## Como o ship trata o que gera
 
-Cada arquivo **gerado** tem o hash registrado em `.ship/generated.json`
-(vai para o git). Ao rodar `add release`/`add updater` de novo:
+Todo arquivo que o ship escreve é de um destes três tipos:
 
-| Situação do arquivo | O que o ship faz | Saída |
+| Tipo | Regra | Exemplos |
+|---|---|---|
+| **gerado** | o ship escreve o arquivo inteiro e, ao rodar de novo, **substitui sempre**, mesmo que você tenha editado | `release.yml`, `setup.iss`, `build_installer.ps1`, `app_update.dart`, arquivo da gerência de estado |
+| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `criterios.dart`, `update_ui.dart`, notas, `public_keys.json` |
+| **alterado** | arquivo do projeto que recebe só mudanças **pontuais e idempotentes** | `pubspec.yaml`, `main.cpp`, `CMakeLists.txt`, `.gitignore` |
+
+**Não edite os gerados.** O que é do projeto vai no `ship.yaml` ou nos
+arquivos seus. Assim as correções do kit (no workflow, no instalador, na
+integração) chegam ao projeto a cada `add`, sem ninguém precisar comparar
+arquivo.
+
+Cada gerado tem o hash registrado em `.ship/generated.json` (vai para o
+git), com o `kit_ref` e o commit do `ship` no `pubspec.lock` (`kit_commit`)
+usados na geração. O hash serve só para perceber edição à mão e avisar. Ao
+rodar `add release`/`add updater`:
+
+| Situação do arquivo gerado | O que o ship faz | Saída |
 |---|---|---|
 | não existe | cria | `+ criado` |
-| igual ao que o ship gerou (você não mexeu) | atualiza para o modelo atual | `~ atualizado` |
 | já igual ao modelo | nada | `= sem mudança` |
-| **você editou** | **mantém** e avisa | `! mantido` |
-| você editou + `--force` | sobrescreve e guarda `<arquivo>.bak` | `~ atualizado` |
+| diferente do modelo, e ninguém mexeu desde a última geração | atualiza | `~ atualizado` |
+| diferente do modelo **e editado à mão** | **substitui** e avisa no fim | `~ substituído (havia edição sua)` |
 
-Arquivos **"só criar"** (notas, chaves) nunca são sobrescritos, nem com
-`--force`. Arquivos **seus** (pubspec, main.cpp...) recebem só mudanças
-pontuais, detectáveis e idempotentes.
+- **Não há `.bak`**: o git é o histórico. O aviso final lista os arquivos
+  editados que foram substituídos; veja o que mudou com `git diff`.
+- `--dry-run` mostra tudo sem gravar (`~ substituiria (havia edição sua)`).
+  Rode antes de atualizar o kit num projeto.
+- `--force` não tem mais efeito: só avisa que não é necessário.
+- O `ship doctor` avisa cada gerado editado à mão ("será substituído no
+  próximo `add`").
 
-`--dry-run` mostra tudo isso sem gravar.
+Ainda **não há** arquivo seu para os textos, o aparelho e o armazenamento
+(hoje no `app_update.dart`) nem para extras do instalador (hoje no
+`setup.iss`): eles chegam na 0.3.0 (`ajustes.dart` e `setup.extra.iss`,
+[doc 14 §6](14-biblioteca-e-geracao.md#6-tirar-dos-gerados-o-que-é-do-projeto)).
+Até lá, uma mudança nesses arquivos precisa ser refeita depois de cada `add`.
 
 ## `ship init`
 
 | Arquivo | Tipo | Pode editar? |
 |---|---|---|
-| `ship.yaml` | só criar | sim, é a sua configuração ([03](03-ship-yaml.md)) |
+| `ship.yaml` | seu | sim, é a sua configuração ([03](03-ship-yaml.md)) |
 
 ## `ship add release`
 
 | Arquivo | Tipo | Para quê | Pode editar? |
 |---|---|---|---|
-| `.github/workflows/release.yml` | gerado | dispara na tag `v*` e chama o workflow do kit | prefira mudar o `ship.yaml`; editado, o ship mantém |
-| `installer/setup.iss` | gerado (UTF-8 com BOM, CRLF) | instalador Inno Setup por usuário | sim (ex.: ícones extras); **não mude** `AppId` nem `AppMutexName` à mão |
-| `installer/build_installer.ps1` | gerado (UTF-8 com BOM, CRLF) | build + runtime VC++ + Inno Setup → `dist\` | sim, com cuidado: o pipeline o chama com `-Version -BuildNumber` |
-| `release-notes/_modelo.json` | só criar | modelo do `prepare` | sim |
-| `release-notes/README.md` | só criar | explica os campos | sim |
-| `assets/update/public_keys.json` | só criar | chaves públicas (o `keygen` preenche) | só via `ship keygen` |
-| `.ship/generated.json` | registro | hashes dos gerados | não |
+| `.github/workflows/release.yml` | gerado | dispara na tag `v*` e chama o workflow do kit | não: mude o `ship.yaml` |
+| `installer/setup.iss` | gerado (UTF-8 com BOM, CRLF) | instalador Inno Setup por usuário | não: os valores vêm do `ship.yaml` (`AppId`, mutex, idioma, nome) |
+| `installer/build_installer.ps1` | gerado (UTF-8 com BOM, CRLF) | build + runtime VC++ + Inno Setup → `dist\` (o pipeline o chama com `-Version -BuildNumber`) | não |
+| `release-notes/_modelo.json` | seu | modelo do `prepare` | sim |
+| `release-notes/README.md` | seu | explica os campos | sim |
+| `assets/update/public_keys.json` | seu | chaves públicas (o `keygen` preenche) | só via `ship keygen` |
+| `.ship/generated.json` | registro | hashes dos gerados, `kit_ref` e `kit_commit` | não (commit no git) |
 | `pubspec.yaml` | alterado | `ship` em `dev_dependencies` (git do kit) e o arquivo de chaves em `flutter.assets` | sim |
 | `windows/runner/main.cpp` | alterado | mutex de instância única no início do `wWinMain` (o instalador depende dele) | sim; mantenha o nome do mutex |
 | `windows/CMakeLists.txt` | alterado só com `webview_windows` | `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` (Visual Studio 2026) | sim |
-| `.gitignore` | alterado | `/dist/`, `/chave-assinatura*.txt`, `*.bak` | sim; **não remova** a linha da chave |
+| `.gitignore` | alterado | `/dist/`, `/chave-assinatura*.txt` (projetos antigos também têm `*.bak`: pode ficar) | sim; **não remova** a linha da chave |
 
 ## `ship add updater`
 
 | Arquivo | Tipo | Para quê |
 |---|---|---|
-| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`), textos. Pode editar (o ship não sobrescreve arquivo alterado) |
-| `lib/app_update/update_ui.dart` | criado uma vez, **do projeto** | aparência da atualização: `appUpdateStyle(context)` e, conforme `updater.ui`, `appUpdateComponents` ou `buildUpdateModal`/`buildWhatsNew`/`buildUpdateFooter` ([doc 13](13-interface-personalizada.md)). A 1ª linha (`// ship:ui=<modo>`) diz o modo. O ship nunca sobrescreve, nem com `--force` |
+| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`), textos. **Não edite**: substituído a cada `add updater` |
+| `lib/app_update/update_ui.dart` | criado uma vez, **do projeto** | aparência da atualização: `appUpdateStyle(context)` e, conforme `updater.ui`, `appUpdateComponents` ou `buildUpdateModal`/`buildWhatsNew`/`buildUpdateFooter` ([doc 13](13-interface-personalizada.md)). A 1ª linha (`// ship:ui=<modo>`) diz o modo. O ship nunca sobrescreve |
 | `lib/app_update/update_ui_<modo>_exemplo.dart` | gerado só ao trocar `updater.ui` | o modelo do modo novo, para copiar para o `update_ui.dart`. Apague depois (o `doctor` avisa enquanto existir) |
-| `lib/app_update/criterios.dart` | criado uma vez, **do projeto** | critérios de aceite e etapas ([doc 12](12-criterios-de-aceite.md)). O ship nunca sobrescreve, nem com `--force`; o `ship add criterion` só insere acima da marca `// ship:novos-criterios` |
+| `lib/app_update/criterios.dart` | criado uma vez, **do projeto** | critérios de aceite e etapas ([doc 12](12-criterios-de-aceite.md)). O ship nunca sobrescreve; o `ship add criterion` só insere acima da marca `// ship:novos-criterios` |
 | `lib/app_update/app_update_provider.dart` | gerado (`provider`) | `AppUpdateProvider` |
 | `lib/app_update/app_update_service.dart` | gerado (`getx`) | `AppUpdateService` |
 | `lib/app_update/app_update_cubit.dart` | gerado (`bloc`) | `AppUpdateCubit` / `AppUpdateView` |

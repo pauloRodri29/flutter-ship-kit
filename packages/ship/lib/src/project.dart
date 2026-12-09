@@ -154,3 +154,37 @@ class ProjectInfo {
       .firstMatch(url);
   return m == null ? (null, null) : (m[1], m[2]);
 }
+
+/// Um pacote como o `pubspec.lock` o registra.
+class LockedPackage {
+  /// `git`, `path`, `hosted`...
+  final String source;
+
+  /// Só para `git`: o `ref` pedido (ex.: `v0.3.0`) e o commit resolvido
+  /// (`resolved-ref`, SHA de 40 caracteres).
+  final String? ref;
+  final String? commit;
+
+  const LockedPackage({required this.source, this.ref, this.commit});
+}
+
+/// [name] no `pubspec.lock` de [root], ou `null` se não há lock, ele é
+/// ilegível ou não tem o pacote.
+LockedPackage? lockedPackage(String root, String name) {
+  final lock = File(p.join(root, 'pubspec.lock'));
+  if (!lock.existsSync()) return null;
+  try {
+    final entry = loadYaml(lock.readAsStringSync())['packages']?[name];
+    if (entry is! YamlMap) return null;
+    final description = entry['description'];
+    String? field(String key) =>
+        description is YamlMap ? description[key]?.toString() : null;
+    return LockedPackage(
+      source: '${entry['source']}',
+      ref: field('ref'),
+      commit: field('resolved-ref'),
+    );
+  } on YamlException {
+    return null;
+  }
+}

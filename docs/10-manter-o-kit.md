@@ -51,8 +51,10 @@ limites, nomes de arquivo) aparecem na tabela de
    flutter pub get
    dart run ship:ship doctor
    ```
-4. Arquivos que você editou aparecem como `! mantido`: compare e ajuste à mão,
-   ou `--force` (guarda `.bak`).
+4. Os gerados são sempre substituídos. Um que você editou aparece como
+   `~ substituído (havia edição sua)` (o `--dry-run` do passo 3 já mostra):
+   veja o que perdeu com `git diff` e leve para o `ship.yaml` ou os arquivos
+   seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
 5. Commit. A próxima tag já usa o kit novo.
 
 ## Testes do kit
