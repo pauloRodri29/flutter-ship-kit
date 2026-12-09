@@ -389,8 +389,9 @@ class UpdateController extends ChangeNotifier {
     final c = candidate;
     final p = policy;
     if (c != null && p != null) {
-      _postpone = (_postpone ??
-              PostponeTracker.forVersion('${c.version}', DateTime.now()))
+      final now = DateTime.now();
+      _postpone = PostponeTracker.pending('${c.version}', previous: _postpone)
+          .prompted(now)
           .postponed();
       _savePostpone();
       _snoozedUntil = DateTime.now()
@@ -502,8 +503,10 @@ class UpdateController extends ChangeNotifier {
     final c = candidate;
     final p = policy;
     if (c != null && p != null) {
-      final tracker = PostponeTracker.forVersion('${c.version}', DateTime.now(),
-          previous: _postpone);
+      // Versão encontrada: o prazo de adiar só começa quando o modal
+      // aparecer (_markPrompted), não agora: o download pode demorar.
+      final tracker =
+          PostponeTracker.pending('${c.version}', previous: _postpone);
       if (!identical(tracker, _postpone)) {
         _postpone = tracker;
         _acknowledged = false;
@@ -552,6 +555,7 @@ class UpdateController extends ChangeNotifier {
   void _sync() {
     final s = state;
     if (_modalOpen && candidate != null) {
+      _markPrompted();
       _refreshTimer ??= Timer.periodic(
           refreshEvery, (_) => unawaited(_updater?.refreshBlockers()));
     } else {
@@ -592,6 +596,16 @@ class UpdateController extends ChangeNotifier {
     _countdownTimer?.cancel();
     _countdownTimer = null;
     _countdown = null;
+  }
+
+  /// Modal aberto com versão nova: começa o prazo de adiar (uma vez por
+  /// versão).
+  void _markPrompted() {
+    final t = _postpone;
+    if (t == null || t.firstPromptAt != null) return;
+    if (t.version != '${candidate?.version}') return;
+    _postpone = t.prompted(DateTime.now());
+    _savePostpone();
   }
 
   void _savePostpone() {

@@ -307,6 +307,15 @@ A tabela de comportamento por urgência está em
   (`urgent`). Conta por versão: o número de adiamentos e o horário do
   primeiro aviso ficam guardados (seção 6), então fechar e abrir o app não
   zera o limite.
+- **Os 30 min do `urgent` contam da primeira vez que o modal aparece**, não
+  de quando o app acha a versão (desde a 0.3.3). Se o download demorar ou for
+  barrado (ex.: bateria abaixo de 30%), o prazo não corre enquanto isso. O
+  prazo continua correndo durante o "Lembrar mais tarde".
+- **Prazo ou vezes esgotados no `urgent`:** o modal abre sozinho, sem
+  "Lembrar mais tarde", com o subtítulo `postponeExpiredSubtitle` ("O prazo
+  para adiar terminou. Atualize agora."). O app **não** trava trabalho novo
+  (isso é só do `critical`, que usa o `requiredSubtitle`). Textos montados à
+  mão sem esse campo (anteriores à 0.3.3) mostram o `requiredSubtitle`.
 - **Abrir sozinho:**
   - `critical` (ou abaixo do mínimo) e quem esgotou os adiamentos: sempre;
   - `urgent`: quando o download em segundo plano termina;

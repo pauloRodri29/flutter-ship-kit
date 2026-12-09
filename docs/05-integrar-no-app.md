@@ -158,6 +158,13 @@ UpdateTexts appUpdateTexts(BuildContext context) =>
 Para todos os campos, veja `UpdateTexts` em
 `packages/desktop_updater_flutter/lib/src/texts.dart` (cada um com o texto pt/en).
 
+**Montou o `UpdateTexts(...)` campo a campo** (com as suas chaves de
+tradução)? Campos novos do kit entram como opcionais, então o seu código
+continua compilando; mas, para usar o texto novo, acrescente o campo. Desde a
+0.3.3: `postponeExpiredSubtitle`, o subtítulo do `urgent` quando os
+adiamentos acabaram (sem ele, aparece o `requiredSubtitle`, que fala em
+"obrigatória").
+
 As **notas de versão** não são traduzidas: aparecem como escritas no
 `release-notes/X.Y.Z.json`.
 

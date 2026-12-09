@@ -3,7 +3,7 @@ description: >-
   Atualização interna para apps desktop Windows: manifesto assinado (Ed25519),
   download retomável, gatilhos de checagem, pré-condições de aparelho e
   estados para a interface. Sem interface e sem dependência de Flutter.
-version: 0.3.2
+version: 0.3.3
 publish_to: none
 
 environment:

@@ -141,7 +141,7 @@ class UpdateModalView {
 
     return UpdateModalView(
       title: t.title,
-      subtitle: c.canPostpone ? t.subtitle : t.requiredSubtitle,
+      subtitle: c.canPostpone ? t.subtitle : _requiredSubtitle(c, t),
       required: !c.canPostpone,
       current: candidate == null
           ? null
@@ -171,6 +171,14 @@ class UpdateModalView {
             )
           : null,
     );
+  }
+
+  /// Sem "Lembrar mais tarde": `critical` (nunca pôde adiar) diz que é
+  /// obrigatória; `urgent` que esgotou os adiamentos diz que o prazo acabou.
+  static String _requiredSubtitle(UpdateController c, UpdateTexts t) {
+    final neverPostponable = (c.policy?.maxPostpones ?? 0) == 0;
+    if (neverPostponable) return t.requiredSubtitle;
+    return t.postponeExpiredSubtitle ?? t.requiredSubtitle;
   }
 
   static UpdateAction? _primaryAction(

@@ -22,7 +22,7 @@ ship --version
 - Se `ship` não for reconhecido, adicione `%LOCALAPPDATA%\Pub\Cache\bin` ao
   PATH, ou use `dart pub global run ship:ship` no lugar de `ship`.
 - **Recomendado:** prenda numa versão publicada do kit com
-  `--git-ref vX.Y.Z` (ex.: `--git-ref v0.3.2`). Sem isso, você instala o
+  `--git-ref vX.Y.Z` (ex.: `--git-ref v0.3.3`). Sem isso, você instala o
   que estiver no `main` naquele momento, que pode não ter sido publicado. As
   versões existentes estão nas tags do repositório e no `CHANGELOG.md`.
 - A tag `v0.1.0` **nunca foi publicada**: a primeira versão publicada do kit

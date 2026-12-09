@@ -10,7 +10,13 @@ import 'blocker_codes.dart';
 class UpdateTexts {
   final String title;
   final String subtitle;
+  /// Subtítulo de `critical` (ou abaixo da versão mínima): não dá para adiar.
   final String requiredSubtitle;
+
+  /// Subtítulo de `urgent` quando os adiamentos acabaram (vezes ou prazo):
+  /// atualizar agora, mas o app não fica bloqueado como no `critical`.
+  /// `null` (ex.: textos montados antes da 0.3.3): usa [requiredSubtitle].
+  final String? postponeExpiredSubtitle;
   final String currentVersion;
   final String newVersion;
   final String releaseNotes;
@@ -64,6 +70,7 @@ class UpdateTexts {
     required this.title,
     required this.subtitle,
     required this.requiredSubtitle,
+    this.postponeExpiredSubtitle,
     required this.currentVersion,
     required this.newVersion,
     required this.releaseNotes,
@@ -112,6 +119,7 @@ class UpdateTexts {
         subtitle: 'Leia com atenção antes de atualizar',
         requiredSubtitle:
             'Esta atualização é obrigatória para continuar utilizando o sistema',
+        postponeExpiredSubtitle: 'O prazo para adiar terminou. Atualize agora.',
         currentVersion: 'Versão atual',
         newVersion: 'Nova versão',
         releaseNotes: 'Novidades desta versão',
@@ -164,6 +172,8 @@ class UpdateTexts {
         title: 'New $appName update',
         subtitle: 'Read carefully before updating',
         requiredSubtitle: 'This update is required to keep using the system',
+        postponeExpiredSubtitle:
+            'The time to postpone is over. Please update now.',
         currentVersion: 'Current version',
         newVersion: 'New version',
         releaseNotes: "What's new in this version",
@@ -213,6 +223,7 @@ class UpdateTexts {
   UpdateTexts copyWith({
     String? title,
     String? subtitle,
+    String? postponeExpiredSubtitle,
     String? whatsNewSubtitle,
     String? Function(UpdateBlocker blocker)? custom,
   }) =>
@@ -220,6 +231,8 @@ class UpdateTexts {
         title: title ?? this.title,
         subtitle: subtitle ?? this.subtitle,
         requiredSubtitle: requiredSubtitle,
+        postponeExpiredSubtitle:
+            postponeExpiredSubtitle ?? this.postponeExpiredSubtitle,
         currentVersion: currentVersion,
         newVersion: newVersion,
         releaseNotes: releaseNotes,

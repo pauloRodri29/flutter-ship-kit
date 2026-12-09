@@ -105,6 +105,14 @@ void main() {
       expect(v.secondary, isNull);
       expect(v.required, isTrue);
       expect(v.subtitle, t.requiredSubtitle);
+
+      // urgent que esgotou os adiamentos: "o prazo acabou", não "obrigatória".
+      c.policy = const UrgencyPolicies().urgent;
+      expect(modal().subtitle, t.postponeExpiredSubtitle);
+      expect(modal().secondary, isNull);
+      // critical continua "obrigatória".
+      c.policy = const UrgencyPolicies().critical;
+      expect(modal().subtitle, t.requiredSubtitle);
     });
   });
 

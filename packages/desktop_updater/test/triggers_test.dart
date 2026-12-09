@@ -290,5 +290,44 @@ void main() {
           PostponeTracker.forVersion('1.2.0', t0, previous: restored).count, 0);
       expect(PostponeTracker.fromJson('lixo'), isNull);
     });
+
+    test('prazo de adiar só começa quando o aviso aparece', () {
+      final t0 = DateTime.utc(2026, 12, 8, 10);
+      final urgent = const UrgencyPolicies().urgent;
+      // Achou a versão, mas o download demorou 2 h (ex.: bateria baixa).
+      final pending = PostponeTracker.pending('1.1.0');
+      expect(pending.firstPromptAt, isNull);
+      final late = t0.add(const Duration(hours: 2));
+      expect(pending.canPostpone(urgent, late), isTrue);
+      // O aviso aparece agora: o prazo de 30 min conta daqui.
+      final shown = pending.prompted(late);
+      expect(shown.firstPromptAt, late);
+      expect(shown.prompted(late.add(const Duration(minutes: 5))).firstPromptAt,
+          late); // só a primeira vez
+      expect(
+          shown.canPostpone(urgent, late.add(const Duration(minutes: 29))),
+          isTrue);
+      expect(
+          shown.canPostpone(urgent, late.add(const Duration(minutes: 30))),
+          isFalse);
+      // Mesmo sem aviso, o limite de vezes vale; e a versão nova zera.
+      expect(pending.postponed().postponed().canPostpone(urgent, late),
+          isFalse);
+      expect(
+          PostponeTracker.pending('1.1.0', previous: shown).firstPromptAt, late);
+      expect(PostponeTracker.pending('1.2.0', previous: shown).firstPromptAt,
+          isNull);
+      // Persiste sem a data enquanto não apareceu (e lê o formato antigo).
+      final json = jsonDecode(jsonEncode(pending.toJson())) as Map;
+      expect(json.containsKey('first_prompt_at'), isFalse);
+      expect(PostponeTracker.fromJson(json)!.firstPromptAt, isNull);
+      expect(
+          PostponeTracker.fromJson({
+            'version': '1.1.0',
+            'first_prompt_at': 'não é data',
+            'count': 0
+          }),
+          isNull);
+    });
   });
 }

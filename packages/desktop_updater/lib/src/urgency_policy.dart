@@ -81,23 +81,45 @@ class UrgencyPolicies {
 /// reiniciar o app não zere o limite.
 class PostponeTracker {
   final String version;
-  final DateTime firstPromptAt;
+
+  /// Primeira vez que o aviso desta versão apareceu na tela. O prazo
+  /// ([UrgencyPolicy.postponeWindow]) conta daqui. `null`: ainda não
+  /// apareceu (ex.: download em andamento ou barrado pela bateria), e o
+  /// prazo não começou.
+  final DateTime? firstPromptAt;
   final int count;
 
   const PostponeTracker._(this.version, this.firstPromptAt, this.count);
 
-  /// Começa a contar para [version], ou continua [previous] se for a mesma.
+  /// Começa a contar para [version] com o aviso já na tela em [now], ou
+  /// continua [previous] se for a mesma versão.
   factory PostponeTracker.forVersion(String version, DateTime now,
       {PostponeTracker? previous}) {
     if (previous != null && previous.version == version) return previous;
     return PostponeTracker._(version, now, 0);
   }
 
+  /// Versão encontrada, mas o aviso ainda não apareceu: o prazo só começa
+  /// em [prompted]. Continua [previous] se for a mesma versão.
+  factory PostponeTracker.pending(String version,
+      {PostponeTracker? previous}) {
+    if (previous != null && previous.version == version) return previous;
+    return PostponeTracker._(version, null, 0);
+  }
+
+  /// O aviso apareceu em [now]: começa o prazo, se ainda não tinha começado.
+  PostponeTracker prompted(DateTime now) => firstPromptAt != null
+      ? this
+      : PostponeTracker._(version, now, count);
+
   bool canPostpone(UrgencyPolicy policy, DateTime now) {
     final max = policy.maxPostpones;
     if (max != null && count >= max) return false;
     final window = policy.postponeWindow;
-    if (window != null && now.difference(firstPromptAt) >= window) return false;
+    final first = firstPromptAt;
+    if (window != null && first != null && now.difference(first) >= window) {
+      return false;
+    }
     return true;
   }
 
@@ -106,16 +128,19 @@ class PostponeTracker {
 
   Map<String, Object> toJson() => {
         'version': version,
-        'first_prompt_at': firstPromptAt.toUtc().toIso8601String(),
+        if (firstPromptAt case final first?)
+          'first_prompt_at': first.toUtc().toIso8601String(),
         'count': count,
       };
 
   static PostponeTracker? fromJson(Object? json) {
     if (json is! Map) return null;
     final version = json['version'];
-    final first = DateTime.tryParse('${json['first_prompt_at']}');
+    final raw = json['first_prompt_at'];
+    final first = raw == null ? null : DateTime.tryParse('$raw');
     final count = json['count'];
-    if (version is! String || first == null || count is! int) return null;
+    if (version is! String || count is! int) return null;
+    if (raw != null && first == null) return null; // data ilegível
     return PostponeTracker._(version, first, count);
   }
 }

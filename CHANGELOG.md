@@ -2,6 +2,29 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.3.3 — 2026-12-09
+
+Achados no teste de `urgent` no app de teste.
+
+- **Prazo de adiar do `urgent`:** os 30 min passam a contar da **primeira
+  vez que o modal aparece**, como a documentação já dizia, e não de quando
+  o app acha a versão. Com o download demorado ou barrado (ex.: bateria
+  abaixo de 30%), o prazo podia acabar antes de o usuário ver o aviso, e a
+  atualização já aparecia sem "Lembrar mais tarde". `PostponeTracker`
+  ganhou `pending` e `prompted`; `firstPromptAt` pode ser `null` (ainda não
+  apareceu). O `state.json` antigo continua sendo lido.
+- **Texto quando os adiamentos do `urgent` acabam:** novo
+  `UpdateTexts.postponeExpiredSubtitle` ("O prazo para adiar terminou.
+  Atualize agora."). Antes aparecia o texto do `critical` ("obrigatória
+  para continuar utilizando o sistema"), mas o `urgent` não trava o app.
+
+**Ação nos projetos (recomendada).** `kit.ref: v0.3.3` e o passo a passo de
+[docs/10, "Atualizar um projeto"](docs/10-manter-o-kit.md#atualizar-um-projeto).
+Quem monta o `UpdateTexts(...)` campo a campo no `ajustes.dart` (com as
+próprias traduções) continua compilando, mas só mostra o texto novo se
+acrescentar `postponeExpiredSubtitle`
+([05](docs/05-integrar-no-app.md#textos-e-tradução)).
+
 ## 0.3.2 — 2026-12-09
 
 Correções achadas no primeiro uso real do pipeline (app de teste, da

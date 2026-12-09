@@ -444,6 +444,58 @@ void main() {
     await finish(tester, c);
   });
 
+  testWidgets('urgente: o prazo de adiar começa quando o modal aparece',
+      (tester) async {
+    await publish('urgent');
+    // Achada há tempo, mas o aviso nunca apareceu (ex.: download barrado).
+    storage.values['postpone'] = {'version': '1.1.0', 'count': 0};
+    final c = controller();
+    await pumpApp(tester, c);
+    await run(tester, c.checkNow);
+    await run(tester, () async {}); // download em segundo plano
+    expect(c.state, isA<UpdateReady>());
+    expect(c.modalOpen, isTrue);
+    expect(c.canPostpone, isTrue);
+    expect(find.text('Lembrar mais tarde'), findsOneWidget);
+    expect(find.text(texts.subtitle), findsOneWidget);
+    final saved = storage.read('postpone')! as Map;
+    final first = DateTime.parse('${saved['first_prompt_at']}');
+    expect(DateTime.now().difference(first).inMinutes, lessThan(1));
+    await finish(tester, c);
+  });
+
+  testWidgets('urgente sem adiamentos: diz que o prazo acabou (não trava)',
+      (tester) async {
+    await publish('urgent');
+    storage.values['postpone'] = {
+      'version': '1.1.0',
+      'first_prompt_at': DateTime.now()
+          .subtract(const Duration(minutes: 31))
+          .toUtc()
+          .toIso8601String(),
+      'count': 1,
+    };
+    final c = controller();
+    await pumpApp(tester, c);
+    await run(tester, c.checkNow);
+    await run(tester, () async {});
+    expect(c.modalOpen, isTrue);
+    expect(c.canPostpone, isFalse);
+    expect(c.blocksNewWork, isFalse);
+    expect(find.text('Lembrar mais tarde'), findsNothing);
+    expect(find.text(texts.postponeExpiredSubtitle!), findsOneWidget);
+    expect(find.text(texts.requiredSubtitle), findsNothing);
+    await finish(tester, c);
+  });
+
+  test('textos sem postponeExpiredSubtitle (montados à mão) continuam valendo',
+      () {
+    final custom = UpdateTexts.pt().copyWith(title: 'X');
+    expect(custom.postponeExpiredSubtitle,
+        UpdateTexts.pt().postponeExpiredSubtitle);
+    expect(UpdateTexts.en().postponeExpiredSubtitle, isNotNull);
+  });
+
   testWidgets('crítica: baixa sozinha, não deixa adiar, trava trabalho e conta',
       (tester) async {
     await publish('critical');

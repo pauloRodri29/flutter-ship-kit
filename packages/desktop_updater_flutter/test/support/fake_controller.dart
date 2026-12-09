@@ -18,6 +18,8 @@ class FakeController implements UpdateController {
   @override
   bool canPostpone = true;
   @override
+  UrgencyPolicy? policy;
+  @override
   String installedVersion = '1.0.0';
   @override
   int installedBuild = 8;
