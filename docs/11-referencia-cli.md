@@ -48,7 +48,7 @@ Instalador, pipeline, notas, chaves e ajustes no runner Windows.
 |---|---|
 | Cria/atualiza | `.github/workflows/release.yml` (chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`), `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
 | Sem o `ship` no `pubspec.lock` | grava o resto, **pula só o `release.yml`** e sai com código `1` ("rode `flutter pub get` e depois `add release`"). Com o `ship` por `path:` (override), mantém o commit que já está no `release.yml` e avisa |
-| Só cria | `release-notes/_modelo.json`, `release-notes/README.md`, `assets/update/public_keys.json` |
+| Só cria | `installer/setup.extra.iss` (extras do instalador, seu; UTF-8 com BOM), `release-notes/_modelo.json`, `release-notes/README.md`, `assets/update/public_keys.json` |
 | Altera | `pubspec.yaml` (dev_dependency `ship`, asset das chaves), `windows/runner/main.cpp` (mutex), `windows/CMakeLists.txt` (só com `webview_windows`), `.gitignore` |
 | Avisa | `app.binary` ≠ `BINARY_NAME`; `main.cpp` com outro mutex; gerado com edição sua substituído (`git diff` mostra o que mudou) |
 | Erro | `ship.yaml` inválido; `kit.git` fora do GitHub; não é projeto Flutter |
@@ -113,7 +113,7 @@ Confere tudo; não grava nada.
 |---|---|
 | configuração | `ship.yaml`, `version: X.Y.Z+N` |
 | Windows | pasta, `BINARY_NAME`, mutex no `main.cpp`, definição de coroutine (com `webview_windows`) |
-| instalador | `AppId` e mutex do `setup.iss` iguais ao `ship.yaml`; `.ps1` com exatamente 1 BOM |
+| instalador | `AppId` e mutex do `setup.iss` iguais ao `ship.yaml`; `.ps1` com exatamente 1 BOM; `setup.iss` com o `#include` do `setup.extra.iss` (aviso se faltar), `setup.extra.iss` existente (erro se faltar) e com 1 BOM (aviso) |
 | pipeline | `kit.ref` é uma tag `vX.Y.Z` (branch ou commit: aviso "fora de uma versão do kit"); kit do `pubspec.lock` na mesma tag do `kit.ref` (aviso); `release.yml` existe e chama o kit **no commit do `ship` do lock** (erro se diferente, sem lock ou no formato antigo `@tag`; aviso com override por `path:`) |
 | chaves | ≥ 1 pública válida; com `UPDATE_SIGNING_KEY` definida, se é par |
 | pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência |

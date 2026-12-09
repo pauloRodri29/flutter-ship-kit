@@ -136,6 +136,10 @@ Filename: "{app}\{#AppExeName}"; Description: "@@open_app_label@@"; \
 ; Só a pasta do programa. Os dados do app são preservados.
 Type: filesandordirs; Name: "{app}\data"
 
+; Extras do projeto (ícones, arquivos, registro...): installer\setup.extra.iss,
+; arquivo SEU. Fica antes do [Code] para nenhuma seção vir depois do script.
+#include "setup.extra.iss"
+
 [Code]
 const
   AppMutexName = '{#AppMutexName}';
@@ -202,6 +206,48 @@ begin
   else
     Result := AskUserToCloseApp();
 end;
+''';
+
+/// Nome do arquivo seu de extras do instalador, ao lado do `setup.iss`.
+const issExtraFile = 'setup.extra.iss';
+
+/// `installer/setup.extra.iss`: arquivo do projeto, criado uma vez (UTF-8 com
+/// BOM e CRLF, como o `setup.iss`).
+const issExtraTemplate =
+    r'''; Extras do instalador do @@app_name@@. Arquivo SEU: o ship cria uma vez e
+; não mexe mais. O setup.iss (gerado, não edite) inclui este arquivo antes da
+; seção [Code], então tudo aqui vale como se estivesse lá.
+; Guia: docs/08-referencia-arquivos.md do kit.
+;
+; Pode usar: [Files], [Icons], [Run], [Registry], [Dirs], [Tasks],
+; [InstallDelete], [UninstallDelete]... Seções repetidas somam com as do
+; setup.iss. Constantes prontas: {#AppName}, {#AppExeName}, {app}.
+;
+; NÃO coloque aqui:
+; - [Setup] com AppId ou AppMutexName (vêm do ship.yaml; trocar o AppId faz
+;   o Windows tratar como outro programa);
+; - a diretiva AppMutex (cancela a atualização silenciosa);
+; - [Code] (o setup.iss já tem InitializeSetup e InitializeUninstall);
+; - nada que apague {userappdata} ou {localappdata} (dados do app).
+;
+; Mantenha este arquivo em UTF-8 com BOM: sem o BOM, o Inno Setup lê os
+; acentos errado.
+
+; [Files]
+; Source: "..\assets\manual.pdf"; DestDir: "{app}"; Flags: ignoreversion
+
+; [Icons]
+; Name: "{autoprograms}\{#AppName} (manual)"; Filename: "{app}\manual.pdf"
+
+; [Run]
+; Sem "skipifsilent", roda também em cada atualização silenciosa.
+; Filename: "{app}\ferramenta.exe"; Parameters: "--registrar"; \
+;   Flags: runhidden skipifsilent
+
+; [Registry]
+; Root: HKCU; Subkey: "Software\@@publisher@@\@@app_name@@"; \
+;   ValueType: string; ValueName: "Instalado"; ValueData: "{#AppVersion}"; \
+;   Flags: uninsdeletekey
 ''';
 
 const buildInstallerTemplate = r'''<#

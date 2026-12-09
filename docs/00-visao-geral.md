@@ -32,6 +32,7 @@ o executa em modo silencioso. O instalador fecha o app, atualiza e o reabre.
 │ ship.yaml                configuração única                         │
 │ .github/workflows/release.yml  ──chama──►  kit: windows-release.yml │
 │ installer/setup.iss, build_installer.ps1   (gerados pelo ship)      │
+│ installer/setup.extra.iss  extras do instalador (seu)               │
 │ release-notes/X.Y.Z.json  notas de cada versão                      │
 │ assets/update/public_keys.json  chave(s) PÚBLICA(s)                 │
 │ lib/app_update/          integração (gerada pelo ship) + aparência  │

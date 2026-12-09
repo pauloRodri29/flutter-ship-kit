@@ -81,6 +81,7 @@ cd packages\ship;                    dart test
 | `ship/test/update_ui_compile_test.dart` | o que o `add updater` gera (`app_update.dart`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, gerência de estado) passa no `flutter analyze` com `flutter_lints`. Tag `flutter`: os três modos de `updater.ui` com `none` e `provider` (`--offline`; precisa do `flutter pub get` em `desktop_updater_flutter` antes). Tag `flutter-net`: `getx`, `bloc` e `mobx`, que baixam pacotes; roda no CI (`CI=true`) ou com `SHIP_TEST_NET=1`, senão fica pulado. Os dois são pulados sem Flutter |
 | `ship/test/cli_test.dart` | fluxo inteiro num projeto falso, como processo: init → add → keygen → prepare → manifest → sign/verify → ci-check → doctor; e que a privada nunca sai no terminal |
 | `ship/test/workflow_test.dart` | regras de segurança do workflow reutilizável e do gerado |
+| `ship/test/installer_compile_test.dart` | o `setup.iss` gerado compila no Inno Setup com o `setup.extra.iss` do modelo e com um preenchido (acentos, seções repetidas), e um erro no `setup.extra.iss` faz o ISCC falhar (prova que é incluído). Tag `iscc`; pulado sem o Inno Setup 6 (o `ci.yml` o instala) |
 
 ## Interface: onde entra cada regra
 

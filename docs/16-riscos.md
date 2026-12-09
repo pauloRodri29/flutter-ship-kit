@@ -137,8 +137,15 @@ gerados, mesmo editados ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-
 Uma mudança feita à mão no `setup.iss` ou no `app_update.dart` some no
 próximo `add`, e o build seguinte sai sem ela. O `doctor` avisa antes, o
 `add` avisa depois, e o `git diff` mostra o que mudou: revise antes do
-commit. Textos, aparelho e armazenamento ficam no `ajustes.dart`, que é
-seu; extras do instalador ainda não têm arquivo seu (chegam na 0.3.0).
+commit. O que é do projeto fica nos arquivos seus, que o ship não toca:
+textos, aparelho e armazenamento no `ajustes.dart`; extras do instalador no
+`setup.extra.iss` ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
+
+O `setup.extra.iss` entra no instalador como se fosse parte do `setup.iss`:
+uma linha errada ali pode trocar o `AppId` (o Windows passa a tratar como
+outro programa), cancelar a atualização silenciosa (diretiva `AppMutex`) ou
+apagar dados do usuário. O modelo lista o que não pode; revise esse arquivo
+no code review como revisaria o `setup.iss`.
 
 ### Dados
 

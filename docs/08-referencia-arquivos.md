@@ -7,7 +7,7 @@ Todo arquivo que o ship escreve é de um destes três tipos:
 | Tipo | Regra | Exemplos |
 |---|---|---|
 | **gerado** | o ship escreve o arquivo inteiro e, ao rodar de novo, **substitui sempre**, mesmo que você tenha editado | `release.yml`, `setup.iss`, `build_installer.ps1`, `app_update.dart`, arquivo da gerência de estado |
-| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, notas, `public_keys.json` |
+| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, `setup.extra.iss`, notas, `public_keys.json` |
 | **alterado** | arquivo do projeto que recebe só mudanças **pontuais e idempotentes** | `pubspec.yaml`, `main.cpp`, `CMakeLists.txt`, `.gitignore` |
 
 **Não edite os gerados.** O que é do projeto vai no `ship.yaml` ou nos
@@ -35,11 +35,15 @@ rodar `add release`/`add updater`:
 - O `ship doctor` avisa cada gerado editado à mão ("será substituído no
   próximo `add`").
 
-Textos, dados do aparelho e armazenamento ficam no `ajustes.dart` (seu).
-Ainda **não há** arquivo seu para extras do instalador (hoje no
-`setup.iss`): ele chega na 0.3.0 (`setup.extra.iss`,
-[doc 14 §6.2](14-biblioteca-e-geracao.md#62-installersetupextraiss-novo-seu)).
-Até lá, uma mudança no `setup.iss` precisa ser refeita depois de cada `add`.
+Onde vai cada personalização:
+
+| Quero mudar | Arquivo (seu) |
+|---|---|
+| nome, ids, versão do Flutter, idioma do instalador, kit | `ship.yaml` |
+| textos, bateria/rede, onde guardar o estado | `lib/app_update/ajustes.dart` |
+| critérios de aceite e etapas | `lib/app_update/criterios.dart` |
+| aparência | `lib/app_update/update_ui.dart` |
+| ícones, arquivos, registro e outros extras do instalador | `installer/setup.extra.iss` |
 
 ## `ship init`
 
@@ -52,7 +56,8 @@ Até lá, uma mudança no `setup.iss` precisa ser refeita depois de cada `add`.
 | Arquivo | Tipo | Para quê | Pode editar? |
 |---|---|---|---|
 | `.github/workflows/release.yml` | gerado | dispara na tag `v*` e chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`. Só é gravado com o `ship` no lock (rode `flutter pub get` antes) | não: mude o `kit.ref` no `ship.yaml` |
-| `installer/setup.iss` | gerado (UTF-8 com BOM, CRLF) | instalador Inno Setup por usuário | não: os valores vêm do `ship.yaml` (`AppId`, mutex, idioma, nome) |
+| `installer/setup.iss` | gerado (UTF-8 com BOM, CRLF) | instalador Inno Setup por usuário. Inclui o `setup.extra.iss` (`#include`) antes da seção `[Code]` | não: os valores vêm do `ship.yaml` (`AppId`, mutex, idioma, nome); extras vão no `setup.extra.iss` |
+| `installer/setup.extra.iss` | seu (UTF-8 com BOM, CRLF) | extras do instalador: `[Files]`, `[Icons]`, `[Run]`, `[Registry]`... Seções repetidas somam com as do `setup.iss`. O modelo vem todo comentado (não muda nada) | sim. **Não** coloque `[Setup]` com `AppId`/`AppMutexName`, a diretiva `AppMutex`, `[Code]` nem nada que apague `{userappdata}`/`{localappdata}`. Salve em UTF-8 **com BOM** (sem ele, os acentos saem errados; o `doctor` avisa). Não apague: o `setup.iss` o inclui e o Inno Setup falha sem ele (o `add release` recria o modelo) |
 | `installer/build_installer.ps1` | gerado (UTF-8 com BOM, CRLF) | build + runtime VC++ + Inno Setup → `dist\` (o pipeline o chama com `-Version -BuildNumber`) | não |
 | `release-notes/_modelo.json` | seu | modelo do `prepare` | sim |
 | `release-notes/README.md` | seu | explica os campos | sim |

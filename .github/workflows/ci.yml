@@ -35,6 +35,10 @@ jobs:
           flutter analyze --fatal-infos
           flutter test
 
+      # Para o teste que compila o setup.iss gerado (tag iscc).
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+
       - name: ship
         working-directory: packages/ship
         run: |

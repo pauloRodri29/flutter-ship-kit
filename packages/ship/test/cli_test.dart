@@ -172,6 +172,52 @@ void main() {
     expect(again.stdout, isNot(contains('alterado')));
   });
 
+  test('setup.extra.iss é do projeto: BOM, CRLF, incluído antes do [Code]',
+      () async {
+    const extraRel = 'installer/setup.extra.iss';
+    final extra = File(p.join(dir.path, extraRel));
+    final bytes = extra.readAsBytesSync();
+    expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
+    expect(read(extraRel), contains('\r\n'));
+    expect(read(extraRel), contains('Extras do instalador do Demo App'));
+    // não é gerado: fora do registro de hashes
+    expect(read('.ship/generated.json'), isNot(contains('setup.extra.iss')));
+
+    final iss = read('installer/setup.iss');
+    final include = iss.indexOf('#include "setup.extra.iss"');
+    expect(include, greaterThan(0));
+    expect(include, lessThan(iss.indexOf('\r\n[Code]\r\n')));
+
+    final ok = await ship(['doctor']);
+    expect(ok.stdout, contains('extras do instalador em setup.extra.iss'));
+
+    // editado: o add release não toca
+    final mine = [
+      ...bytes,
+      ...utf8.encode('[Icons]\r\nName: "{autodesktop}\\Manual"; '
+          'Filename: "{app}\\manual.pdf"\r\n'),
+    ];
+    extra.writeAsBytesSync(mine);
+    final again = await ship(['add', 'release', '--force']);
+    expect(again.exitCode, 0);
+    expect(extra.readAsBytesSync(), mine);
+    expect(again.stdout, isNot(contains('substituído')));
+
+    // sem BOM: aviso
+    extra.writeAsBytesSync(mine.sublist(3));
+    final noBom = await ship(['doctor']);
+    expect(noBom.stdout, contains('setup.extra.iss sem BOM'));
+
+    // apagado: erro (o Inno Setup falharia); o add release recria
+    extra.deleteSync();
+    final missing = await ship(['doctor']);
+    expect(missing.exitCode, 1);
+    expect(missing.stdout, contains('installer/setup.extra.iss não existe'));
+    await ship(['add', 'release']);
+    expect(extra.existsSync(), isTrue);
+    extra.writeAsBytesSync(mine);
+  });
+
   test('add updater gera a integração do provider', () async {
     final r = await ship(['add', 'updater']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');

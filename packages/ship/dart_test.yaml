@@ -5,3 +5,5 @@ tags:
   # Como "flutter", mas baixam pacotes do pub.dev. Rodam no CI (CI=true) ou
   # com SHIP_TEST_NET=1; fora disso ficam pulados.
   flutter-net:
+  # Compilam o setup.iss no Inno Setup 6 (ISCC). Pulados sem ele.
+  iscc:

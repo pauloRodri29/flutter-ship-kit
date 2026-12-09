@@ -36,7 +36,7 @@ mixin _Writes on ShipCommand {
     if (argResults!['force'] as bool) {
       warn('--force não é mais necessário: arquivos gerados são sempre '
           'substituídos, e os seus (ship.yaml, ajustes.dart, criterios.dart, '
-          'update_ui.dart, notas, chaves) nunca são tocados.');
+          'update_ui.dart, setup.extra.iss, notas, chaves) nunca são tocados.');
     }
     final locked = lockedPackage(root, 'ship');
     return GeneratedFiles(root,
@@ -54,7 +54,7 @@ mixin _Writes on ShipCommand {
         'gerados que tinham edição sua: ${edited.join(', ')}. Veja o que '
         '${dryRun ? 'perderia' : 'perdeu'} com "git diff". O que é seu vai '
         'nos arquivos do projeto (ajustes.dart, criterios.dart, '
-        'update_ui.dart) ou no '
+        'update_ui.dart, setup.extra.iss) ou no '
         '$configFileName.');
   }
 
@@ -255,23 +255,12 @@ class AddReleaseCommand extends ShipCommand with _Writes {
     }
 
     final values = {
-      'app_name': c.appName,
-      'binary': c.binary,
-      'mutex': c.mutex,
-      'publisher': c.publisher,
-      'data_folder': c.dataFolder,
-      'installer_guid': c.installerGuid,
-      'setup_prefix': c.setupName('X').replaceAll('-Setup-X.exe', ''),
-      'language': c.language,
-      'language_file': innoLanguageFile[c.language]!,
+      ...installerValues(c),
       'flutter_version': c.flutterVersion,
       'kit_repo': '$kitOwner/$kitName',
       'kit_ref': c.kitRef,
       'default_branch': _defaultBranch(),
     };
-    values['close_app_message'] =
-        render(innoCloseAppMessage[c.language]!, values).replaceAll("'", "''");
-    values['open_app_label'] = render(innoOpenAppLabel[c.language]!, values);
 
     out('Arquivos:');
     final w = writer(c);
@@ -285,6 +274,9 @@ class AddReleaseCommand extends ShipCommand with _Writes {
               {...values, 'kit_sha': pin.sha, 'kit_ref': pin.ref}));
     }
     w.write('installer/setup.iss', crlf(render(issTemplate, values)),
+        bom: true);
+    w.createOnly(
+        'installer/$issExtraFile', crlf(render(issExtraTemplate, values)),
         bom: true);
     w.write('installer/build_installer.ps1',
         crlf(render(buildInstallerTemplate, values)),
@@ -449,6 +441,26 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
     }));
     return 0;
   }
+}
+
+/// Valores dos modelos do instalador (`setup.iss`, `setup.extra.iss`,
+/// `build_installer.ps1`); também usados nos testes.
+Map<String, String> installerValues(ShipConfig c) {
+  final values = {
+    'app_name': c.appName,
+    'binary': c.binary,
+    'mutex': c.mutex,
+    'publisher': c.publisher,
+    'data_folder': c.dataFolder,
+    'installer_guid': c.installerGuid,
+    'setup_prefix': c.setupName('X').replaceAll('-Setup-X.exe', ''),
+    'language': c.language,
+    'language_file': innoLanguageFile[c.language]!,
+  };
+  values['close_app_message'] =
+      render(innoCloseAppMessage[c.language]!, values).replaceAll("'", "''");
+  values['open_app_label'] = render(innoOpenAppLabel[c.language]!, values);
+  return values;
 }
 
 /// Valores do modelo de `app_update.dart` (também usados nos testes).

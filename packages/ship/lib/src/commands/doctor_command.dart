@@ -9,6 +9,7 @@ import '../kit_pin.dart';
 import '../project.dart';
 import '../release.dart';
 import '../templates/update_ui.dart';
+import '../templates/windows.dart' show issExtraFile;
 import '../templates/updater.dart';
 import '../version.dart';
 import '../writer.dart';
@@ -114,6 +115,25 @@ class DoctorCommand extends ShipCommand {
           iss.contains('#define AppMutexName "${c.mutex}"')) {
         ok('instalador em dia com o ship.yaml');
       }
+      final extra = File(path('installer/$issExtraFile'));
+      if (!iss.contains('#include "$issExtraFile"')) {
+        warning(
+            'setup.iss sem o #include do $issExtraFile (gerado por versão '
+                'antiga do kit)',
+            'ship add release');
+      } else if (!extra.existsSync()) {
+        error(
+            'installer/$issExtraFile não existe: o setup.iss o inclui e o '
+                'Inno Setup falha sem ele',
+            'ship add release (cria o modelo vazio)');
+      } else if (_countBoms(extra.readAsBytesSync()) != 1) {
+        warning(
+            '$issExtraFile sem BOM (ou com mais de um): o Inno Setup lê os '
+                'acentos errado',
+            'salve em "UTF-8 com BOM" no editor');
+      } else {
+        ok('extras do instalador em $issExtraFile');
+      }
     }
     final ps1 = File(path('installer/build_installer.ps1'));
     if (!ps1.existsSync()) {
@@ -179,7 +199,7 @@ class DoctorCommand extends ShipCommand {
           'arquivo gerado editado à mão: $rel será substituído no próximo '
               '"$command"',
           'leve o que é seu para ajustes.dart, criterios.dart, '
-              'update_ui.dart ou o '
+              'update_ui.dart, setup.extra.iss ou o '
               '$configFileName; veja a diferença com "git diff"');
     }
     if (registered.isNotEmpty && edited.isEmpty) {

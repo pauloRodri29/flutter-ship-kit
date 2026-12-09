@@ -105,8 +105,8 @@ class GeneratedFiles {
   }
 
   /// Arquivo seu (ex.: notas, chaves, `criterios.dart`): se existir, não
-  /// mexe nunca.
-  WriteResult createOnly(String relative, String content) {
+  /// mexe nunca. [bom]: como no [write].
+  WriteResult createOnly(String relative, String content, {bool bom = false}) {
     final file = File(p.join(root, relative));
     final WriteResult result;
     if (file.existsSync()) {
@@ -115,7 +115,10 @@ class GeneratedFiles {
       result = WriteResult.wouldCreate;
     } else {
       file.parent.createSync(recursive: true);
-      file.writeAsStringSync(content);
+      file.writeAsBytesSync([
+        if (bom) ...[0xEF, 0xBB, 0xBF],
+        ...utf8.encode(content)
+      ]);
       result = WriteResult.created;
     }
     results[relative] = result;

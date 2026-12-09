@@ -29,6 +29,9 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `O <app>.exe é da versão X, esperado Y` | build antigo reaproveitado com `-SkipBuild` | rodar sem `-SkipBuild` |
 | `Build não encontrado: ...\<binary>.exe` | `app.binary` diferente do `BINARY_NAME` | igualar os dois |
 | `Inno Setup 6 (ISCC.exe) não encontrado` (local) | sem Inno Setup | `winget install JRSoftware.InnoSetup --scope user` |
+| ISCC: `File not found: setup.extra.iss` | o `installer/setup.extra.iss` foi apagado | `dart run ship:ship add release` recria o modelo (comentado, não muda nada) |
+| ISCC com erro numa linha do `setup.extra.iss` | sintaxe do Inno Setup errada nos seus extras | o erro diz a linha; confira a seção no manual do Inno Setup |
+| Acentos errados nos atalhos ou no registro vindos do `setup.extra.iss` | arquivo salvo sem BOM | salve em "UTF-8 com BOM" (o `doctor` avisa) |
 | `Runtime do Visual C++ não encontrado` (local) | Visual Studio sem C++ | instalar a carga "Desenvolvimento para desktop com C++" |
 
 ## Pipeline: job `publish`
