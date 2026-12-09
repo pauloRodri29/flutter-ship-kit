@@ -7,6 +7,7 @@ import 'commands/doctor_command.dart';
 import 'commands/keygen_command.dart';
 import 'commands/release_commands.dart';
 import 'commands/setup_commands.dart';
+import 'kit_pin.dart' show isCommitSha;
 import 'project.dart';
 import 'version.dart';
 
@@ -16,9 +17,15 @@ String? projectKitLine(String root) {
   final locked = lockedPackage(root, 'ship');
   if (locked == null) return null;
   final commit = locked.commit;
+  final short =
+      commit != null && commit.length >= 7 ? commit.substring(0, 7) : null;
+  final ref = locked.ref;
   return switch (locked.source) {
-    'git' => 'kit do projeto (pubspec.lock): ${locked.ref ?? '?'}'
-        '${commit != null && commit.length >= 7 ? ', commit ${commit.substring(0, 7)}' : ''}',
+    // kit.ref num commit (teste, fora de uma versão): só o commit.
+    'git' when ref == null || isCommitSha(ref) =>
+      'kit do projeto (pubspec.lock): commit ${short ?? '?'} (sem tag)',
+    'git' => 'kit do projeto (pubspec.lock): $ref'
+        '${short != null ? ', commit $short' : ''}',
     'path' => 'kit do projeto (pubspec.lock): por path (cópia local, fora '
         'de uma tag)',
     final other => 'kit do projeto (pubspec.lock): fonte $other',

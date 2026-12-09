@@ -9,28 +9,31 @@ preso ao commit dessa tag, e o `ship` trata cada arquivo por tipo: os
 **gerados** são sempre substituídos, os **seus** nunca são tocados. Guia:
 [docs/14-biblioteca-e-geracao.md](docs/14-biblioteca-e-geracao.md).
 
-**Ação nos projetos (sim).** Antes, rode `dart run ship:ship doctor`: ele
-aponta cada item abaixo que vale para o seu projeto.
+**Ação nos projetos (sim).** Siga o passo a passo de
+[docs/10, "Atualizar um projeto"](docs/10-manter-o-kit.md#atualizar-um-projeto),
+começando com tudo commitado. Em resumo:
 
 1. `kit.ref: v0.3.0` no `ship.yaml` (quem ainda tem `v0.1.0`: essa tag
    nunca existiu).
-2. `dart run ship:ship add release --dry-run` e
-   `dart run ship:ship add updater --dry-run`. Todo arquivo que aparecer como
-   `~ substituiria (havia edição sua)` vai perder a sua edição: anote o que
-   era seu.
-3. `add release`, `add updater`, `flutter pub get` e **`add release` de
-   novo** (prende o workflow ao commit do kit no `pubspec.lock`). Passo a
-   passo: [docs/10](docs/10-manter-o-kit.md#atualizar-um-projeto).
-4. Leve as edições para os arquivos novos, que são seus:
+2. `dart run ship:ship add release` (ainda o `ship` 0.2.0: só troca a tag
+   no `pubspec.yaml`) e `flutter pub get`. Daqui em diante roda o 0.3.0.
+3. `dart run ship:ship doctor`: aponta o que vale para o seu projeto
+   (itens 5 a 7). O `--dry-run` dos dois `add` mostra o que será
+   substituído.
+4. `add release` (prende o workflow ao commit do kit no `pubspec.lock`),
+   `add updater`, `flutter pub get`, `doctor`. O `app_update.dart` e o
+   `setup.iss` que você editou **perdem a edição** (aviso no fim de cada
+   `add`; o `git diff` mostra o que era).
+5. Leve as edições para os arquivos novos, que são seus:
    - textos, bateria/rede, armazenamento: `lib/app_update/ajustes.dart`;
    - ícones, arquivos e registro do instalador: `installer/setup.extra.iss`.
-5. No código do app, `appUpdateTexts.xxx` vira `appUpdateTexts(context).xxx`
+6. No código do app, `appUpdateTexts.xxx` vira `appUpdateTexts(context).xxx`
    (os textos agora são uma função; o `doctor` lista arquivo e linha).
-6. Projeto com os pacotes do kit **copiados** (`path:`): troque pela
+7. Projeto com os pacotes do kit **copiados** (`path:`): troque pela
    dependência git (os `add` regravam), apague a cópia e leve a
    personalização para os arquivos seus.
-7. `git diff`, `dart run ship:ship doctor` sem erros, commit. A próxima tag
-   do app já usa o kit novo.
+8. `flutter analyze`, `doctor` sem erros, commit. A próxima tag do app já
+   usa o kit novo.
 
 - `ship`:
   - **Gerados sempre substituídos:** `release.yml`, `setup.iss`,

@@ -1,5 +1,11 @@
 // Fluxo completo do CLI num projeto falso, rodando o ship como processo (como
 // o pipeline faz).
+//
+// Cada teste roda vários processos ship seguidos: o limite padrão de 30 s
+// fica justo em máquina lenta ou ocupada (e no CI).
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -420,7 +426,7 @@ void main() {
     final pubspec = File(p.join(dir.path, 'pubspec.yaml'));
     final saved = pubspec.readAsStringSync();
     final ok = await ship(['doctor']);
-    expect(ok.stdout, contains('pacotes do kit pela tag do kit.ref'));
+    expect(ok.stdout, contains('pacotes do kit pelo git, no kit.ref'));
 
     final doc = loadYaml(saved) as YamlMap;
     expect(doc['dependency_overrides'], isNull);
@@ -431,7 +437,7 @@ void main() {
     final over = await ship(['doctor']);
     expect(over.stdout,
         contains('desktop_updater_flutter em dependency_overrides'));
-    expect(over.stdout, isNot(contains('pacotes do kit pela tag')));
+    expect(over.stdout, isNot(contains('pacotes do kit pelo git')));
 
     pubspec.writeAsStringSync(saved.replaceFirst(
         RegExp(r'  desktop_updater_flutter:\n    git:\n(      .*\n)+'),

@@ -125,13 +125,19 @@ o `add release` **mantém** o SHA que já está no `release.yml` e avisa
 
 ```powershell
 # 1. ship.yaml → kit.ref: vX.Y.Z (leia o CHANGELOG.md: "Ação nos projetos")
+dart run ship:ship add release             # ainda o ship antigo: troca o ref no pubspec
+flutter pub get                            # daqui em diante, o ship da versão nova
 dart run ship:ship add release --dry-run   # mostra o que vai ser substituído
-dart run ship:ship add release             # troca o ref no pubspec e regera
+dart run ship:ship add release             # regera e prende o workflow ao commit do lock (seção 4)
 dart run ship:ship add updater
 flutter pub get
-dart run ship:ship add release             # de novo: prende o workflow ao commit novo do lock (seção 4)
 dart run ship:ship doctor
 ```
+
+Validado na 0.3.0 (de `v0.2.0` para o commit da 0.3.0): quem roda é o
+`ship` do lock, então antes do `pub get` vale o comportamento **antigo**
+(um `--dry-run` ali não mostra o que a versão nova fará). Passo a passo
+comentado: [10](10-manter-o-kit.md#atualizar-um-projeto).
 
 O segundo `add release` é necessário porque o commit da tag só entra no
 `pubspec.lock` depois do `pub get`. **Decidido:** o `ship` **não** roda o
@@ -301,7 +307,7 @@ Não ganham arquivo seu. O que variar por projeto entra como campo do
 | Situação | O que acontece | O que fazer |
 |---|---|---|
 | `kit.ref: v0.1.0` no `ship.yaml` | a tag `v0.1.0` nunca foi criada no repositório: o `pub get` falha | trocar para a versão atual (`v0.3.0`) |
-| `app_update.dart` editado | o próximo `add updater` **substitui** e avisa | antes, rode `add updater --dry-run`, leve as edições para `ajustes.dart` / `update_ui.dart` / `criterios.dart`, e só então rode o `add` |
+| `app_update.dart` editado | o próximo `add updater` **substitui** e avisa | com o kit novo no lock (depois do `pub get`, seção 3.3), rode `add updater --dry-run`; depois do `add`, leve as edições (o `git diff` mostra) para `ajustes.dart` / `update_ui.dart` / `criterios.dart` |
 | `setup.iss` editado | substituído e avisado | leve o que for seu para `setup.extra.iss` |
 | código do app usa `appUpdateTexts.xxx` (ex.: `newWorkBlocked`) | não compila: agora é função | troque por `appUpdateTexts(context).xxx`; textos personalizados vão para `ajustes.dart` |
 | `release.yml` com `@vX.Y.Z` (formato antigo) | o `doctor` acusa SHA diferente do lock | `dart run ship:ship add release` |

@@ -48,29 +48,46 @@ limites, nomes de arquivo) aparecem na tabela de
 
 ## Atualizar um projeto
 
-1. `ship.yaml` → `kit.ref: vX.Y.Z` (leia o `CHANGELOG.md`).
-2. Atualizar o CLI global (opcional):
+Leia o `CHANGELOG.md` da versão nova ("**Ação nos projetos:**") e comece
+com **tudo commitado**: o `git diff` do fim é o que mostra o que foi
+substituído.
+
+1. (Opcional) CLI global na versão nova:
    `dart pub global activate --source git <url> --git-path packages/ship --git-ref vX.Y.Z`.
+2. `ship.yaml` → `kit.ref: vX.Y.Z`.
 3. No projeto:
    ```powershell
-   dart run ship:ship doctor                  # avisos de versão antiga (ação no CHANGELOG)
-   dart run ship:ship add release --dry-run   # veja o que muda
+   dart run ship:ship add release   # ainda o ship antigo: troca a tag do ship no pubspec
+   flutter pub get                  # daqui em diante roda o ship da versão nova
+   dart run ship:ship doctor        # o que a versão nova pede no seu projeto
+   dart run ship:ship add release --dry-run   # opcional: o que será substituído
    dart run ship:ship add updater --dry-run
-   dart run ship:ship add release             # troca o ref no pubspec e regera
-   dart run ship:ship add updater
+   dart run ship:ship add release   # regera com os modelos novos e prende o workflow ao commit do lock
+   dart run ship:ship add updater   # regera a integração e troca a tag do desktop_updater_flutter
    flutter pub get
-   dart run ship:ship add release             # de novo: prende o workflow ao commit novo do lock
    dart run ship:ship doctor
+   git diff
    ```
-   O segundo `add release` é necessário porque o commit da tag nova só entra
-   no `pubspec.lock` depois do `pub get`. Sem ele, o `doctor` e o `ci-check`
-   do pipeline acusam o `release.yml` num commit diferente do lock. O `ship`
-   não roda o `pub get` sozinho: ele mesmo é trocado pelo `pub get`.
+   Por que nessa ordem:
+   - quem roda o `dart run ship:ship` é o `ship` do `pubspec.lock`. Até o
+     `pub get`, é a versão **antiga**: o 1º `add release` só serve para
+     trocar a tag no `pubspec.yaml`, e um `doctor` ou `--dry-run` rodado
+     antes disso mostra o comportamento antigo;
+   - o `dart run` também resolve as dependências sozinho quando o
+     `pubspec.yaml` mudou, então um comando logo depois do 1º `add release`
+     já pode rodar o `ship` novo. Por isso o `pub get` explícito: deixa
+     claro a partir de onde vale a versão nova;
+   - o commit da tag nova só entra no `pubspec.lock` depois do `pub get`, e o
+     `release.yml` é preso a ele. Sem o 2º `add release`, o `doctor` e o
+     `ci-check` do pipeline acusam o `release.yml` num commit diferente do
+     lock. O `ship` não roda o `pub get` sozinho: ele mesmo é trocado pelo
+     `pub get`.
 4. Os gerados são sempre substituídos. Um que você editou aparece como
-   `~ substituído (havia edição sua)` (o `--dry-run` do passo 3 já mostra):
-   veja o que perdeu com `git diff` e leve para o `ship.yaml` ou os arquivos
-   seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
-5. Commit. A próxima tag já usa o kit novo.
+   `~ substituído (havia edição sua)` e no aviso final: veja o que perdeu
+   com `git diff` e leve para o `ship.yaml` ou os arquivos seus
+   ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
+5. `flutter analyze` (mudança de API na integração aparece aqui e no
+   `doctor`), `doctor` sem erros, commit. A próxima tag já usa o kit novo.
 
 ## Testes do kit
 

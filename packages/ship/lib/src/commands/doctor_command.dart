@@ -435,7 +435,7 @@ class DoctorCommand extends ShipCommand {
               'desktop_updater_flutter',
           'remova a linha do pubspec.yaml e rode flutter pub get');
     }
-    if (clean) ok('pacotes do kit pela tag do kit.ref');
+    if (clean) ok('pacotes do kit pelo git, no kit.ref');
   }
 
   /// Usos de `appUpdateTexts.xxx` (variável até a 0.2.0) no código do app.
