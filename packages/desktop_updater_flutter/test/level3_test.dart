@@ -202,4 +202,48 @@ void main() {
     expect(find.text(t.title), findsOneWidget);
     expect(barriers(), findsOneWidget);
   });
+
+  // O exemplo de "Testar a sua interface" do doc 13: um projeto testa o
+  // próprio builder com uma visão montada à mão e um controlador nunca
+  // iniciado (só para o UpdateScope).
+  testWidgets('visão montada à mão (como no doc 13)', (tester) async {
+    var baixou = false;
+    final view = UpdateModalView(
+      title: 'Atualização disponível',
+      subtitle: 'Versão nova',
+      required: false,
+      status: const UpdateStatusDownloading('Baixando 40%',
+          fraction: 0.4, percent: 40),
+      restartNotice: 'O app reinicia',
+      primary: UpdateAction(label: 'Baixar', onTap: () => baixou = true),
+    );
+    Widget meuModal(BuildContext context, UpdateModalView v) => Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(v.title),
+            if (v.primary case final a?)
+              TextButton(onPressed: a.onTap, child: Text(a.label)),
+          ]),
+        );
+
+    await tester.pumpWidget(MaterialApp(
+      home: UpdateScope(
+        controller: UpdateController(),
+        texts: UpdateTexts.pt(appName: 'Demo'),
+        child: Builder(builder: (context) => meuModal(context, view)),
+      ),
+    ));
+    await tester.tap(find.text('Baixar'));
+    expect(baixou, isTrue);
+
+    // O padrão também aceita a visão feita à mão.
+    await tester.pumpWidget(MaterialApp(
+      home: UpdateScope(
+        controller: UpdateController(),
+        texts: UpdateTexts.pt(appName: 'Demo'),
+        child: Material(child: DefaultUpdateModal(view)),
+      ),
+    ));
+    expect(find.text('Baixando 40%'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
 }

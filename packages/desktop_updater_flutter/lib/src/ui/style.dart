@@ -420,7 +420,7 @@ class ResolvedUpdateStyle {
   Duration get pulseDuration => _style.pulseDuration;
   double get pulseScale => _style.pulseScale;
 
-  /// Cor de cada tom (tabela do doc 13, seção 3.1).
+  /// Cor de cada tom (doc 13, seção 3: "Tom → cor").
   Color tone(UpdateTone tone) => switch (tone) {
         UpdateTone.neutral => muted,
         UpdateTone.info => accent,
