@@ -436,7 +436,13 @@ Exportar os widgets padrão como públicos, recebendo a visão:
 
 Assim, um `modalBuilder` pode devolver
 `Column([MeuCabecalho(), DefaultUpdateModal(view)])` ou só embrulhar o
-padrão. `UpdateModal` e `WhatsNewModal` continuam existindo (compatibilidade)
+padrão.
+
+`DefaultUpdateModal` e `DefaultWhatsNew` são **só o conteúdo** (o cartão
+centralizado, com a peça `frame`): a barreira fica no `UpdateModal`/
+`WhatsNewModal`, em volta tanto do padrão quanto do builder. Assim, embrulhar
+o padrão num builder nunca dá barreira dupla. Os três `Default*` precisam de
+um `UpdateScope` acima (estilo e peças), o que o `UpdateOverlay` já garante. `UpdateModal` e `WhatsNewModal` continuam existindo (compatibilidade)
 e passam a decidir entre builder e `Default*`.
 
 **Pronto quando:** um app consegue desenhar modal, rodapé e novidades sem

@@ -28,6 +28,16 @@ class UpdateOverlay extends StatelessWidget {
 
   /// Peças substituíveis (nível 2 do doc 13).
   final UpdateComponents components;
+
+  /// Modal desenhado do zero (nível 3 do doc 13). A barreira é do kit.
+  final UpdateModalBuilder? modalBuilder;
+
+  /// "Novidades" desenhado do zero (nível 3). A barreira é do kit.
+  final WhatsNewBuilder? whatsNewBuilder;
+
+  /// Rodapé desenhado do zero (nível 3): vale para todo `UpdateFooter`
+  /// que não tiver o próprio `builder`.
+  final UpdateFooterBuilder? footerBuilder;
   final Widget child;
 
   const UpdateOverlay({
@@ -36,6 +46,9 @@ class UpdateOverlay extends StatelessWidget {
     required this.texts,
     this.style = const UpdateStyle(),
     this.components = const UpdateComponents(),
+    this.modalBuilder,
+    this.whatsNewBuilder,
+    this.footerBuilder,
     required this.child,
   });
 
@@ -46,6 +59,9 @@ class UpdateOverlay extends StatelessWidget {
       texts: texts,
       style: style,
       components: components,
+      modalBuilder: modalBuilder,
+      whatsNewBuilder: whatsNewBuilder,
+      footerBuilder: footerBuilder,
       child: ListenableBuilder(
         listenable: controller,
         child: child,
@@ -77,8 +93,11 @@ class WhatsNewModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final texts = UpdateScope.of(context).texts;
-    return _DefaultWhatsNew(WhatsNewView.from(whatsNew, texts, onClose));
+    final UpdateScope(:texts, :whatsNewBuilder) = UpdateScope.of(context);
+    final view = WhatsNewView.from(whatsNew, texts, onClose);
+    return _Barrier(
+      child: whatsNewBuilder?.call(context, view) ?? DefaultWhatsNew(view),
+    );
   }
 }
 
@@ -88,12 +107,40 @@ class UpdateModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final UpdateScope(:controller, :texts) = UpdateScope.of(context);
-    // Escuta por conta própria: como `const`, o pai não o reconstrói.
+    final UpdateScope(:controller, :texts, :modalBuilder) =
+        UpdateScope.of(context);
+    // Escuta por conta própria: como `const`, o pai não o reconstrói. A
+    // visão é nova a cada notificação do controlador.
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) =>
-          _DefaultModal(UpdateModalView.from(controller, texts)),
+      builder: (context, _) {
+        final view = UpdateModalView.from(controller, texts);
+        return _Barrier(
+          child: modalBuilder?.call(context, view) ?? DefaultUpdateModal(view),
+        );
+      },
+    );
+  }
+}
+
+/// Camada do kit em volta de qualquer modal (padrão ou do projeto): fundo
+/// escuro que **não** fecha com clique (o modal pode ser obrigatório).
+class _Barrier extends StatelessWidget {
+  final Widget child;
+  const _Barrier({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ModalBarrier(
+              color: updateStyleOf(context).barrier, dismissible: false),
+          child,
+        ],
+      ),
     );
   }
 }
@@ -103,7 +150,7 @@ class UpdateModal extends StatelessWidget {
 // bloco passa pela peça correspondente de UpdateComponents.
 // ---------------------------------------------------------------------------
 
-/// Barreira (sempre do kit) + moldura (peça `frame`).
+/// Moldura (peça `frame`). A barreira fica com o [_Barrier].
 class _Frame extends StatelessWidget {
   final List<Widget> children;
   final bool isWhatsNew;
@@ -132,20 +179,8 @@ class _Frame extends StatelessWidget {
         ),
       ),
     );
-    return Material(
-      type: MaterialType.transparency,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Não fecha com clique: o modal pode ser obrigatório.
-          ModalBarrier(color: s.barrier, dismissible: false),
-          updateComponentsOf(context).frame.apply(
-              context,
-              UpdateFrameData(children: children, isWhatsNew: isWhatsNew),
-              fallback),
-        ],
-      ),
-    );
+    return updateComponentsOf(context).frame.apply(context,
+        UpdateFrameData(children: children, isWhatsNew: isWhatsNew), fallback);
   }
 }
 
@@ -156,9 +191,13 @@ Widget _block(List<Widget> children) => Column(
       children: children,
     );
 
-class _DefaultWhatsNew extends StatelessWidget {
+/// O "Novidades" padrão (cartão centralizado), a partir da visão. Use num
+/// `whatsNewBuilder` para embrulhar ou complementar o padrão. A barreira
+/// atrás é do kit: este widget é só o conteúdo. Precisa de um
+/// `UpdateScope` acima (estilo e peças).
+class DefaultWhatsNew extends StatelessWidget {
   final WhatsNewView view;
-  const _DefaultWhatsNew(this.view);
+  const DefaultWhatsNew(this.view, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -186,9 +225,13 @@ class _DefaultWhatsNew extends StatelessWidget {
   }
 }
 
-class _DefaultModal extends StatelessWidget {
+/// O modal de atualização padrão (cartão centralizado), a partir da visão.
+/// Use num `modalBuilder` para embrulhar ou complementar o padrão. A
+/// barreira atrás é do kit: este widget é só o conteúdo. Precisa de um
+/// `UpdateScope` acima (estilo e peças).
+class DefaultUpdateModal extends StatelessWidget {
   final UpdateModalView view;
-  const _DefaultModal(this.view);
+  const DefaultUpdateModal(this.view, {super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -35,6 +35,8 @@ class FakeController implements UpdateController {
   bool modalOpen = false;
   @override
   ManualCheck manualCheck = ManualCheck.idle;
+  @override
+  WhatsNew? whatsNew;
   final fixing = <String>{};
 
   final calls = <String>[];
@@ -57,6 +59,8 @@ class FakeController implements UpdateController {
   void openModal() => calls.add('openModal');
   @override
   Future<void> checkForUpdates() async => calls.add('check');
+  @override
+  void dismissWhatsNew() => calls.add('dismissWhatsNew');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

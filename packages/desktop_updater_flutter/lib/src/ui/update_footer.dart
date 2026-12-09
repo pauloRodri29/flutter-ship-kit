@@ -13,27 +13,44 @@ import 'views.dart';
 ///
 /// Atualização desligada (ex.: `flutter run` sem `--dart-define`): só a
 /// versão. Precisa de um [UpdateOverlay] acima (ou de um [UpdateScope]).
+///
+/// Desenho próprio: [builder] aqui (vale só para esta instância, ex.: um
+/// rodapé na barra inferior e outro no menu lateral) ou `footerBuilder` no
+/// `UpdateOverlay` (vale para todos).
 class UpdateFooter extends StatelessWidget {
   /// Mostra "Versão X" ao lado.
   final bool showVersion;
-  const UpdateFooter({super.key, this.showVersion = true});
+
+  /// Rodapé desenhado do zero só nesta instância. Vence o `footerBuilder`
+  /// do `UpdateOverlay`.
+  final UpdateFooterBuilder? builder;
+
+  const UpdateFooter({super.key, this.showVersion = true, this.builder});
 
   @override
   Widget build(BuildContext context) {
-    final UpdateScope(:controller, :texts) = UpdateScope.of(context);
+    final UpdateScope(:controller, :texts, :footerBuilder) =
+        UpdateScope.of(context);
+    final custom = builder ?? footerBuilder;
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) => _DefaultFooter(
-          UpdateFooterView.from(controller, texts),
-          showVersion: showVersion),
+      builder: (context, _) {
+        final view = UpdateFooterView.from(controller, texts);
+        return custom?.call(context, view, showVersion: showVersion) ??
+            DefaultUpdateFooter(view, showVersion: showVersion);
+      },
     );
   }
 }
 
-class _DefaultFooter extends StatelessWidget {
+/// O rodapé padrão, a partir da visão. Use num `footerBuilder` para
+/// embrulhar ou complementar o padrão. Precisa de um `UpdateScope` acima
+/// (estilo e peças).
+class DefaultUpdateFooter extends StatelessWidget {
   final UpdateFooterView view;
   final bool showVersion;
-  const _DefaultFooter(this.view, {required this.showVersion});
+  const DefaultUpdateFooter(this.view,
+      {super.key, this.showVersion = true});
 
   @override
   Widget build(BuildContext context) {
