@@ -1,8 +1,8 @@
-import 'package:desktop_updater/desktop_updater.dart';
 import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import 'scope.dart';
+import 'views.dart';
 
 /// Versão instalada + acesso à atualização (para rodapé ou barra lateral):
 /// - sem versão nova: "Verificar atualização" (e o resultado por alguns
@@ -20,95 +20,98 @@ class UpdateFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UpdateScope(:controller, :texts) = UpdateScope.of(context);
-    final theme = Theme.of(context);
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) {
-        final version = Text(
-          texts.versionLabel(controller.installedVersion),
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
-        );
-        if (!controller.enabled) {
-          return showVersion ? version : const SizedBox.shrink();
-        }
-
-        final Widget action = controller.hasUpdate
-            ? _PulsingUpdateButton(
-                label: switch (controller.state) {
-                  UpdateDownloading(:final progress) =>
-                    texts.downloadingPercent((progress.fraction * 100).floor()),
-                  UpdateReady() => texts.readyToInstall,
-                  _ => texts.available,
-                },
-                pulsing: !controller.modalOpen,
-                onTap: controller.openModal,
-              )
-            : _ManualCheck(check: controller.manualCheck);
-
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          action,
-          if (showVersion) ...[const SizedBox(width: 12), version],
-        ]);
-      },
+      builder: (context, _) => _DefaultFooter(
+          UpdateFooterView.from(controller, texts),
+          showVersion: showVersion),
     );
   }
 }
 
-class _ManualCheck extends StatelessWidget {
-  final ManualCheck check;
-  const _ManualCheck({required this.check});
+class _DefaultFooter extends StatelessWidget {
+  final UpdateFooterView view;
+  final bool showVersion;
+  const _DefaultFooter(this.view, {required this.showVersion});
 
   @override
   Widget build(BuildContext context) {
-    final UpdateScope(:controller, :texts, :style) = UpdateScope.of(context);
+    final theme = Theme.of(context);
+    final version = Text(
+      view.versionText,
+      style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+    );
+    final Widget action = switch (view.action) {
+      // Desligada: só a versão.
+      UpdateFooterHidden() =>
+        showVersion ? version : const SizedBox.shrink(),
+      UpdateFooterAvailable(:final label, :final pulsing, :final onTap) =>
+        _PulsingUpdateButton(label: label, pulsing: pulsing, onTap: onTap),
+      final UpdateFooterManualCheck m => _ManualCheck(m),
+    };
+    if (view.action is UpdateFooterHidden) return action;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      action,
+      if (showVersion) ...[const SizedBox(width: 12), version],
+    ]);
+  }
+}
+
+class _ManualCheck extends StatelessWidget {
+  final UpdateFooterManualCheck view;
+  const _ManualCheck(this.view);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = UpdateScope.of(context).style;
     final theme = Theme.of(context);
     final hint = theme.hintColor;
     final small = theme.textTheme.bodySmall;
+    final color = switch (view.tone) {
+      UpdateTone.neutral => hint,
+      UpdateTone.info => style.accentOf(context),
+      UpdateTone.success => style.success,
+      UpdateTone.warning => style.warning,
+      UpdateTone.danger => style.danger,
+    };
 
-    Widget status(Widget icon, String text, Color color) => ConstrainedBox(
+    Widget status(Widget icon) => ConstrainedBox(
           key: const ValueKey('update-footer-status'),
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             icon,
             const SizedBox(width: 6),
-            Text(text, style: small?.copyWith(color: color)),
+            Text(view.text, style: small?.copyWith(color: color)),
           ]),
         );
 
-    return switch (check) {
-      ManualCheck.checking => status(
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-                strokeWidth: 2, valueColor: AlwaysStoppedAnimation(hint)),
-          ),
-          texts.checkingShort,
-          hint),
-      ManualCheck.upToDate => status(
-          Icon(Icons.check_circle_outline, size: 16, color: style.success),
-          texts.upToDateShort,
-          style.success),
-      ManualCheck.failed => status(
-          Icon(Icons.error_outline, size: 16, color: style.danger),
-          texts.checkFailed,
-          style.danger),
+    return switch (view.check) {
+      ManualCheck.checking => status(SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+              strokeWidth: 2, valueColor: AlwaysStoppedAnimation(color)),
+        )),
+      ManualCheck.upToDate =>
+        status(Icon(Icons.check_circle_outline, size: 16, color: color)),
+      ManualCheck.failed =>
+        status(Icon(Icons.error_outline, size: 16, color: color)),
       ManualCheck.idle => Material(
           type: MaterialType.transparency,
           child: InkWell(
             key: const ValueKey('update-footer-check'),
-            onTap: controller.checkForUpdates,
+            onTap: view.onCheck,
             borderRadius: BorderRadius.circular(8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.refresh, size: 16, color: hint),
+                  Icon(Icons.refresh, size: 16, color: color),
                   const SizedBox(width: 6),
-                  Text(texts.checkUpdate,
+                  Text(view.text,
                       style: small?.copyWith(
-                          color: hint, decoration: TextDecoration.underline)),
+                          color: color, decoration: TextDecoration.underline)),
                 ]),
               ),
             ),
