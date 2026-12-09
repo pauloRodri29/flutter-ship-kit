@@ -1,7 +1,8 @@
 # 05. Integrar no app
 
 O `ship add updater` gera `lib/app_update/app_update.dart` (comum a todos),
-`lib/app_update/criterios.dart` (os critérios de aceite do SEU projeto) e um
+`lib/app_update/criterios.dart` (os critérios de aceite do SEU projeto),
+`lib/app_update/update_ui.dart` (a aparência, também SUA; seção 5) e um
 arquivo da sua gerência de estado. **Ele não edita seu `main.dart`**: ao
 final, imprime o trecho exato. Este guia explica cada parte.
 
@@ -114,6 +115,7 @@ Widget appUpdateBuilder(BuildContext context, Widget? child) => UpdateOverlay(
       texts: context.locale.languageCode == 'pt'
           ? UpdateTexts.pt(appName: 'Meu App')
           : UpdateTexts.en(appName: 'My App'),
+      style: appUpdateStyle(context),
       child: child ?? const SizedBox.shrink(),
     );
 ```
@@ -126,24 +128,69 @@ As **notas de versão** não são traduzidas: aparecem como escritas no
 
 ## 5. Aparência
 
-Segue o `Theme` do app (`colorScheme.primary`, `surface`, `textTheme`).
-Para ajustar:
+Sem nada configurado, a interface segue o `Theme` do app
+(`colorScheme.primary`, `surface`, `textTheme`). Para usar o seu sistema de
+design há **três níveis**, escolhidos em `updater.ui` no `ship.yaml`. O
+`ship add updater` gera `lib/app_update/update_ui.dart` com o modelo do
+nível escolhido. Esse arquivo é seu: o ship cria uma vez e nunca sobrescreve.
+
+| `updater.ui` | Você faz | O kit faz |
+|---|---|---|
+| `default` | tokens (`UpdateStyle`): textos, cores, medidas, ícones | desenha tudo |
+| `components` | troca peças (`UpdateComponents`): botão, linha, moldura, rodapé... | desenha o resto e entrega os dados de cada peça |
+| `custom` | desenha modal, "Novidades" e rodapé inteiros | decide o que mostrar, as regras, as ações e quando abrir |
+
+Em todos, a **lógica é do kit** (habilitar ou não um botão, qual status,
+qual texto). Você só cuida do visual. Guia completo, com todos os tokens e
+peças: [13-interface-personalizada.md](13-interface-personalizada.md).
+
+**Nível 1, só tokens.** `appUpdateStyle` recebe o `context` do
+`MaterialApp.builder`, então pode ler o seu tema:
 
 ```dart
-UpdateOverlay(
-  controller: appUpdate,
-  texts: appUpdateTexts,
-  style: const UpdateStyle(
-    accent: Color(0xFF1565C0),   // botão pulsando, botões principais
-    success: Color(0xFF2E7D32),
-    warning: Color(0xFFEF6C00),
-    danger: Color(0xFFC62828),
-    radius: 12,
-    maxWidth: 560,
-  ),
-  child: child,
-)
+UpdateStyle appUpdateStyle(BuildContext context) {
+  final t = Theme.of(context).extension<MeuTema>()!;
+  return UpdateStyle(
+    accent: t.primaria,
+    surface: t.fundo,
+    titleStyle: meuTextStyle(tamanho: 20, peso: 'bold', cor: t.texto),
+    bodyStyle: meuTextStyle(tamanho: 14, cor: t.texto),
+    icons: const UpdateIcons(refresh: Icons.sync),
+  );
+}
 ```
+
+**Nível 2, peças.** Cada peça recebe os dados já decididos e o widget padrão
+(`fallback`), que você pode devolver, embrulhar ou trocar:
+
+```dart
+final appUpdateComponents = UpdateComponents(
+  button: (context, action, _) => MeuBotao(
+    texto: action.label,
+    carregando: action.loading,
+    aoTocar: action.onTap,          // null = desabilitado
+    destaque: action.primary,
+  ),
+  footerUpdateButton: (context, data, _) => UpdatePulse(
+    active: data.pulsing,
+    child: MeuBotao(texto: data.label, aoTocar: data.onTap),
+  ),
+);
+```
+
+**Nível 3, do zero.** `buildUpdateModal`, `buildWhatsNew` e
+`buildUpdateFooter` recebem uma visão pronta (`UpdateModalView`,
+`WhatsNewView`, `UpdateFooterView`). O modelo `custom` já vem completo,
+reproduzindo o padrão com marcas `// TROQUE:` nos pontos de troca. A barreira
+escura atrás do modal continua com o kit e não fecha com clique.
+
+Para ter dois rodapés diferentes (ex.: barra inferior e menu lateral), passe
+o desenho na instância, que vence o do `UpdateOverlay`:
+`UpdateFooter(builder: meuRodapeLateral)`.
+
+**Mudar de nível depois:** troque `updater.ui` e rode `ship add updater`.
+O seu `update_ui.dart` não é tocado. O modelo novo é gravado ao lado
+(`update_ui_<modo>_exemplo.dart`) para você copiar o que quiser.
 
 Áreas de toque têm 48 px (tablet) e o modal rola em telas pequenas.
 
@@ -203,8 +250,10 @@ Use `appUpdate` direto com `ListenableBuilder(listenable: appUpdate, ...)`.
 | `lastError`, `failedStep` | falha da instalação (e qual etapa) |
 | `whatsNew`, `dismissWhatsNew()` | "Novidades" (o overlay já cuida) |
 
-Quer outra interface? Use o `UpdateController` e monte seus widgets: o
-`UpdateOverlay`/`UpdateFooter` são opcionais.
+Quer outra interface? Prefira os níveis da seção 5: as regras (qual botão,
+habilitado ou não) continuam no kit. Montar tudo direto sobre o
+`UpdateController`, sem `UpdateOverlay`/`UpdateFooter`, também funciona, mas
+aí as regras ficam por sua conta.
 
 ## 8. Testar a integração
 

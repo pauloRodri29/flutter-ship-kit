@@ -2,6 +2,46 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.2.0 — a publicar
+
+Interface personalizável: o visual do kit ou o do sistema de design do
+projeto, com as regras sempre no kit. Guia:
+[docs/13-interface-personalizada.md](docs/13-interface-personalizada.md).
+
+**Ação nos projetos: nenhuma.** Opcional: `kit.ref: v0.2.0` e
+`dart run ship:ship add updater` para ganhar o `update_ui.dart`. Um
+`app_update.dart` que você editou é mantido e continua compilando.
+
+- `desktop_updater_flutter`:
+  - **Visões** (`UpdateModalView`, `UpdateFooterView`, `WhatsNewView` e as
+    peças `UpdateAction`, `UpdateLineView`, `UpdateStatusView` selada...):
+    toda regra da interface (qual botão, habilitado ou não, status, texto)
+    saiu dos widgets para construtores `from(...)` puros e testados.
+  - **Tokens:** `UpdateStyle` ganha textos, cores de superfície, medidas,
+    `UpdateIcons` e o pulso, todos opcionais (sem eles, o visual de antes),
+    mais `copyWith`, `==` e `resolve(context)` → `ResolvedUpdateStyle`.
+  - **Peças:** `UpdateComponents` (17 peças: botão, linha, moldura,
+    cabeçalho, status, checklist, rodapé...) e `UpdatePulse` público.
+  - **Do zero:** `modalBuilder`, `whatsNewBuilder` e `footerBuilder` no
+    `UpdateOverlay`; `UpdateFooter(builder:)`; `DefaultUpdateModal`,
+    `DefaultWhatsNew` e `DefaultUpdateFooter` públicos.
+  - Botões, spinners e a caixa "Estou ciente" recebem as cores do estilo
+    explicitamente. Quem define `accent` diferente do `colorScheme.primary`
+    vê o spinner, o texto do botão secundário e a caixa de marcar seguirem o
+    `accent` (antes, o `primary`). Sem `accent`, nada muda.
+  - Correção: a barreira atrás do modal não reage mais a clique (antes,
+    `dismissible` padrão chamava `Navigator.maybePop` e podia fechar a tela
+    de baixo).
+- `ship`:
+  - `updater.ui` no `ship.yaml`: `default` (padrão), `components` ou
+    `custom`.
+  - `add updater` cria `<updater.dir>/update_ui.dart` uma vez (do projeto,
+    nunca sobrescrito), com o modelo do modo, e liga `style:` e os
+    argumentos do modo no `app_update.dart`. Ao trocar de modo, grava
+    `update_ui_<modo>_exemplo.dart` ao lado e avisa.
+  - `doctor`: avisa `update_ui.dart` ausente, modo diferente do `ship.yaml`
+    e exemplo esquecido.
+
 ## 0.1.0 — 2026-12-08
 
 Primeira versão, extraída do sistema de atualização interna do app de origem.

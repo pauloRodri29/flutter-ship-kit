@@ -45,7 +45,9 @@ pontuais, detectáveis e idempotentes.
 
 | Arquivo | Tipo | Para quê |
 |---|---|---|
-| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder`, textos. Pode editar (o ship não sobrescreve arquivo alterado) |
+| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`), textos. Pode editar (o ship não sobrescreve arquivo alterado) |
+| `lib/app_update/update_ui.dart` | criado uma vez, **do projeto** | aparência da atualização: `appUpdateStyle(context)` e, conforme `updater.ui`, `appUpdateComponents` ou `buildUpdateModal`/`buildWhatsNew`/`buildUpdateFooter` ([doc 13](13-interface-personalizada.md)). A 1ª linha (`// ship:ui=<modo>`) diz o modo. O ship nunca sobrescreve, nem com `--force` |
+| `lib/app_update/update_ui_<modo>_exemplo.dart` | gerado só ao trocar `updater.ui` | o modelo do modo novo, para copiar para o `update_ui.dart`. Apague depois (o `doctor` avisa enquanto existir) |
 | `lib/app_update/criterios.dart` | criado uma vez, **do projeto** | critérios de aceite e etapas ([doc 12](12-criterios-de-aceite.md)). O ship nunca sobrescreve, nem com `--force`; o `ship add criterion` só insere acima da marca `// ship:novos-criterios` |
 | `lib/app_update/app_update_provider.dart` | gerado (`provider`) | `AppUpdateProvider` |
 | `lib/app_update/app_update_service.dart` | gerado (`getx`) | `AppUpdateService` |

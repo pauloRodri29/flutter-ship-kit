@@ -47,9 +47,39 @@ MaterialApp(
 |---|---|
 | `UpdateSettings.load` | lê `--dart-define` (`UPDATE_DIST_REPO`, `UPDATE_CHANNEL`, `UPDATE_RTDB_URL`, `UPDATE_RTDB_PATH`), as chaves do asset e a versão instalada; diz por que está desligado |
 | `UpdateController` | estado do modal, rodapé, "Novidades", adiamentos, contagem regressiva, bloqueios e ganchos |
-| `UpdateOverlay` / `UpdateModal` / `WhatsNewModal` / `UpdateFooter` | interface Material, segue o `Theme` do app; `UpdateStyle` ajusta cores |
+| `UpdateOverlay` / `UpdateModal` / `WhatsNewModal` / `UpdateFooter` | interface Material; sem configurar, segue o `Theme` do app |
+| `UpdateModalView` / `UpdateFooterView` / `WhatsNewView` | o que mostrar, já decidido (botões, status, checklist): a base dos três níveis de personalização |
+| `UpdateStyle` / `UpdateIcons` | tokens: textos, cores, medidas, ícones, pulso |
+| `UpdateComponents` / `UpdatePulse` | peças trocáveis (botão, linha, moldura, rodapé...) e o pulso do botão |
+| `modalBuilder` / `whatsNewBuilder` / `footerBuilder`, `UpdateFooter(builder:)`, `Default*` | desenho do zero, podendo reaproveitar o padrão |
 | `UpdateTexts` | todos os textos (`.pt`, `.en`, `copyWith`) |
 | `UpdateStorage` | onde guardar o estado (`FileUpdateStorage` padrão, `MemoryUpdateStorage` para testes) |
 
-Testes: `flutter test` (veja `test/update_ui_test.dart` para usar
-`UpdateController.test` com fakes).
+## Personalizar a interface
+
+Três níveis, combináveis (do mais simples ao mais livre):
+
+```dart
+UpdateOverlay(
+  controller: appUpdate,
+  texts: appUpdateTexts,
+  // 1. tokens: o visual do kit com os seus textos, cores e ícones
+  style: UpdateStyle(accent: minhaCor, titleStyle: meuTitulo),
+  // 2. peças: os seus widgets em pontos pontuais
+  components: UpdateComponents(
+    button: (context, action, _) =>
+        MeuBotao(texto: action.label, aoTocar: action.onTap),
+  ),
+  // 3. do zero: o modal inteiro (a barreira e as regras continuam no kit)
+  modalBuilder: (context, view) => MeuModal(view),
+  child: child!,
+)
+```
+
+Com o `ship`, escolha o nível em `updater.ui` e ele gera um
+`update_ui.dart` pronto para editar. Guia completo:
+[docs/13-interface-personalizada.md](../../docs/13-interface-personalizada.md).
+
+Testes: `flutter test`. Veja `test/update_ui_test.dart` para usar
+`UpdateController.test` com fakes e `test/support/fake_controller.dart` para
+testar as visões e os níveis sem o motor.

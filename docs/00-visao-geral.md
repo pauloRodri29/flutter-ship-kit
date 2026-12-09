@@ -22,7 +22,7 @@ o executa em modo silencioso. O instalador fecha o app, atualiza e o reabre.
 │ installer/setup.iss, build_installer.ps1   (gerados pelo ship)      │
 │ release-notes/X.Y.Z.json  notas de cada versão                      │
 │ assets/update/public_keys.json  chave(s) PÚBLICA(s)                 │
-│ lib/app_update/          integração (gerada pelo ship)              │
+│ lib/app_update/          integração (gerada pelo ship) + aparência  │
 └─────────────────────────────────────────────────────────────────────┘
         │ tag vX.Y.Z
         ▼
@@ -46,6 +46,7 @@ o executa em modo silencioso. O instalador fecha o app, atualiza e o reabre.
 │ desktop_updater: assinatura → app_id/canal → versão maior → URL     │
 │   permitida → bloqueios → download retomável → SHA-256 → instalador │
 │ desktop_updater_flutter: rodapé pulsando, modal, "Novidades"        │
+│   (visual do kit ou o seu: tokens, peças ou do zero; doc 13)        │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 

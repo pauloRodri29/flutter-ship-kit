@@ -24,7 +24,7 @@ a cada versão:  ship prepare 1.2.0 ─► commit/push ─► git tag v1.2.0 ─
 | Parte | O que é | Onde |
 |---|---|---|
 | `desktop_updater` | Motor em Dart puro: manifesto assinado (Ed25519), download retomável, urgência, pré-condições | [packages/desktop_updater](packages/desktop_updater) |
-| `desktop_updater_flutter` | Interface pronta: modal, botão "Atualização disponível" pulsando, "Verificar atualização", tela "Novidades" | [packages/desktop_updater_flutter](packages/desktop_updater_flutter) |
+| `desktop_updater_flutter` | Interface pronta **ou a sua**: modal, botão "Atualização disponível" pulsando, "Verificar atualização", tela "Novidades". Visual do kit, ajustado por tokens, com peças suas ou desenhado do zero, com as regras sempre no kit | [packages/desktop_updater_flutter](packages/desktop_updater_flutter) |
 | `ship` | CLI: gera os arquivos no projeto, gera chaves, prepara a release e roda os passos do pipeline | [packages/ship](packages/ship) |
 | Workflow reutilizável | Build Windows, instalador Inno Setup, assinatura e publicação no GitHub Releases | [.github/workflows/windows-release.yml](.github/workflows/windows-release.yml) |
 
@@ -44,6 +44,7 @@ ship init                 # cria o ship.yaml (pergunta o que não detectar)
 ship add release          # instalador, script de build, workflow, notas, chaves
 ship add updater          # integração no app (gerência de estado do ship.yaml)
                           # + lib/app_update/criterios.dart (seus critérios de aceite)
+                          # + lib/app_update/update_ui.dart (sua aparência)
 flutter pub get
 dart run ship:ship keygen # par de chaves: pública no projeto, privada no secret
 dart run ship:ship doctor # confere tudo
@@ -64,7 +65,7 @@ dart run ship:ship doctor # confere tudo
 | 02 | [Segurança e precauções](docs/02-seguranca.md) | Chaves, o que nunca fazer, trocar chave, chave vazada ou perdida |
 | 03 | [ship.yaml](docs/03-ship-yaml.md) | Cada campo: valores, padrão, validação, se pode mudar depois |
 | 04 | [GitHub](docs/04-github.md) | Repositório de distribuição, token, variáveis e secrets, plano Free |
-| 05 | [Integrar no app](docs/05-integrar-no-app.md) | main.dart, rodapé, textos/tradução, cada gerência de estado |
+| 05 | [Integrar no app](docs/05-integrar-no-app.md) | main.dart, rodapé, textos/tradução, aparência, cada gerência de estado |
 | 06 | [Fazer uma release](docs/06-fazer-release.md) | Passo a passo, urgência, notas, o que o pipeline faz, corrigir versão ruim |
 | 07 | [Firebase (opcional)](docs/07-firebase.md) | Aviso em tempo real pelo Realtime Database |
 | 08 | [Arquivos gerados](docs/08-referencia-arquivos.md) | Cada arquivo criado ou alterado, onde fica, se pode editar |
@@ -72,6 +73,7 @@ dart run ship:ship doctor # confere tudo
 | 10 | [Manter o kit](docs/10-manter-o-kit.md) | Versões do kit, atualizar projetos, publicar o kit, testes |
 | 11 | [Referência do CLI](docs/11-referencia-cli.md) | Cada comando: entradas, saídas, arquivos, códigos de saída |
 | 12 | [Critérios de aceite](docs/12-criterios-de-aceite.md) | O que precisa estar certo para instalar (fila vazia, nada rodando...) e as etapas antes de instalar/fechar, por projeto |
+| 13 | [Interface personalizada](docs/13-interface-personalizada.md) | O visual do kit ou o do seu sistema de design: tokens, peças trocáveis ou modal/rodapé/"Novidades" do zero |
 
 ## Limites atuais
 

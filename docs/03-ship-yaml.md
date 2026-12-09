@@ -38,6 +38,7 @@ release:
 updater:
   state: provider
   dir: lib/app_update
+  ui: default
 
 kit:
   git: https://github.com/pauloRodri29/flutter-ship-kit.git
@@ -93,6 +94,7 @@ Caminhos: relativos à raiz, com `/`, sem `..` e sem espaço.
 |---|---|---|---|
 | `state` | não (`none`) | `mobx`, `getx`, `bloc`, `provider`, `none` | arquivo de integração gerado pelo `add updater` |
 | `dir` | não (`lib/app_update`) | dentro de `lib/` | onde ficam os arquivos de integração |
+| `ui` | não (`default`) | `default`, `components`, `custom` | nível de personalização da interface: modelo do `update_ui.dart` e argumentos no `app_update.dart` ([doc 13](13-interface-personalizada.md)). Mudar depois: o `update_ui.dart` (seu) não é tocado; o modelo novo vai para `update_ui_<modo>_exemplo.dart` |
 
 ### `kit`
 

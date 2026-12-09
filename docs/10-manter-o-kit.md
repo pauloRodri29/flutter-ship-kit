@@ -58,12 +58,34 @@ cd packages\ship;                    dart test
 |---|---|
 | `desktop_updater` | assinatura, manifesto, download retomável, urgência, agendador, RTDB |
 | `desktop_updater_flutter` | modal (checklist), rodapé, "Novidades", critérios de aceite, etapas, armazenamento |
+| `desktop_updater_flutter/test/views_test.dart` | as regras da interface (botão por estado, status, checklist, rodapé), sem widgets |
+| `desktop_updater_flutter/test/style_test.dart`, `components_test.dart`, `level3_test.dart` | os três níveis de personalização: tokens, peças, builders do zero |
 | `ship/test/unit_test.dart` | `ship.yaml`, patches (idempotência, CRLF), registro de gerados, BOM |
+| `ship/test/update_ui_test.dart` | `updater.ui` e os modelos de `update_ui.dart` / `app_update.dart` por modo |
+| `ship/test/update_ui_compile_test.dart` | os três modelos passam no `flutter analyze` com `flutter_lints` (tag `flutter`; pulado sem Flutter; precisa do `flutter pub get` em `desktop_updater_flutter` antes) |
 | `ship/test/cli_test.dart` | fluxo inteiro num projeto falso, como processo: init → add → keygen → prepare → manifest → sign/verify → ci-check → doctor; e que a privada nunca sai no terminal |
 | `ship/test/workflow_test.dart` | regras de segurança do workflow reutilizável e do gerado |
 
+## Interface: onde entra cada regra
+
+- **Regra nova de interface** (qual botão, habilitado ou não, qual texto,
+  qual status) entra numa **visão** (`lib/src/ui/views.dart`, no `from(...)`)
+  e no `views_test.dart`. **Nunca no widget**: o padrão e os personalizados
+  dos projetos usam a mesma visão, e a regra precisa valer para todos.
+- **Peça nova** (um bloco que o projeto pode trocar) entra em
+  `UpdateComponents`, no widget padrão (pela peça) e nos **três modelos**
+  do `update_ui.dart` (`packages/ship/lib/src/templates/update_ui.dart`):
+  esqueleto comentado no `components`, desenho no `custom`.
+- **Status ou ação nova** numa classe selada (`UpdateStatusView`,
+  `UpdateFooterAction`) quebra a compilação do `custom` dos projetos, de
+  propósito: trate no modelo `custom` e diga no `CHANGELOG.md` o que os
+  projetos precisam acrescentar.
+- **Token novo** entra no `UpdateStyle` (opcional, com o valor de hoje como
+  padrão), no `resolve`, no `copyWith`/`==` e comentado no modelo `default`.
+
 Validação manual antes de MINOR/MAJOR: `flutter create` um app de exemplo,
-`ship init/add`, `flutter analyze` com cada gerência de estado e o
+`ship init/add`, `flutter analyze` com cada gerência de estado e cada
+`updater.ui`, o
 `build_installer.ps1` gerando o instalador de verdade.
 
 ## Onde mexer
@@ -75,6 +97,9 @@ Validação manual antes de MINOR/MAJOR: `flutter create` um app de exemplo,
 | Modelo do instalador / script | `packages/ship/lib/src/templates/windows.dart` |
 | Modelo do workflow do projeto | `packages/ship/lib/src/templates/project.dart` |
 | Integração por gerência de estado | `packages/ship/lib/src/templates/updater.dart` |
+| Regras da interface (o que mostrar) | `packages/desktop_updater_flutter/lib/src/ui/views.dart` |
+| Tokens / peças | `packages/desktop_updater_flutter/lib/src/ui/style.dart` / `components.dart` |
+| Modelos do `update_ui.dart` | `packages/ship/lib/src/templates/update_ui.dart` |
 | Validação do `ship.yaml` | `packages/ship/lib/src/config.dart` |
 | Pipeline | `.github/workflows/windows-release.yml` (+ `workflow_test.dart`) |
 
