@@ -83,6 +83,16 @@ class UpdateLineView {
 class UpdateVersionView { final String label; final String value; }
 ```
 
+**Tom → cor** (no padrão, resolvido pelo `ResolvedUpdateStyle` da seção 4):
+
+| `UpdateTone` | Cor | Onde aparece hoje |
+|---|---|---|
+| `neutral` | `muted` (hoje `hintColor`) | "Verificando…" e "Verificar atualização" no rodapé |
+| `info` | `accent` | aviso de nível `info` nas notas |
+| `success` | `success` | em dia, baixado, critério aceito, notas do "Novidades" |
+| `warning` | `warning` | aviso `actionRequired`/`check`, motivo que pede ciência, critério `acknowledge` |
+| `danger` | `danger` | erro, motivo que bloqueia, critério recusado |
+
 ### 3.2 Modal: `UpdateModalView`
 
 ```dart
@@ -143,8 +153,9 @@ class UpdateCriterionView {
   final String label;
   final String? message;
   final CriterionStatus status;
-  final String text;            // label ou "label: message" (regra atual)
-  final UpdateTone tone;
+  /// Texto ("label" ou "label: message", regra atual), tom e ícone já
+  /// resolvidos: a peça `line` (nível 2) vale também para os critérios.
+  final UpdateLineView line;
   final UpdateAction? fix;      // null quando não há correção ou não bloqueia
 }
 
@@ -214,7 +225,7 @@ comportamento **não muda**.
 | prioridade do status: instalando > `lastError` (com `failedStep`) > `switch (state)` (`_Status`) | `UpdateModalView.status` |
 | ícone e cor dos avisos por `WarningLevel` (`_ReleaseNotes`) | `UpdateReleaseNotesView.warnings` (tom + `UpdateIconKind`) |
 | filtrar `KitBlockerCodes.criterion` dos bloqueios do motor; "Estou ciente" quando algum não bloqueia (`_Blockers`) | `UpdateChecklistView` |
-| texto `label: message` só quando reprovado; correção só se `result.blocks`; rótulo `texts.running` e `loading` enquanto corrige (`_CriterionRow`) | `UpdateCriterionView` |
+| texto `label: message` só quando reprovado; ícone e tom por `CriterionStatus`; correção só se `result.blocks`; rótulo `texts.running` e `loading` enquanto corrige (`_CriterionRow`) | `UpdateCriterionView` (`line` + `fix`) |
 | botão principal: nenhum se ocupado; "Tentar de novo" com erro; "Baixar" desabilitado com rede limitada ou disco cheio bloqueando; "Atualizar agora" desabilitado se bloqueado ou faltando ciência (`_Actions`) | `UpdateModalView.primary` |
 | secundário: só se `canPostpone` e não ocupado; "Fechar" quando em dia, senão "Atualizar depois" (`_Actions`) | `UpdateModalView.secondary` |
 | texto da contagem regressiva | `UpdateModalView.countdown` |
@@ -267,6 +278,12 @@ class UpdateStyle {
   final double pulseScale;                  // 0.06
 
   UpdateStyle copyWith({...});
+
+  // == e hashCode por valor: o estilo costuma ser montado a cada build (ex.:
+  // a partir de uma ThemeExtension), e o UpdateScope.updateShouldNotify
+  // compara o estilo; sem isso, notificaria sempre.
+  @override bool operator ==(Object other);
+  @override int get hashCode;
 }
 
 /// Um ícone por `UpdateIconKind`, mais os ícones fixos (novidades, botão do
@@ -282,6 +299,16 @@ class UpdateIcons {
 Para não espalhar `?? Theme.of(context)...` pelos widgets, cada widget padrão
 lê de um único objeto resolvido: `UpdateStyle.resolve(BuildContext) →
 ResolvedUpdateStyle` (todos os campos não nulos).
+
+**Widgets do Material que leem o tema sozinhos.** `FilledButton`,
+`OutlinedButton`, `Checkbox` e `CircularProgressIndicator` buscam cores no
+`Theme` por conta própria. Para os tokens valerem, os widgets padrão passam
+as cores explicitamente: botões e spinners com `accent`/`onAccent`, caixa de
+marcar com `accent`, contorno do secundário com `border`. Consequência
+aceita: em quem **já** define `accent` diferente do `colorScheme.primary`, o
+spinner, o texto do botão secundário e a caixa de marcar passam a seguir o
+`accent` (hoje seguem o `primary`). Com `accent: null`, nada muda. Essa é a
+única exceção ao "visual idêntico" da seção 8 e entra no CHANGELOG.
 
 **Pronto quando:** um projeto consegue deixar o modal inteiro no estilo dele
 **só com tokens**, sem tocar no `ThemeData`, e nenhum widget padrão lê
@@ -358,7 +385,7 @@ continuam no **padrão**.
 UpdateOverlay(
   controller: appUpdate,
   texts: appUpdateTexts,
-  style: appUpdateStyle,                 // nível 1
+  style: appUpdateStyle(context),        // nível 1 (função: pode ler o tema)
   components: appUpdateComponents,       // nível 2 (novo)
   modalBuilder: buildUpdateModal,        // nível 3 (novo)
   whatsNewBuilder: buildWhatsNew,        // nível 3 (novo)
@@ -423,6 +450,12 @@ updater:
 | `default` (padrão) | `appUpdateStyle` com **todos** os tokens listados e comentados | `style:` |
 | `components` | `appUpdateStyle` + `appUpdateComponents` com **cada** peça em esqueleto comentado, devolvendo `fallback` | `style:`, `components:` |
 | `custom` | `appUpdateStyle` + `buildUpdateModal`, `buildWhatsNew`, `buildUpdateFooter` **completos e funcionando**, feitos só com widgets básicos do Flutter sobre as visões | `style:`, `modalBuilder:`, `whatsNewBuilder:`, `footerBuilder:` |
+
+Em todos os modos, `appUpdateStyle` é uma **função**
+`UpdateStyle appUpdateStyle(BuildContext context)`, e o `app_update.dart`
+liga `style: appUpdateStyle(context)` dentro do `appUpdateBuilder` (que já
+recebe o `context` do `MaterialApp.builder`). Assim o projeto pode ler a
+`ThemeExtension` dele sem mudar a assinatura depois.
 
 Um valor desconhecido dá erro de validação do `ship.yaml`, com a lista de
 valores (o mesmo padrão de `state`).
@@ -552,8 +585,8 @@ UpdateStyle appUpdateStyle(BuildContext context) {
 }
 ```
 
-(Se o estilo depende do `context`, como no caso de uma `ThemeExtension`, o
-`appUpdateBuilder` monta o `UpdateStyle` dentro do builder do `MaterialApp`.)
+(O `appUpdateBuilder` gerado chama `appUpdateStyle(context)` dentro do
+builder do `MaterialApp`, então o `context` já enxerga o tema do app.)
 
 ### Widgets do projeto em pontos pontuais (nível 2)
 
@@ -582,12 +615,19 @@ Widget buildUpdateModal(BuildContext context, UpdateModalView v) {
       MeuTitulo(v.title),
       MeuTexto(v.subtitle),
       if (v.current != null) MinhasVersoes(v.current!, v.next!),
+      // Exaustivo e sem caso genérico: status novo do kit = erro de
+      // compilação aqui, em vez de sumir calado.
       switch (v.status) {
+        UpdateStatusChecking(:final text) ||
+        UpdateStatusInstalling(:final text) =>
+          MeuCarregando(legenda: text),
         UpdateStatusDownloading(:final fraction, :final text) =>
           MinhaBarra(valor: fraction, legenda: text),
+        UpdateStatusUpToDate(:final text) ||
+        UpdateStatusReady(:final text) =>
+          MeuAlerta.sucesso(text),
         UpdateStatusError(:final text) => MeuAlerta.erro(text),
         UpdateStatusNone() => const SizedBox.shrink(),
-        final s => MeuTexto(s.text),
       },
       if (v.checklist case final c?) MeuChecklist(c),
       if (v.primary case final a?) MeuBotao.de(a),
