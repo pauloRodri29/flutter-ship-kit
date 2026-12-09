@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:ship/ship.dart';
 import 'package:ship/src/commands/setup_commands.dart' show newGuid;
 import 'package:test/test.dart';
@@ -303,6 +304,46 @@ void main() {
       expect(
           json['files'], {'a/x.txt': GeneratedFiles.hashOf(utf8.encode('v1'))});
       expect(GeneratedFiles.registeredHashes(dir.path).keys, ['a/x.txt']);
+    });
+
+    test('fim de linha trocado pelo git (autocrlf) não conta como edição', () {
+      files()
+        ..write('a.yml', 'x: 1\ny: 2\n')
+        ..write('b.iss', 'x\r\ny\r\n')
+        ..save();
+      // Checkout com core.autocrlf=true: LF vira CRLF; e o contrário.
+      File('${dir.path}/a.yml').writeAsStringSync('x: 1\r\ny: 2\r\n');
+      File('${dir.path}/b.iss').writeAsStringSync('x\ny\n');
+      final registered = GeneratedFiles.registeredHashes(dir.path);
+      for (final f in ['a.yml', 'b.iss']) {
+        expect(
+            GeneratedFiles.matches(
+                File('${dir.path}/$f').readAsBytesSync(), registered[f]),
+            isTrue,
+            reason: f);
+      }
+      // Mesmo modelo: nada a regravar. Modelo novo: atualiza, não "substitui".
+      expect(files().write('a.yml', 'x: 1\ny: 2\n'), WriteResult.unchanged);
+      expect(files().write('b.iss', 'x\r\nz\r\n'), WriteResult.updated);
+      // CR solto (sem LF) continua contando.
+      expect(GeneratedFiles.hashOf(utf8.encode('a\rb')),
+          isNot(GeneratedFiles.hashOf(utf8.encode('ab'))));
+    });
+
+    test('registro de até a 0.3.0 (hash dos bytes exatos) ainda vale', () {
+      final crlf = utf8.encode('x\r\ny\r\n');
+      File('${dir.path}/s.iss').writeAsBytesSync(crlf);
+      Directory('${dir.path}/.ship').createSync();
+      File('${dir.path}/${GeneratedFiles.lockPath}').writeAsStringSync(
+          jsonEncode({
+        'files': {'s.iss': sha256.convert(crlf).toString()}
+      }));
+      expect(
+          GeneratedFiles.matches(
+              crlf, GeneratedFiles.registeredHashes(dir.path)['s.iss']),
+          isTrue);
+      expect(files().write('s.iss', 'x\r\nz\r\n'), WriteResult.updated);
+      expect(GeneratedFiles.matches(crlf, null), isFalse);
     });
 
     test('BOM: exatamente um', () {

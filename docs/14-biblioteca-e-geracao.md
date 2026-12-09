@@ -214,6 +214,11 @@ editado é **mantido** (`! mantido`), e com `--force` é sobrescrito com
 - `ship doctor` ganha o aviso "arquivo gerado editado à mão: será
   substituído no próximo `add`" para cada gerado com hash diferente do
   registrado.
+- **Desde a 0.3.1 o hash ignora o fim de linha** (CRLF conta como LF):
+  com `core.autocrlf=true` o checkout troca um pelo outro, e isso não é
+  edição. Um arquivo igual ao modelo a menos do fim de linha fica
+  `= sem mudança` (não é regravado). Hashes gravados até a 0.3.0 (bytes
+  exatos) continuam aceitos.
 - O `.gitignore` alterado pelo ship deixa de precisar de `*.bak` (manter a
   linha não faz mal; não remover em projetos existentes).
 

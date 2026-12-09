@@ -67,7 +67,26 @@ class GeneratedFiles {
     }
   }
 
-  static String hashOf(List<int> bytes) => sha256.convert(bytes).toString();
+  /// Hash do conteúdo sem contar o fim de linha (CRLF conta como LF). Com
+  /// `core.autocrlf=true` o git troca um pelo outro no checkout, e isso não é
+  /// edição.
+  static String hashOf(List<int> bytes) =>
+      sha256.convert(_withLf(bytes)).toString();
+
+  /// [bytes] batem com o hash [registered]: o de [hashOf] ou o dos bytes
+  /// exatos (registros gravados até a 0.3.0).
+  static bool matches(List<int> bytes, String? registered) =>
+      registered != null &&
+      (hashOf(bytes) == registered ||
+          sha256.convert(bytes).toString() == registered);
+
+  static List<int> _withLf(List<int> bytes) => [
+        for (var i = 0; i < bytes.length; i++)
+          if (!(bytes[i] == 0x0D &&
+              i + 1 < bytes.length &&
+              bytes[i + 1] == 0x0A))
+            bytes[i]
+      ];
 
   /// Grava [content] em [relative] (com `/`). [bom]: UTF-8 com BOM (exigido
   /// por scripts PowerShell 5.1 e arquivos do Inno Setup com acento).
@@ -83,11 +102,12 @@ class GeneratedFiles {
     if (!file.existsSync()) {
       result = dryRun ? WriteResult.wouldCreate : WriteResult.created;
     } else {
-      final current = hashOf(file.readAsBytesSync());
-      if (current == hash) {
+      final currentBytes = file.readAsBytesSync();
+      if (hashOf(currentBytes) == hash) {
+        // Igual ao modelo (talvez com outro fim de linha, do git): não regrava.
         _hashes[relative] = hash;
         result = WriteResult.unchanged;
-      } else if (_hashes[relative] == current) {
+      } else if (matches(currentBytes, _hashes[relative])) {
         result = dryRun ? WriteResult.wouldUpdate : WriteResult.updated;
       } else {
         result = dryRun ? WriteResult.wouldReplace : WriteResult.replaced;

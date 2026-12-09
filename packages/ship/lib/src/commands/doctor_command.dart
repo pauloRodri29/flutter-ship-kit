@@ -195,7 +195,7 @@ class DoctorCommand extends ShipCommand {
     final edited = [
       for (final MapEntry(key: rel, value: hash) in registered.entries)
         if (File(path(rel)) case final f when f.existsSync())
-          if (GeneratedFiles.hashOf(f.readAsBytesSync()) != hash) rel
+          if (!GeneratedFiles.matches(f.readAsBytesSync(), hash)) rel
     ];
     for (final rel in edited) {
       final command = rel.startsWith('${c.updaterDir}/')

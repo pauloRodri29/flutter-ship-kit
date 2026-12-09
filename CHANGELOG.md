@@ -2,6 +2,23 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.3.1 — 2026-12-09
+
+**Correção:** o `ship` não acusa mais "arquivo gerado editado à mão"
+quando a única diferença é o fim de linha. Com `core.autocrlf=true` (o
+padrão do Git no Windows) o checkout troca LF por CRLF, e o `doctor`
+avisava `release.yml` e `app_update.dart` sem ninguém ter mexido; o
+`add` os tratava como edição sua. Agora o hash dos gerados ignora CRLF/LF.
+Registros do `.ship/generated.json` feitos até a 0.3.0 continuam valendo e
+passam para o hash novo no próximo `add`.
+
+**Ação nos projetos (não obrigatória).** Para usar: `kit.ref: v0.3.1` no
+`ship.yaml` e o passo a passo de
+[docs/10, "Atualizar um projeto"](docs/10-manter-o-kit.md#atualizar-um-projeto)
+(o `add release` prende o `release.yml` ao commit novo do kit). Quem pôs
+um `.gitattributes` com `eol=` para contornar o problema pode mantê-lo ou
+tirá-lo.
+
 ## 0.3.0 — 2026-12-09
 
 O kit chega ao projeto como biblioteca presa a uma tag, o workflow roda
