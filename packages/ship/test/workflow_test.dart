@@ -124,4 +124,15 @@ void main() {
     expect(check, greaterThanOrEqualTo(0));
     expect(check, lessThan(buildStep));
   });
+
+  test('garante o unzip antes do flutter-action (imagem sem unzip: exit 127)',
+      () {
+    final names =
+        _steps(build).map((s) => '${s['name'] ?? s['uses']}').toList();
+    final unzip = names.indexWhere((n) => n.contains('unzip'));
+    final flutter =
+        names.indexWhere((n) => n.startsWith('subosito/flutter-action@'));
+    expect(unzip, greaterThanOrEqualTo(0));
+    expect(unzip, lessThan(flutter));
+  });
 }

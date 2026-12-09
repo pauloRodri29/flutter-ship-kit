@@ -10,6 +10,7 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 
 | Mensagem | Causa | Solução |
 |---|---|---|
+| `setup.sh: line 54: unzip: command not found` e `exit code 127` no passo do `flutter-action` | a imagem `windows-latest` daquela execução veio sem `unzip`, que o `flutter-action` usa para descompactar o Flutter | projeto com o kit **antes da 0.3.2**: "Re-run failed jobs" (pode cair numa máquina com `unzip`) ou atualizar o kit. Desde a 0.3.2 o passo "Garantir o unzip" resolve |
 | `dist-repo inválido: ""` ... `Crie a VARIÁVEL` | `UPDATE_DIST_REPO` não existe ou foi criada como **secret** | Criar em *Variables* (não *Secrets*). Ver [04](04-github.md#3-variáveis-e-secrets-no-repositório-do-código) |
 | `tag v1.2.0 diferente do pubspec (1.1.0)` | tag não bate com `version:` | `ship prepare 1.2.0`, commit, refazer a tag ([06](06-fazer-release.md#refazer-uma-tag-build-falhou-antes-do-publish)) |
 | `a tag precisa apontar para um commit da branch main` | tag criada antes do push, ou em outra branch | push na branch padrão e refazer a tag |

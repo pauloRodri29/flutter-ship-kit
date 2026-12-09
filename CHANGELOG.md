@@ -2,6 +2,31 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.3.2 — 2026-12-09
+
+Correções achadas no primeiro uso real do pipeline (app de teste, da
+`v0.0.1` para a `v0.0.2`).
+
+- **Pipeline:** o job `build` falhava às vezes no `flutter-action` com
+  `unzip: command not found` (exit 127): nem toda imagem `windows-latest`
+  traz o `unzip`. Novo passo "Garantir o unzip" antes do Flutter: usa o do
+  Git ou instala pelo Chocolatey.
+- **`ship keygen`** sem terminal de verdade (script, CI, entrada de `NUL`
+  no Windows) quebrava com `StdinException` depois de gravar a chave. Agora
+  não copia para a área de transferência nesse caso (a privada não fica
+  lá sem ninguém limpar) e diz para copiar do arquivo.
+- **Título da janela:** o `add release` troca o título padrão do
+  `flutter create` (o nome do executável, ex.: `meu_app`) pelo `app.name`,
+  no `window.Create` e no `FindWindowW` da instância única. Título que você
+  mudou fica como está.
+
+**Ação nos projetos (recomendada).** `kit.ref: v0.3.2` no `ship.yaml` e o
+passo a passo de
+[docs/10, "Atualizar um projeto"](docs/10-manter-o-kit.md#atualizar-um-projeto).
+O `add release` prende o `release.yml` ao commit novo do kit (é ele que
+traz a correção do `unzip`) e muda o título da janela se ainda for o
+padrão: confira com `git diff windows/runner/main.cpp`.
+
 ## 0.3.1 — 2026-12-09
 
 **Correção:** o `ship` não acusa mais "arquivo gerado editado à mão"

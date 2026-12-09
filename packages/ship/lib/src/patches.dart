@@ -117,6 +117,42 @@ Patch patchMainCpp(String source, String mutex) {
   return Patch(_restore(source, patched), changed: true);
 }
 
+/// Título da janela = `app.name`, só enquanto ainda é o padrão do
+/// `flutter create` (o nome do executável). Troca nos dois lugares: o
+/// `window.Create` e o `FindWindowW` da instância única, que acha a janela
+/// aberta pelo título. Título que você mudou fica como está.
+Patch patchWindowTitle(String source, String binary, String appName) {
+  final lf = _toLf(source);
+  final old = 'L"${_wideLiteral(binary)}"';
+  final create = 'window.Create($old';
+  if (!lf.contains(create) || binary == appName) return Patch(source);
+  final title = 'L"${_wideLiteral(appName)}"';
+  const find = '::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", ';
+  final patched = lf
+      .replaceAll(create, 'window.Create($title')
+      .replaceAll('$find$old', '$find$title');
+  return Patch(_restore(source, patched), changed: true);
+}
+
+/// Conteúdo de um literal `L"..."` do C++: ASCII visível como está, o resto
+/// como `\uXXXX` (não depende da codificação com que o compilador lê o
+/// arquivo).
+String _wideLiteral(String s) {
+  final b = StringBuffer();
+  for (final r in s.runes) {
+    if (r == 0x22 || r == 0x5C) {
+      b.write('\\${String.fromCharCode(r)}');
+    } else if (r >= 0x20 && r < 0x7F) {
+      b.writeCharCode(r);
+    } else if (r <= 0xFFFF) {
+      b.write('\\u${r.toRadixString(16).padLeft(4, '0')}');
+    } else {
+      b.write('\\U${r.toRadixString(16).padLeft(8, '0')}');
+    }
+  }
+  return b.toString();
+}
+
 /// Define do coroutine no `windows/CMakeLists.txt` (só com webview_windows).
 Patch patchCmake(String source) {
   final lf = _toLf(source);

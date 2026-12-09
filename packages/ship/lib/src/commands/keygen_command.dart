@@ -93,7 +93,10 @@ ${pair.privateKey}
     out('  gravada em ${c.publicKeys} (${keys.length} chave(s) no total)');
     out('Par completo gravado em: ${backup.path}');
 
-    final copied = (argResults!['clipboard'] as bool) && stdin.hasTerminal
+    // Só copia se der para esperar o Enter e limpar depois: sem terminal de
+    // verdade (script, CI, entrada de NUL no Windows) a privada ficaria na
+    // área de transferência.
+    final copied = (argResults!['clipboard'] as bool) && _interactive()
         ? await _copy(pair.privateKey)
         : false;
     if (copied) {
@@ -102,7 +105,11 @@ ${pair.privateKey}
       out('Cole em GitHub > Settings > Secrets and variables > Actions > '
           'Repository secrets > UPDATE_SIGNING_KEY (crie ou "Update").');
       stdout.write('Tecle Enter depois de salvar o secret... ');
-      stdin.readLineSync();
+      try {
+        stdin.readLineSync();
+      } on StdinException {
+        out('');
+      }
       await _copy('');
       out('Área de transferência limpa.');
     } else {
@@ -138,6 +145,18 @@ Falta:
       fail('${p.relative(backup.path, from: root)} NÃO está no .gitignore. '
           'Rode "ship add release" (adiciona /chave-assinatura*.txt) ou use '
           '--backup fora do projeto.');
+    }
+  }
+
+  /// Terminal de verdade, onde dá para ler o Enter. No Windows, entrada
+  /// vinda de NUL diz `hasTerminal` = true, mas ler o modo de linha falha.
+  static bool _interactive() {
+    if (!stdin.hasTerminal) return false;
+    try {
+      stdin.lineMode;
+      return true;
+    } on StdinException {
+      return false;
     }
   }
 

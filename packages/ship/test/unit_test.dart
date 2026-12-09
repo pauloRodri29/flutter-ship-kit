@@ -210,6 +210,32 @@ void main() {
       expect(other.warning, contains('outro nome'));
     });
 
+    test('main.cpp: título padrão vira o app.name, nos dois lugares', () {
+      final withMutex = patchMainCpp(mainCpp, 'Demo.SingleInstance').text;
+      final a = patchWindowTitle(withMutex, 'demo', 'Demo App');
+      expect(a.changed, isTrue);
+      expect(a.text, contains('window.Create(L"Demo App", origin, size)'));
+      expect(a.text, contains('L"FLUTTER_RUNNER_WIN32_WINDOW", L"Demo App"'));
+      expect(a.text, isNot(contains('L"demo"')));
+      // Idempotente; e o mutex (que lê o título) continua sem mudança.
+      expect(patchWindowTitle(a.text, 'demo', 'Demo App').changed, isFalse);
+      expect(patchMainCpp(a.text, 'Demo.SingleInstance').changed, isFalse);
+      // CRLF preservado.
+      final crlfText = withMutex.replaceAll('\n', '\r\n');
+      expect(patchWindowTitle(crlfText, 'demo', 'Demo App').text,
+          contains('L"Demo App", origin, size)) {\r\n'));
+    });
+
+    test('main.cpp: título que você mudou fica; acento vira \\u', () {
+      final custom = mainCpp.replaceFirst('L"demo"', 'L"Meu Título"');
+      expect(patchWindowTitle(custom, 'demo', 'Demo App').changed, isFalse);
+      final a = patchWindowTitle(mainCpp, 'demo', 'Produção "A" \\ B');
+      expect(a.text,
+          contains(r'window.Create(L"Produ\u00e7\u00e3o \"A\" \\ B", origin'));
+      // Nome igual ao executável: nada a fazer.
+      expect(patchWindowTitle(mainCpp, 'demo', 'demo').changed, isFalse);
+    });
+
     test('CMake e .gitignore idempotentes', () {
       const cmake = 'add_definitions(-DUNICODE -D_UNICODE)\nset(X 1)\n';
       final a = patchCmake(cmake);

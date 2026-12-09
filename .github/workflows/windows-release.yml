@@ -56,6 +56,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      # O flutter-action descompacta o SDK com "unzip" (no bash do Git), e
+      # nem toda imagem windows-latest traz o unzip: sem ele o passo falha com
+      # "unzip: command not found" (exit 127). Usa o do Git; se não houver,
+      # instala pelo Chocolatey.
+      - name: Garantir o unzip
+        shell: pwsh
+        run: |
+          if (Get-Command unzip -ErrorAction SilentlyContinue) {
+            "unzip: $((Get-Command unzip).Source)"; exit 0
+          }
+          foreach ($dir in 'C:\Program Files\Git\usr\bin', 'C:\Program Files\Git\mingw64\bin') {
+            if (Test-Path (Join-Path $dir 'unzip.exe')) {
+              Add-Content -Path $env:GITHUB_PATH -Value $dir
+              "unzip do Git: $dir"; exit 0
+            }
+          }
+          choco install unzip -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            Write-Error 'unzip não encontrado depois do choco install'; exit 1
+          }
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ inputs.flutter-version }}

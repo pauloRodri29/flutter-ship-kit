@@ -294,7 +294,12 @@ class AddReleaseCommand extends ShipCommand with _Writes {
       final asset = ensureAsset(dep.text, c.publicKeys);
       return Patch(asset.text, changed: dep.changed || asset.changed);
     });
-    applyPatch('windows/runner/main.cpp', (s) => patchMainCpp(s, c.mutex));
+    applyPatch('windows/runner/main.cpp', (s) {
+      final mutex = patchMainCpp(s, c.mutex);
+      final title = patchWindowTitle(mutex.text, c.binary, c.appName);
+      return Patch(title.text,
+          changed: mutex.changed || title.changed, warning: mutex.warning);
+    });
     if (project.usesWebviewWindows) {
       applyPatch('windows/CMakeLists.txt', patchCmake);
     }

@@ -64,7 +64,7 @@ Onde vai cada personalização:
 | `assets/update/public_keys.json` | seu | chaves públicas (o `keygen` preenche) | só via `ship keygen` |
 | `.ship/generated.json` | registro | hashes dos gerados, `kit_ref` e `kit_commit` | não (commit no git) |
 | `pubspec.yaml` | alterado | `ship` em `dev_dependencies` (git do kit) e o arquivo de chaves em `flutter.assets` | sim |
-| `windows/runner/main.cpp` | alterado | mutex de instância única no início do `wWinMain` (o instalador depende dele) | sim; mantenha o nome do mutex |
+| `windows/runner/main.cpp` | alterado | mutex de instância única no início do `wWinMain` (o instalador depende dele); título da janela = `app.name` enquanto ainda for o padrão do `flutter create` (o nome do executável), também no `FindWindowW` que traz a janela aberta para frente | sim; mantenha o nome do mutex. Título que você mudou fica como está |
 | `windows/CMakeLists.txt` | alterado só com `webview_windows` | `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` (Visual Studio 2026) | sim |
 | `.gitignore` | alterado | `/dist/`, `/chave-assinatura*.txt` (projetos antigos também têm `*.bak`: pode ficar) | sim; **não remova** a linha da chave |
 
