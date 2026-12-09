@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import '../config.dart';
+import '../kit_pin.dart';
 import '../project.dart';
 import '../release.dart';
 import '../templates/update_ui.dart';
@@ -141,15 +142,25 @@ class DoctorCommand extends ShipCommand {
           'kit.ref: v$kitVersion no $configFileName, depois ship add release '
               'e ship add updater');
     }
-    final workflow = _read('.github/workflows/release.yml');
-    if (workflow == null) {
-      error('.github/workflows/release.yml não existe', 'ship add release');
-    } else if (!workflow.contains('windows-release.yml@${c.kitRef}')) {
+    final locked = lockedPackage(root, 'ship');
+    final lockedRef = locked?.ref;
+    if (locked?.source == 'git' &&
+        lockedRef != null &&
+        !isCommitSha(lockedRef) &&
+        lockedRef != c.kitRef) {
       warning(
-          'release.yml usa outra versão do kit que o ship.yaml (${c.kitRef})',
-          'ship add release');
-    } else {
-      ok('workflow chama o kit ${c.kitRef}');
+          'o pubspec.lock tem o kit em $lockedRef e o $configFileName em '
+              '${c.kitRef}',
+          'flutter pub get e depois dart run ship:ship add release');
+    }
+    final pin = checkWorkflowPin(root);
+    switch (pin.level) {
+      case PinLevel.ok:
+        ok(pin.message);
+      case PinLevel.warning:
+        warning(pin.message, pin.fix);
+      case PinLevel.error:
+        error(pin.message, pin.fix);
     }
 
     // Gerados ---------------------------------------------------------------

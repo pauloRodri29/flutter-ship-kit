@@ -8,6 +8,9 @@ import 'package:ship/src/version.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
+const _lockSha = '8a709101a7571e037ca03be0635f3c03ea8699e9';
+const _newSha = '1234567890abcdef1234567890abcdef12345678';
+
 const _pubspec = '''
 name: demo
 description: app de teste
@@ -60,6 +63,25 @@ void main() {
   String read(String rel) => File(p.join(dir.path, rel)).readAsStringSync();
   bool exists(String rel) => File(p.join(dir.path, rel)).existsSync();
 
+  /// pubspec.lock com o ship vindo do git do kit (ou por path, override).
+  void writeLock(
+      {String sha = _lockSha, String? ref, bool overridden = false}) {
+    final description = overridden
+        ? '      path: "../flutter-ship-kit/packages/ship"\n'
+            '      relative: true\n'
+        : '      path: "packages/ship"\n'
+            '      ref: "${ref ?? 'v$kitVersion'}"\n'
+            '      resolved-ref: "$sha"\n'
+            '      url: "https://github.com/dono/flutter-ship-kit.git"\n';
+    File(p.join(dir.path, 'pubspec.lock')).writeAsStringSync('packages:\n'
+        '  ship:\n'
+        '    dependency: "direct dev"\n'
+        '    description:\n'
+        '$description'
+        '    source: ${overridden ? 'path' : 'git'}\n'
+        '    version: "$kitVersion"\n');
+  }
+
   void git(List<String> args) {
     final r = Process.runSync('git', args, workingDirectory: dir.path);
     if (r.exitCode != 0) throw StateError('git ${args.join(' ')}: ${r.stderr}');
@@ -105,9 +127,19 @@ void main() {
 
   test('add release gera e ajusta; rodar de novo não muda nada', () async {
     final dry = await ship(['add', 'release', '--dry-run']);
-    expect(dry.exitCode, 0, reason: '${dry.stdout}${dry.stderr}');
+    expect(dry.stdout, contains('pulado     .github/workflows/release.yml'));
     expect(exists('installer/setup.iss'), isFalse);
 
+    // Sem pubspec.lock: grava o resto, pula só o release.yml e sai com erro.
+    final noLock = await ship(['add', 'release']);
+    expect(noLock.exitCode, 1);
+    expect(noLock.stderr, contains('release.yml não foi gravado'));
+    expect(noLock.stderr, contains('flutter pub get'));
+    expect(exists('.github/workflows/release.yml'), isFalse);
+    expect(exists('installer/setup.iss'), isTrue);
+    expect(read('pubspec.yaml'), contains('packages/ship'));
+
+    writeLock();
     final r = await ship(['add', 'release']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
     for (final f in [
@@ -123,8 +155,8 @@ void main() {
     }
     expect(
         read('.github/workflows/release.yml'),
-        contains(
-            'dono/flutter-ship-kit/.github/workflows/windows-release.yml@v$kitVersion'));
+        contains('dono/flutter-ship-kit/.github/workflows/windows-release.yml'
+            '@$_lockSha # v$kitVersion'));
     final iss = read('installer/setup.iss');
     expect(iss, contains('#define AppExeName "demo.exe"'));
     expect(iss, contains('\r\n'));
@@ -304,6 +336,59 @@ void main() {
     yaml.writeAsStringSync(saved);
   });
 
+  test('release.yml preso ao commit do lock: doctor, ci-check e add release',
+      () async {
+    const wf = '.github/workflows/release.yml';
+    final pinned = read(wf);
+
+    // Novo kit no lock (pub get com outra tag), release.yml ainda no antigo.
+    writeLock(sha: _newSha, ref: 'v9.9.9');
+    final doctor = await ship(['doctor']);
+    expect(doctor.exitCode, 1);
+    expect(
+        doctor.stdout,
+        contains('chama o kit no commit 8a70910, mas o pubspec.lock está em '
+            '1234567 (v9.9.9)'));
+    expect(
+        doctor.stdout,
+        contains('o pubspec.lock tem o kit em v9.9.9 e o ship.yaml em '
+            'v$kitVersion'));
+    final ci =
+        await ship(['ci-check', '--tag', 'v1.0.0', '--dist-repo', 'd/x']);
+    expect(ci.stderr, contains('mas o pubspec.lock está em 1234567'));
+
+    // O comentário vem do lock, junto com o commit (nunca misturados).
+    final again = await ship(['add', 'release']);
+    expect(again.exitCode, 0, reason: '${again.stdout}${again.stderr}');
+    expect(read(wf), contains('@$_newSha # v9.9.9'));
+
+    // Override por path: mantém o commit que já estava e avisa.
+    writeLock(overridden: true);
+    final over = await ship(['add', 'release']);
+    expect(over.exitCode, 0, reason: '${over.stdout}${over.stderr}');
+    expect(over.stderr, contains('ship por path (dependency_overrides)'));
+    expect(read(wf), contains('@$_newSha # v9.9.9'));
+    final overDoctor = await ship(['doctor']);
+    expect(overDoctor.stdout, contains('o workflow continua no commit'));
+
+    // Formato antigo (@tag): o doctor acusa.
+    File(p.join(dir.path, wf)).writeAsStringSync(
+        pinned.replaceFirst('@$_lockSha # v$kitVersion', '@v$kitVersion'));
+    writeLock();
+    final old = await ship(['doctor']);
+    expect(old.stdout, contains('por "@v$kitVersion" (formato antigo)'));
+
+    // De volta ao estado dos outros testes.
+    final back = await ship(['add', 'release']);
+    expect(back.exitCode, 0, reason: '${back.stdout}${back.stderr}');
+    expect(read(wf), pinned);
+    final fine = await ship(['doctor']);
+    expect(
+        fine.stdout,
+        contains('workflow preso ao commit do kit do '
+            'pubspec.lock (8a70910, v$kitVersion)'));
+  });
+
   test('doctor acusa a falta de chave', () async {
     final r = await ship(['doctor']);
     expect(r.exitCode, 1);
@@ -460,8 +545,7 @@ void main() {
   test('generated.json guarda kit_ref e kit_commit', () {
     final json = jsonDecode(read('.ship/generated.json')) as Map;
     expect(json['kit_ref'], 'v$kitVersion');
-    // O projeto de teste não tem pubspec.lock com o ship: commit vazio.
-    expect(json['kit_commit'], '');
+    expect(json['kit_commit'], _lockSha);
     expect((json['files'] as Map).keys,
         containsAll(['installer/setup.iss', 'lib/app_update/app_update.dart']));
   });

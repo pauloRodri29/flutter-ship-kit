@@ -58,13 +58,19 @@ opções: [11-referencia-cli.md](11-referencia-cli.md#init).
 Revise o `ship.yaml` gerado ([03-ship-yaml.md](03-ship-yaml.md)) e siga:
 
 ```powershell
-ship add release      # instalador, script, workflow, notas, arquivo de chaves
+ship add release      # instalador, script, notas, arquivo de chaves (o workflow ainda não)
 ship add updater      # integração no app
 flutter pub get
+dart run ship:ship add release   # agora grava o workflow, preso ao commit do kit no pubspec.lock
 dart run ship:ship keygen
 dart run ship:ship doctor
 ```
 
+- O primeiro `add release` termina com `ERRO: ... release.yml não foi
+  gravado`: é esperado. O `release.yml` chama o workflow do kit **no commit
+  do `ship` registrado no `pubspec.lock`**, e o lock só tem o `ship` depois
+  do `flutter pub get`. Por isso o segundo `add release`
+  ([15 §2.1](15-como-funciona.md#21-o-que-dispara)).
 - `add release` e `add updater` aceitam `--dry-run` (mostra sem gravar).
 - O que cada um cria e altera: [08-referencia-arquivos.md](08-referencia-arquivos.md).
 - O `keygen` pede para você colar a chave privada no GitHub: faça a

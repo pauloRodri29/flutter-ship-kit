@@ -17,6 +17,9 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `release-notes/...: "urgency" deve ser...` | notas inválidas | `ship check-notes X.Y.Z` localmente |
 | `... sem chaves públicas (rode ship keygen)` | arquivo de chaves vazio | `ship keygen`, commit |
 | `ship.yaml inválido` | campo errado | `ship doctor` lista todos |
+| `release.yml ... chama o kit no commit X, mas o pubspec.lock está em Y` (`ci-check` ou `doctor`) | o kit mudou no `pubspec.lock` (outra tag, `pub get`) e o `release.yml` não foi regerado | `dart run ship:ship add release`, commit, refazer a tag |
+| `release.yml chama o kit por "@vX.Y.Z" (formato antigo)` | projeto gerado antes da 0.3.0 | `dart run ship:ship add release` |
+| `pubspec.lock sem o ship` / `o ship do pubspec.lock não vem do git do kit` | lock fora do git, ou `dependency_overrides` do kit commitado | `flutter pub get` com o `ship` por git; remova o override; `add release` |
 | `Could not find package "ship"` / `dart run ship:ship` falha | `ship` fora do `dev_dependencies`, ou `kit.git`/`kit.ref` errados | `ship add release`; conferir se a tag do kit existe |
 | `pub get` falha com `could not find git ref 'v0.1.0'` (ou outra tag) | a tag não existe no repositório do kit (a `v0.1.0` nunca foi publicada) | `kit.ref` com uma tag existente (ex.: `v0.2.0`), `ship add release`, `ship add updater`, `flutter pub get` |
 | Falha em "Testes do app" | teste quebrado | `flutter test` localmente |

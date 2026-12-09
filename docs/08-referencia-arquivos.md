@@ -51,7 +51,7 @@ Até lá, uma mudança nesses arquivos precisa ser refeita depois de cada `add`.
 
 | Arquivo | Tipo | Para quê | Pode editar? |
 |---|---|---|---|
-| `.github/workflows/release.yml` | gerado | dispara na tag `v*` e chama o workflow do kit | não: mude o `ship.yaml` |
+| `.github/workflows/release.yml` | gerado | dispara na tag `v*` e chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`. Só é gravado com o `ship` no lock (rode `flutter pub get` antes) | não: mude o `kit.ref` no `ship.yaml` |
 | `installer/setup.iss` | gerado (UTF-8 com BOM, CRLF) | instalador Inno Setup por usuário | não: os valores vêm do `ship.yaml` (`AppId`, mutex, idioma, nome) |
 | `installer/build_installer.ps1` | gerado (UTF-8 com BOM, CRLF) | build + runtime VC++ + Inno Setup → `dist\` (o pipeline o chama com `-Version -BuildNumber`) | não |
 | `release-notes/_modelo.json` | seu | modelo do `prepare` | sim |

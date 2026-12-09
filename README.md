@@ -41,11 +41,12 @@ dart pub global activate --source git https://github.com/pauloRodri29/flutter-sh
 
 # 2. Na raiz do projeto Flutter (com a pasta windows/)
 ship init                 # cria o ship.yaml (pergunta o que não detectar)
-ship add release          # instalador, script de build, workflow, notas, chaves
+ship add release          # instalador, script de build, notas, chaves (o workflow sai no 2º add release)
 ship add updater          # integração no app (gerência de estado do ship.yaml)
                           # + lib/app_update/criterios.dart (seus critérios de aceite)
                           # + lib/app_update/update_ui.dart (sua aparência)
 flutter pub get
+dart run ship:ship add release  # de novo: workflow preso ao commit do kit no pubspec.lock
 dart run ship:ship keygen # par de chaves: pública no projeto, privada no secret
 dart run ship:ship doctor # confere tudo
 

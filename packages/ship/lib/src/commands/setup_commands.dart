@@ -6,6 +6,7 @@ import 'package:args/command_runner.dart';
 import 'package:pub_semver/pub_semver.dart';
 
 import '../config.dart';
+import '../kit_pin.dart';
 import '../patches.dart';
 import '../project.dart';
 import '../templates/project.dart';
@@ -273,8 +274,15 @@ class AddReleaseCommand extends ShipCommand with _Writes {
 
     out('Arquivos:');
     final w = writer(c);
-    w.write('.github/workflows/release.yml',
-        render(callerWorkflowTemplate, values));
+    final pin = _workflowPin(c);
+    if (pin == null) {
+      out('  - pulado     $releaseWorkflowPath (falta o ship no pubspec.lock)');
+    } else {
+      w.write(
+          releaseWorkflowPath,
+          render(callerWorkflowTemplate,
+              {...values, 'kit_sha': pin.sha, 'kit_ref': pin.ref}));
+    }
     w.write('installer/setup.iss', crlf(render(issTemplate, values)),
         bom: true);
     w.write('installer/build_installer.ps1',
@@ -300,6 +308,13 @@ class AddReleaseCommand extends ShipCommand with _Writes {
     applyPatch('.gitignore', patchGitignore, createIfMissing: true);
 
     warnReplaced(w);
+    if (pin == null) {
+      stderr.writeln('ERRO: $releaseWorkflowPath não foi gravado: ele chama o '
+          'workflow do kit no commit do ship do pubspec.lock, e o lock ainda '
+          'não tem o ship (vindo do git do kit). Rode "flutter pub get" e '
+          'depois "dart run ship:ship add release".');
+      return 1;
+    }
     out('''
 
 Próximos passos:
@@ -308,6 +323,30 @@ Próximos passos:
   configure o GitHub               docs/04-github.md do kit
   dart run ship:ship doctor''');
     return 0;
+  }
+
+  /// Commit e tag com que o release.yml chama o workflow do kit: os do ship
+  /// no pubspec.lock. Com o ship por path (override de teste), mantém o
+  /// commit que já está no release.yml. `null`: não dá para saber.
+  ({String sha, String ref})? _workflowPin(ShipConfig c) {
+    final locked = lockedPackage(root, 'ship');
+    if (locked != null &&
+        locked.source == 'git' &&
+        isCommitSha(locked.commit)) {
+      final ref = locked.ref;
+      return (
+        sha: locked.commit!,
+        ref: ref != null && !isCommitSha(ref) ? ref : c.kitRef
+      );
+    }
+    final current = currentWorkflowPin(root);
+    if (locked?.source == 'path' && current != null && current.isCommit) {
+      warn('ship por path (dependency_overrides): o $releaseWorkflowPath '
+          'continua no commit anterior do kit (${current.target}). Remova o '
+          'override antes da release.');
+      return (sha: current.target, ref: current.comment ?? c.kitRef);
+    }
+    return null;
   }
 
   String _defaultBranch() {

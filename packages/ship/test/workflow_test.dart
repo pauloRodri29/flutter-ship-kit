@@ -7,6 +7,8 @@ import 'package:ship/src/templates/render.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
+const _sha = '8a709101a7571e037ca03be0635f3c03ea8699e9';
+
 Iterable<YamlMap> _steps(YamlMap job) =>
     (job['steps'] as YamlList).cast<YamlMap>();
 
@@ -16,7 +18,8 @@ void main() {
   final reusable = loadYaml(reusableText) as YamlMap;
   final callerText = render(callerWorkflowTemplate, {
     'kit_repo': 'dono/flutter-ship-kit',
-    'kit_ref': 'v0.1.0',
+    'kit_sha': _sha,
+    'kit_ref': 'v0.3.0',
     'flutter_version': '3.41.4',
     'default_branch': 'main',
   });
@@ -25,10 +28,19 @@ void main() {
   final build = jobs['build'] as YamlMap;
   final publish = jobs['publish'] as YamlMap;
 
-  test('workflow gerado chama o kit fixado numa tag', () {
+  test('workflow gerado chama o kit preso a um commit, com a tag em comentário',
+      () {
     final job = (caller['jobs'] as YamlMap)['release'] as YamlMap;
+    // Tag pode ser movida; o commit não (docs/14, seção 4).
     expect(job['uses'],
-        'dono/flutter-ship-kit/.github/workflows/windows-release.yml@v0.1.0');
+        'dono/flutter-ship-kit/.github/workflows/windows-release.yml@$_sha');
+    expect(
+        RegExp(
+                r'^\s*uses: \S+/\.github/workflows/windows-release\.yml'
+                r'@[0-9a-f]{40} # v\d+\.\d+\.\d+$',
+                multiLine: true)
+            .hasMatch(callerText),
+        isTrue);
   });
 
   test('release só por tag vX.Y.Z', () {

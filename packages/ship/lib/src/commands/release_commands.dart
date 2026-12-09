@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+import '../kit_pin.dart';
 import '../release.dart';
 import 'base.dart';
 
@@ -251,6 +252,12 @@ class CiCheckCommand extends ShipCommand {
     final keys = readPublicKeys(path(c.publicKeys));
     if (keys.isEmpty) {
       errors.add('${c.publicKeys} sem chaves públicas (rode ship keygen)');
+    }
+
+    // O workflow precisa rodar o mesmo kit do pubspec.lock (docs/14, 4).
+    final pin = checkWorkflowPin(root);
+    if (pin.level != PinLevel.ok) {
+      errors.add('${pin.message}${pin.fix == null ? '' : ' → ${pin.fix}'}');
     }
 
     final notesFile = '${c.notesDir}/$version.json';

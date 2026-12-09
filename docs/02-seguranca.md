@@ -106,7 +106,8 @@ alguém enfraquecer o workflow, o CI do kit falha.
   `build` produz é assinado: uma dependência maliciosa vira uma atualização
   assinada. Revise as dependências.
 - O workflow e o `ship` que rodam no `publish` vêm do **repositório do
-  kit**, na tag de `kit.ref`. Quem pode alterar o kit tem acesso à chave na
+  kit**, no commit do `ship` gravado no `pubspec.lock` (o `release.yml`
+  chama o workflow por esse commit, não pela tag). Quem pode alterar o kit tem acesso à chave na
   próxima release: use sempre uma tag (nunca branch) e restrinja a escrita no
   kit.
 - `sign` é sempre seguido de `verify` com as chaves do projeto.

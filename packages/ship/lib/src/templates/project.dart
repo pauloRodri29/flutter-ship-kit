@@ -79,7 +79,10 @@ concurrency:
 
 jobs:
   release:
-    uses: @@kit_repo@@/.github/workflows/windows-release.yml@@@kit_ref@@
+    # Preso ao commit do ship no pubspec.lock (o comentário é a tag): o
+    # pipeline roda o mesmo kit que o projeto usa. Mude o kit.ref no
+    # ship.yaml e rode "ship add release", nunca à mão.
+    uses: @@kit_repo@@/.github/workflows/windows-release.yml@@@kit_sha@@ # @@kit_ref@@
     with:
       flutter-version: '@@flutter_version@@'
       # VARIÁVEIS do repositório (Settings > Secrets and variables > Actions >

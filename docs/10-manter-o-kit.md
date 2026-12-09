@@ -46,11 +46,16 @@ limites, nomes de arquivo) aparecem na tabela de
 3. No projeto:
    ```powershell
    dart run ship:ship add release --dry-run   # veja o que muda
-   dart run ship:ship add release
+   dart run ship:ship add release             # troca o ref no pubspec e regera
    dart run ship:ship add updater
    flutter pub get
+   dart run ship:ship add release             # de novo: prende o workflow ao commit novo do lock
    dart run ship:ship doctor
    ```
+   O segundo `add release` é necessário porque o commit da tag nova só entra
+   no `pubspec.lock` depois do `pub get`. Sem ele, o `doctor` e o `ci-check`
+   do pipeline acusam o `release.yml` num commit diferente do lock. O `ship`
+   não roda o `pub get` sozinho: ele mesmo é trocado pelo `pub get`.
 4. Os gerados são sempre substituídos. Um que você editou aparece como
    `~ substituído (havia edição sua)` (o `--dry-run` do passo 3 já mostra):
    veja o que perdeu com `git diff` e leve para o `ship.yaml` ou os arquivos

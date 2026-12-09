@@ -34,11 +34,21 @@ packages/desktop_updater_flutter      roda dentro do app instalado
 ### 2.1 O que dispara
 
 O `release.yml` gerado no seu projeto escuta `push` de tags `v*.*.*` e chama
-o workflow reutilizável do kit:
+o workflow reutilizável do kit **preso a um commit**, com a tag em
+comentário:
 
 ```yaml
-uses: <dono>/flutter-ship-kit/.github/workflows/windows-release.yml@<kit.ref>
+uses: <dono>/flutter-ship-kit/.github/workflows/windows-release.yml@<sha de 40 caracteres> # v0.3.0
 ```
+
+- O commit e a tag vêm do `ship` no `pubspec.lock` do projeto (`resolved-ref`
+  e `ref`). Assim, o workflow que roda é o do **mesmo** commit do `ship` que
+  o job usa depois do `pub get`: o pipeline roda o kit que o projeto testou.
+- Um commit não pode ser movido; uma tag pode. Mesmo que alguém mova a tag
+  do kit, o projeto continua no commit gravado.
+- O `ship add release` escreve essa linha (sem o `ship` no lock, ele não
+  grava o `release.yml`). O `doctor` e o `ship ci-check` (passo 4 do
+  `build`) dão erro se o commit do `release.yml` não for o do lock.
 
 Ele passa **um a um** os três secrets (`UPDATE_SIGNING_KEY`, `DIST_TOKEN`,
 `FIREBASE_SA_KEY`) e as duas variáveis (`UPDATE_DIST_REPO`,
@@ -51,7 +61,7 @@ Ele passa **um a um** os três secrets (`UPDATE_SIGNING_KEY`, `DIST_TOKEN`,
 | 1 | checkout | código na tag, com o histórico inteiro (`fetch-depth: 0`, para conferir a branch) | — |
 | 2 | Flutter | instala a versão de `release.flutter_version` | versão inexistente |
 | 3 | `flutter pub get` | baixa as dependências, **inclusive o `ship` na versão do `pubspec.lock`** | `kit.ref` aponta para tag que não existe |
-| 4 | `ship ci-check` | tag = `version` do pubspec; tag num commit da branch padrão; `UPDATE_DIST_REPO` válido; ≥ 1 chave pública; notas da versão existem e são válidas. Lista **todos** os erros de uma vez | qualquer item acima |
+| 4 | `ship ci-check` | tag = `version` do pubspec; tag num commit da branch padrão; `UPDATE_DIST_REPO` válido; ≥ 1 chave pública; notas da versão existem e são válidas; `release.yml` no commit do `ship` do lock. Lista **todos** os erros de uma vez | qualquer item acima |
 | 5 | testes dos `dart_packages` | `dart pub get` + `dart test` em cada pacote listado no `ship.yaml` | teste falhando |
 | 6 | `flutter test` | só se existir a pasta `test/` | teste falhando |
 | 7 | Inno Setup | `choco install innosetup` | — |
