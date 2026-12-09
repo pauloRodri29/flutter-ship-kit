@@ -35,7 +35,7 @@ mixin _Writes on ShipCommand {
   GeneratedFiles writer([ShipConfig? config]) {
     if (argResults!['force'] as bool) {
       warn('--force não é mais necessário: arquivos gerados são sempre '
-          'substituídos, e os seus (ship.yaml, criterios.dart, '
+          'substituídos, e os seus (ship.yaml, ajustes.dart, criterios.dart, '
           'update_ui.dart, notas, chaves) nunca são tocados.');
     }
     final locked = lockedPackage(root, 'ship');
@@ -53,7 +53,8 @@ mixin _Writes on ShipCommand {
     warn('${dryRun ? 'seriam substituídos' : 'foram substituídos'} arquivos '
         'gerados que tinham edição sua: ${edited.join(', ')}. Veja o que '
         '${dryRun ? 'perderia' : 'perdeu'} com "git diff". O que é seu vai '
-        'nos arquivos do projeto (criterios.dart, update_ui.dart) ou no '
+        'nos arquivos do projeto (ajustes.dart, criterios.dart, '
+        'update_ui.dart) ou no '
         '$configFileName.');
   }
 
@@ -406,6 +407,8 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
       w.write('${c.updaterDir}/$stateFile', updaterStateTemplates[c.state]!);
     }
     // do projeto: criados uma vez, nunca sobrescritos
+    w.createOnly(
+        '${c.updaterDir}/ajustes.dart', render(updaterAjustesTemplate, values));
     w.createOnly('${c.updaterDir}/criterios.dart', updaterCriteriaTemplate);
     w.createOnly(uiPath, updaterUiTemplates[c.ui]!);
     final modeChanged = uiMode != null && uiMode != c.ui;
@@ -440,6 +443,7 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
       'import_core': 'package:${project.name}/$importPath/app_update.dart',
       'state_main': updaterStateMain[c.state]!,
       'criteria_file': '${c.updaterDir}/criterios.dart',
+      'ajustes_file': '${c.updaterDir}/ajustes.dart',
       'ui_file': uiPath,
       'ui': c.ui,
     }));

@@ -184,6 +184,16 @@ void main() {
         contains('criteria: criteriosDeAceite'));
     expect(read('lib/app_update/criterios.dart'),
         contains('// ship:novos-criterios'));
+    // textos, aparelho e armazenamento: ajustes.dart (do projeto)
+    final core = read('lib/app_update/app_update.dart');
+    expect(core, contains("import 'ajustes.dart';"));
+    expect(core, contains('texts: appUpdateTexts(context),'));
+    expect(core, contains('device: appUpdateDevice,'));
+    expect(core, contains('storage: appUpdateStorage(),'));
+    expect(core, isNot(contains('UpdateTexts.pt')));
+    expect(read('lib/app_update/ajustes.dart'),
+        contains("UpdateTexts.pt(appName: 'Demo App')"));
+    expect(r.stdout, contains('lib/app_update/ajustes.dart'));
     // aparência: modo default (ship.yaml do init já traz "ui: default")
     expect(read('ship.yaml'), contains('ui: default'));
     expect(read('lib/app_update/update_ui.dart'),
@@ -265,10 +275,17 @@ void main() {
     final bad = await ship(['add', 'criterion', 'Fila-Vazia']);
     expect(bad.exitCode, 64);
 
-    // o add updater de novo não mexe no criterios.dart do projeto
+    // o add updater de novo não mexe no criterios.dart nem no ajustes.dart
+    const ajustesRel = 'lib/app_update/ajustes.dart';
+    final ajustes = read(ajustesRel).replaceFirst(
+        "UpdateTexts.pt(appName: 'Demo App')",
+        "UpdateTexts.en(appName: 'Demo App')");
+    File(p.join(dir.path, ajustesRel)).writeAsStringSync(ajustes);
     final upd = await ship(['add', 'updater', '--force']);
     expect(upd.exitCode, 0);
     expect(read('lib/app_update/criterios.dart'), contains(id));
+    expect(read(ajustesRel), ajustes);
+    expect(upd.stdout, isNot(contains('substituído')));
   });
 
   test('update_ui.dart é do projeto; troca de modo grava exemplo e avisa',

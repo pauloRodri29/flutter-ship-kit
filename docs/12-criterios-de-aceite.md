@@ -27,6 +27,8 @@ O `app_update.dart` gerado já liga tudo:
 final appUpdate = UpdateController(
   criteria: criteriosDeAceite,
   steps: etapas,
+  device: appUpdateDevice,         // ajustes.dart (seção 5)
+  storage: appUpdateStorage(),     // ajustes.dart
 );
 ```
 
@@ -130,24 +132,24 @@ precisa estar vazia" é critério; "fechar o Hive" é etapa.
 
 Bateria e rede limitada não são critérios: o kit já sabe o limite certo para
 cada urgência (ex.: `normal` pede 30% de bateria e espera Wi-Fi; `critical`
-aceita 15%). Você só diz como ler:
+aceita 15%). Você só diz como ler, no `appUpdateDevice` do
+`lib/app_update/ajustes.dart` (arquivo seu; o `app_update.dart` gerado o
+passa ao controlador):
 
 ```dart
-final appUpdate = UpdateController(
-  criteria: criteriosDeAceite,
-  steps: etapas,
-  device: UpdateDeviceInfo(
-    batteryPercent: () async => Battery().batteryLevel,         // battery_plus
-    charging: () async =>
-        await Battery().batteryState == BatteryState.charging,
-    metered: () async => null,          // null = desconhecido, não bloqueia
-    checkDiskSpace: true,               // padrão: confere o disco livre
-  ),
+// ajustes.dart
+final UpdateDeviceInfo appUpdateDevice = UpdateDeviceInfo(
+  batteryPercent: () async => Battery().batteryLevel,         // battery_plus
+  charging: () async =>
+      await Battery().batteryState == BatteryState.charging,
+  metered: () async => null,          // null = desconhecido, não bloqueia
+  checkDiskSpace: true,               // padrão: confere o disco livre
 );
 ```
 
-Sem `device`, bateria e rede não bloqueiam (bom para desktop de mesa). O
-espaço em disco é sempre conferido, a menos que `checkDiskSpace: false`.
+Com o modelo do ship (`UpdateDeviceInfo()`), bateria e rede não bloqueiam
+(bom para desktop de mesa). O espaço em disco é sempre conferido, a menos
+que `checkDiskSpace: false`.
 
 ## 6. Exemplos comuns
 
@@ -260,7 +262,7 @@ UpdateStep.of(() => 'backup'.tr(), () => banco.backup()),
 | `UpdateStep('...', run)` | `UpdateStep.of(() => ..., run)` |
 
 Os textos fixos do kit (`Executando...`, "Não foi possível concluir...",
-"Estou ciente") ficam em `UpdateTexts` ([05](05-integrar-no-app.md#4-textos-e-tradução)).
+"Estou ciente") ficam em `UpdateTexts` ([05](05-integrar-no-app.md#textos-e-tradução)).
 
 ## 8. Testar os critérios
 

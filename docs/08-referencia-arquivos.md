@@ -7,7 +7,7 @@ Todo arquivo que o ship escreve é de um destes três tipos:
 | Tipo | Regra | Exemplos |
 |---|---|---|
 | **gerado** | o ship escreve o arquivo inteiro e, ao rodar de novo, **substitui sempre**, mesmo que você tenha editado | `release.yml`, `setup.iss`, `build_installer.ps1`, `app_update.dart`, arquivo da gerência de estado |
-| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `criterios.dart`, `update_ui.dart`, notas, `public_keys.json` |
+| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, notas, `public_keys.json` |
 | **alterado** | arquivo do projeto que recebe só mudanças **pontuais e idempotentes** | `pubspec.yaml`, `main.cpp`, `CMakeLists.txt`, `.gitignore` |
 
 **Não edite os gerados.** O que é do projeto vai no `ship.yaml` ou nos
@@ -35,11 +35,11 @@ rodar `add release`/`add updater`:
 - O `ship doctor` avisa cada gerado editado à mão ("será substituído no
   próximo `add`").
 
-Ainda **não há** arquivo seu para os textos, o aparelho e o armazenamento
-(hoje no `app_update.dart`) nem para extras do instalador (hoje no
-`setup.iss`): eles chegam na 0.3.0 (`ajustes.dart` e `setup.extra.iss`,
-[doc 14 §6](14-biblioteca-e-geracao.md#6-tirar-dos-gerados-o-que-é-do-projeto)).
-Até lá, uma mudança nesses arquivos precisa ser refeita depois de cada `add`.
+Textos, dados do aparelho e armazenamento ficam no `ajustes.dart` (seu).
+Ainda **não há** arquivo seu para extras do instalador (hoje no
+`setup.iss`): ele chega na 0.3.0 (`setup.extra.iss`,
+[doc 14 §6.2](14-biblioteca-e-geracao.md#62-installersetupextraiss-novo-seu)).
+Até lá, uma mudança no `setup.iss` precisa ser refeita depois de cada `add`.
 
 ## `ship init`
 
@@ -67,7 +67,8 @@ Até lá, uma mudança nesses arquivos precisa ser refeita depois de cada `add`.
 
 | Arquivo | Tipo | Para quê |
 |---|---|---|
-| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`), textos. **Não edite**: substituído a cada `add updater` |
+| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`; os textos, o aparelho e o armazenamento vêm do `ajustes.dart`). **Não edite**: substituído a cada `add updater` |
+| `lib/app_update/ajustes.dart` | criado uma vez, **do projeto** | `appUpdateTexts(context)` (textos), `appUpdateDevice` (bateria, carregador, rede limitada) e `appUpdateStorage()` (onde guardar o estado) ([doc 05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-ajustesdart)). O ship nunca sobrescreve; mantenha os três nomes e tipos |
 | `lib/app_update/update_ui.dart` | criado uma vez, **do projeto** | aparência da atualização: `appUpdateStyle(context)` e, conforme `updater.ui`, `appUpdateComponents` ou `buildUpdateModal`/`buildWhatsNew`/`buildUpdateFooter` ([doc 13](13-interface-personalizada.md)). A 1ª linha (`// ship:ui=<modo>`) diz o modo. O ship nunca sobrescreve |
 | `lib/app_update/update_ui_<modo>_exemplo.dart` | gerado só ao trocar `updater.ui` | o modelo do modo novo, para copiar para o `update_ui.dart`. Apague depois (o `doctor` avisa enquanto existir) |
 | `lib/app_update/criterios.dart` | criado uma vez, **do projeto** | critérios de aceite e etapas ([doc 12](12-criterios-de-aceite.md)). O ship nunca sobrescreve; o `ship add criterion` só insere acima da marca `// ship:novos-criterios` |

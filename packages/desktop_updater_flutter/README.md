@@ -62,7 +62,7 @@ Três níveis, combináveis (do mais simples ao mais livre):
 ```dart
 UpdateOverlay(
   controller: appUpdate,
-  texts: appUpdateTexts,
+  texts: appUpdateTexts(context),
   // 1. tokens: o visual do kit com os seus textos, cores e ícones
   style: UpdateStyle(accent: minhaCor, titleStyle: meuTitulo),
   // 2. peças: os seus widgets em pontos pontuais

@@ -71,7 +71,8 @@ enxerga o tema do app (inclusive uma `ThemeExtension` sua).
 
 O `app_update.dart` é **gerado**: o `add updater` o substitui sempre, já com
 os argumentos do modo novo. Não o edite: o que é seu fica em
-`update_ui.dart` e `criterios.dart`.
+`update_ui.dart`, `criterios.dart` e `ajustes.dart` (textos, aparelho e
+armazenamento).
 
 ## 3. Nível 1: tokens
 
@@ -360,7 +361,8 @@ seu widget:
 | motivos do aparelho sem repetir os critérios; "Estou ciente" quando algum motivo não bloqueia | `UpdateChecklistView` |
 | rodapé: desligado, versão nova (rótulo por estado, pulso) ou verificação manual | `UpdateFooterView` |
 
-Os textos vêm do `UpdateTexts` ([doc 05](05-integrar-no-app.md#4-textos-e-tradução)):
+Os textos vêm do `UpdateTexts`, montado em `appUpdateTexts(context)` no
+`ajustes.dart` ([doc 05](05-integrar-no-app.md#textos-e-tradução)):
 para mudar uma palavra, mude o texto, não o widget.
 
 ## 7. Testar a sua interface
@@ -405,6 +407,7 @@ Veja também [09-problemas.md](09-problemas.md).
 |---|---|---|
 | Mudei `updater.ui` e nada mudou | o `update_ui.dart` é seu e não é sobrescrito | copie do `update_ui_<modo>_exemplo.dart` (seção 2) |
 | `Undefined name 'buildUpdateModal'` (ou `appUpdateComponents`) | `app_update.dart` no modo novo, `update_ui.dart` no antigo | passe para o `update_ui.dart` o que o aviso do `add updater` listou |
+| Uma mudança minha no `app_update.dart` sumiu | ele é gerado e o `add updater` o substitui | veja com `git diff` e leve para `update_ui.dart` (aparência) ou `ajustes.dart` (textos, aparelho, armazenamento) |
 | Erro num `switch` depois de atualizar o kit | caso novo numa visão selada | trate o caso (o `CHANGELOG.md` diz qual) |
 | Uma peça "sumiu" (ex.: a `criterion` não é chamada) | a peça de fora (`checklist`) foi substituída sem usar o `fallback` | use o `fallback` ou desenhe a de dentro você mesmo (seção 4) |
 | `UpdateScope não encontrado` | `Default*` ou um builder usado fora do `UpdateOverlay` | use dentro do `MaterialApp.builder` (ou envolva num `UpdateScope`) |

@@ -178,7 +178,8 @@ class DoctorCommand extends ShipCommand {
       warning(
           'arquivo gerado editado à mão: $rel será substituído no próximo '
               '"$command"',
-          'leve o que é seu para criterios.dart, update_ui.dart ou o '
+          'leve o que é seu para ajustes.dart, criterios.dart, '
+              'update_ui.dart ou o '
               '$configFileName; veja a diferença com "git diff"');
     }
     if (registered.isNotEmpty && edited.isEmpty) {

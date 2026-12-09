@@ -371,7 +371,7 @@ Ao ligar, o controlador lê o "Novidades" gravado no passo 5.7:
 - O `state.json` é gravado num `.tmp` e trocado de uma vez: desligar no meio
   não corrompe. Arquivo ilegível é ignorado (começa do zero).
 - Para guardar em outro lugar (Hive, SharedPreferences), passe o seu
-  `UpdateStorage` ao `UpdateController`.
+  `UpdateStorage` em `appUpdateStorage()`, no `ajustes.dart`.
 - Nada disso tem dado pessoal: só versões, horários e as notas publicadas.
 
 ## 7. Aviso em tempo real (Firebase)

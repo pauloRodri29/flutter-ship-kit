@@ -62,7 +62,7 @@ Integração no app para `updater.state`.
 | Entrada | `ship.yaml` (`app`, `updater`, `release.public_keys`, `kit`), `pubspec.yaml` |
 |---|---|
 | Cria/atualiza | `<updater.dir>/app_update.dart` (com `style:` e os argumentos do modo `updater.ui`) e o arquivo da gerência de estado |
-| Cria (só se não existir) | `<updater.dir>/criterios.dart` e `<updater.dir>/update_ui.dart` (modelo do modo `updater.ui`: `default` = tokens comentados; `components` = cada peça em esqueleto; `custom` = modal, "Novidades" e rodapé completos) |
+| Cria (só se não existir) | `<updater.dir>/ajustes.dart` (textos, aparelho e armazenamento; o `app_update.dart` lê dele), `<updater.dir>/criterios.dart` e `<updater.dir>/update_ui.dart` (modelo do modo `updater.ui`: `default` = tokens comentados; `components` = cada peça em esqueleto; `custom` = modal, "Novidades" e rodapé completos) |
 | Grava ao trocar de modo | `<updater.dir>/update_ui_<modo>_exemplo.dart`, quando o `update_ui.dart` existe com outra marca `// ship:ui=` (o seu não é tocado) |
 | Altera | `pubspec.yaml` (dependência `desktop_updater_flutter`, asset das chaves) |
 | Imprime | o trecho para o `main.dart` (o ship não edita o seu) e onde fica a aparência |

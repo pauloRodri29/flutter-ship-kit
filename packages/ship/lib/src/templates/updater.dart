@@ -4,11 +4,12 @@ library;
 const updaterCoreTemplate =
     r'''// Integração da atualização interna (flutter-ship-kit).
 // Gerado: substituído a cada "ship add updater". Não edite: o que é seu
-// fica em criterios.dart e update_ui.dart.
+// fica em ajustes.dart, criterios.dart e update_ui.dart.
 // Guia: docs/05-integrar-no-app.md do kit.
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/material.dart';
 
+import 'ajustes.dart';
 import 'criterios.dart';
 import 'update_ui.dart';
 
@@ -17,17 +18,13 @@ const kUpdateAppId = '@@app_id@@';
 const kUpdateDataFolder = '@@data_folder@@';
 const kUpdateKeysAsset = '@@keys_asset@@';
 
-/// Textos do modal e do rodapé. Troque por `UpdateTexts.en(...)` ou monte a
-/// partir do seu sistema de tradução (docs/05, "Textos").
-final appUpdateTexts = UpdateTexts.pt(appName: '@@app_name@@');
-
-/// O controlador único da atualização (um `ChangeNotifier`). Os critérios
-/// de aceite e as etapas do projeto ficam em criterios.dart.
+/// O controlador único da atualização (um `ChangeNotifier`). Critérios de
+/// aceite e etapas: criterios.dart. Aparelho e armazenamento: ajustes.dart.
 final appUpdate = UpdateController(
   criteria: criteriosDeAceite,
   steps: etapas,
-  // Bateria, conexão limitada e espaço em disco (docs/12, "Do aparelho"):
-  // device: UpdateDeviceInfo(batteryPercent: ..., charging: ...),
+  device: appUpdateDevice,
+  storage: appUpdateStorage(),
 );
 
 /// Chame no `main()` SEM await (não atrasa a abertura do app):
@@ -42,13 +39,43 @@ Future<void> startAppUpdate() async {
 
 /// No MaterialApp: `builder: appUpdateBuilder`. Mostra o modal e o
 /// "Novidades" por cima de qualquer tela. Aparência (modo @@ui@@):
-/// update_ui.dart.
+/// update_ui.dart. Textos: ajustes.dart.
 Widget appUpdateBuilder(BuildContext context, Widget? child) => UpdateOverlay(
       controller: appUpdate,
-      texts: appUpdateTexts,
+      texts: appUpdateTexts(context),
       style: appUpdateStyle(context),
 @@ui_overlay_args@@      child: child ?? const SizedBox.shrink(),
     );
+''';
+
+/// `ajustes.dart`: arquivo do projeto, criado uma vez (createOnly).
+const updaterAjustesTemplate =
+    r'''// Ajustes da atualização deste projeto: textos, aparelho e armazenamento.
+// Arquivo SEU: o ship cria uma vez e não mexe mais. O app_update.dart
+// (gerado) lê tudo daqui.
+// Guia: docs/05-integrar-no-app.md do kit.
+import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
+import 'package:flutter/widgets.dart';
+
+/// Textos do modal e do rodapé. Troque por `UpdateTexts.en(...)`, ajuste
+/// com `.copyWith(...)` ou monte pela tradução do app, lida do [context]
+/// (docs/05, "Textos"). Fora do modal: `appUpdateTexts(context).xxx`.
+UpdateTexts appUpdateTexts(BuildContext context) =>
+    UpdateTexts.pt(appName: '@@app_name@@');
+
+/// Bateria, carregador e conexão limitada (docs/12, "Do aparelho").
+/// Padrão: não informa (só confere o espaço em disco). Exemplo:
+///   UpdateDeviceInfo(
+///     batteryPercent: () async => ...,
+///     charging: () async => ...,
+///   )
+/// `final`, e não `const`: assim aceita funções.
+final UpdateDeviceInfo appUpdateDevice = UpdateDeviceInfo();
+
+/// Onde guardar o estado da atualização (adiamentos e notas do
+/// "Novidades"). null = padrão do kit (state.json na pasta do kit). Para usar
+/// o banco do app, devolva uma implementação de `UpdateStorage`.
+UpdateStorage? appUpdateStorage() => null;
 ''';
 
 const updaterCriteriaTemplate =
@@ -131,7 +158,7 @@ const statePackage = {
 const updaterStateTemplates = {
   'provider': r'''// Integração com Provider (flutter-ship-kit).
 // Gerado: substituído a cada "ship add updater". Não edite: o que é seu
-// fica em criterios.dart e update_ui.dart.
+// fica em ajustes.dart, criterios.dart e update_ui.dart.
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -154,7 +181,7 @@ class AppUpdateProvider extends StatelessWidget {
 ''',
   'getx': r'''// Integração com GetX (flutter-ship-kit).
 // Gerado: substituído a cada "ship add updater". Não edite: o que é seu
-// fica em criterios.dart e update_ui.dart.
+// fica em ajustes.dart, criterios.dart e update_ui.dart.
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:get/get.dart';
 
@@ -196,7 +223,7 @@ class AppUpdateService extends GetxService {
 ''',
   'bloc': r'''// Integração com Bloc (Cubit) (flutter-ship-kit).
 // Gerado: substituído a cada "ship add updater". Não edite: o que é seu
-// fica em criterios.dart e update_ui.dart.
+// fica em ajustes.dart, criterios.dart e update_ui.dart.
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'app_update.dart';
@@ -252,7 +279,7 @@ class AppUpdateCubit extends Cubit<AppUpdateView> {
 ''',
   'mobx': r'''// Integração com MobX, sem build_runner (flutter-ship-kit).
 // Gerado: substituído a cada "ship add updater". Não edite: o que é seu
-// fica em criterios.dart e update_ui.dart.
+// fica em ajustes.dart, criterios.dart e update_ui.dart.
 import 'package:mobx/mobx.dart';
 
 import 'app_update.dart';
@@ -308,6 +335,9 @@ Próximos passos (o ship NÃO edita seu main.dart):
 
   // critérios de aceite e etapas: @@criteria_file@@
   // (novo critério: ship add criterion <id>)
+
+  // textos, bateria/carregador e armazenamento: @@ajustes_file@@
+  // (fora do modal, os textos são appUpdateTexts(context).xxx)
 
   // onde quiser o botão "Atualização disponível" / "Verificar atualização":
   const UpdateFooter()

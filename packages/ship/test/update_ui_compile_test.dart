@@ -1,11 +1,14 @@
-// Os três modelos de update_ui.dart (com o app_update.dart e o criterios.dart
-// de cada modo) passam no `flutter analyze`, com flutter_lints, num projeto
-// Flutter de verdade que usa o desktop_updater_flutter deste repositório.
+// O que o "ship add updater" gera (app_update.dart, ajustes.dart,
+// criterios.dart, update_ui.dart e o arquivo da gerência de estado) passa no
+// `flutter analyze`, com flutter_lints, num projeto Flutter de verdade que
+// usa o desktop_updater_flutter deste repositório.
 //
-// Precisa do Flutter no PATH (pulado sem ele). Usa o cache do pub
-// (--offline): rode antes um `flutter pub get` em
-// packages/desktop_updater_flutter.
-@Tags(['flutter'])
+// Precisa do Flutter no PATH (pulado sem ele).
+// - tag flutter: os três modos de updater.ui, com as gerências none e
+//   provider. Usa o cache do pub (--offline): rode antes um
+//   `flutter pub get` em packages/desktop_updater_flutter.
+// - tag flutter-net: getx, bloc e mobx, que baixam pacotes. Roda no CI
+//   (CI=true) ou com SHIP_TEST_NET=1; fora disso fica pulado.
 @Timeout(Duration(minutes: 6))
 library;
 
@@ -31,18 +34,38 @@ bool _hasFlutter() {
   }
 }
 
-void main() {
-  final skip = _hasFlutter() ? false : 'Flutter não está no PATH';
+bool _netAllowed() {
+  final env = Platform.environment;
+  return env['CI'] == 'true' || env['SHIP_TEST_NET'] == '1';
+}
 
-  test('os três modos compilam e passam no flutter_lints', () async {
-    final kit = p.absolute('..', 'desktop_updater_flutter');
-    final dir = await Directory.systemTemp.createTemp('ship_ui_');
-    addTearDown(() => dir.delete(recursive: true));
-    void write(String rel, String content) => File(p.join(dir.path, rel))
-      ..createSync(recursive: true)
-      ..writeAsStringSync(content);
+/// Versões das gerências de estado no pubspec do projeto de teste.
+const _stateVersions = {
+  'provider': '^6.1.2',
+  'get': '^4.7.2',
+  'flutter_bloc': '^9.1.0',
+  'mobx': '^2.5.0',
+};
 
-    write('pubspec.yaml', '''
+/// Monta um projeto com o que o `add updater` gera para cada [ui] (em
+/// `lib/<ui>/`) e cada [states] (em `lib/state_<state>/`, modo default) e
+/// roda `flutter pub get` + `flutter analyze`.
+Future<void> _analyze(
+    {required Iterable<String> uis,
+    required List<String> states,
+    required bool offline}) async {
+  final kit = p.absolute('..', 'desktop_updater_flutter');
+  final dir = await Directory.systemTemp.createTemp('ship_ui_');
+  addTearDown(() => dir.delete(recursive: true));
+  void write(String rel, String content) => File(p.join(dir.path, rel))
+    ..createSync(recursive: true)
+    ..writeAsStringSync(content);
+
+  final deps = [
+    for (final s in states)
+      if (statePackage[s] case final pkg?) '  $pkg: ${_stateVersions[pkg]}',
+  ];
+  write('pubspec.yaml', '''
 name: ui_check
 publish_to: none
 environment:
@@ -52,32 +75,63 @@ dependencies:
     sdk: flutter
   desktop_updater_flutter:
     path: ${kit.replaceAll(r'\', '/')}
+${deps.join('\n')}
 dev_dependencies:
   flutter_lints: ^6.0.0
 ''');
-    write('analysis_options.yaml',
-        'include: package:flutter_lints/flutter.yaml\n');
+  write(
+      'analysis_options.yaml', 'include: package:flutter_lints/flutter.yaml\n');
 
-    for (final mode in updaterUiModes) {
-      final c = ShipConfig.parse(validYaml.replaceFirst(
-          'state: provider', 'state: provider\n  ui: $mode'));
-      write('lib/$mode/app_update.dart',
-          render(updaterCoreTemplate, appUpdateValues(c)));
-      write('lib/$mode/criterios.dart', updaterCriteriaTemplate);
-      write('lib/$mode/$updateUiFile', updaterUiTemplates[mode]!);
-      // O exemplo da troca de modo também fica dentro de lib/.
-      write(
-          'lib/$mode/${updateUiExampleFile(mode)}', updaterUiTemplates[mode]!);
+  void writeUpdater(String folder,
+      {required String ui, required String state}) {
+    final c = ShipConfig.parse(
+        validYaml.replaceFirst('state: provider', 'state: $state\n  ui: $ui'));
+    final values = appUpdateValues(c);
+    write('lib/$folder/app_update.dart', render(updaterCoreTemplate, values));
+    write('lib/$folder/ajustes.dart', render(updaterAjustesTemplate, values));
+    write('lib/$folder/criterios.dart', updaterCriteriaTemplate);
+    write('lib/$folder/$updateUiFile', updaterUiTemplates[ui]!);
+    if (updaterStateFileName[state] case final stateFile?) {
+      write('lib/$folder/$stateFile', updaterStateTemplates[state]!);
     }
+  }
 
-    Future<ProcessResult> flutter(List<String> args) =>
-        Process.run('flutter', args,
-            workingDirectory: dir.path, runInShell: true);
+  for (final ui in uis) {
+    writeUpdater(ui, ui: ui, state: 'none');
+    // O exemplo da troca de modo também fica dentro de lib/.
+    write('lib/$ui/${updateUiExampleFile(ui)}', updaterUiTemplates[ui]!);
+  }
+  for (final state in states) {
+    writeUpdater('state_$state', ui: 'default', state: state);
+  }
 
-    final get = await flutter(['pub', 'get', '--offline']);
-    expect(get.exitCode, 0, reason: '${get.stdout}${get.stderr}');
-    final analyze = await flutter(['analyze']);
-    expect(analyze.exitCode, 0, reason: '${analyze.stdout}${analyze.stderr}');
-    expect('${analyze.stdout}', contains('No issues found'));
-  }, skip: skip);
+  Future<ProcessResult> flutter(List<String> args) =>
+      Process.run('flutter', args,
+          workingDirectory: dir.path, runInShell: true);
+
+  final get = await flutter(['pub', 'get', if (offline) '--offline']);
+  expect(get.exitCode, 0, reason: '${get.stdout}${get.stderr}');
+  final analyze = await flutter(['analyze']);
+  expect(analyze.exitCode, 0, reason: '${analyze.stdout}${analyze.stderr}');
+  expect('${analyze.stdout}', contains('No issues found'));
+}
+
+void main() {
+  final hasFlutter = _hasFlutter();
+  final skip = hasFlutter ? false : 'Flutter não está no PATH';
+
+  test('três modos de interface e gerências none/provider compilam',
+      () => _analyze(uis: updaterUiModes, states: ['provider'], offline: true),
+      tags: ['flutter'], skip: skip);
+
+  test(
+      'gerências getx, bloc e mobx compilam',
+      () => _analyze(
+          uis: const [], states: ['getx', 'bloc', 'mobx'], offline: false),
+      tags: ['flutter-net'],
+      skip: !hasFlutter
+          ? 'Flutter não está no PATH'
+          : _netAllowed()
+              ? false
+              : 'baixa pacotes: roda no CI ou com SHIP_TEST_NET=1');
 }

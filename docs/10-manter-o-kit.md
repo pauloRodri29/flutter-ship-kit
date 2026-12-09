@@ -78,7 +78,7 @@ cd packages\ship;                    dart test
 | `desktop_updater_flutter/test/style_test.dart`, `components_test.dart`, `level3_test.dart` | os três níveis de personalização: tokens, peças, builders do zero |
 | `ship/test/unit_test.dart` | `ship.yaml`, patches (idempotência, CRLF), registro de gerados, BOM |
 | `ship/test/update_ui_test.dart` | `updater.ui` e os modelos de `update_ui.dart` / `app_update.dart` por modo |
-| `ship/test/update_ui_compile_test.dart` | os três modelos passam no `flutter analyze` com `flutter_lints` (tag `flutter`; pulado sem Flutter; precisa do `flutter pub get` em `desktop_updater_flutter` antes) |
+| `ship/test/update_ui_compile_test.dart` | o que o `add updater` gera (`app_update.dart`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, gerência de estado) passa no `flutter analyze` com `flutter_lints`. Tag `flutter`: os três modos de `updater.ui` com `none` e `provider` (`--offline`; precisa do `flutter pub get` em `desktop_updater_flutter` antes). Tag `flutter-net`: `getx`, `bloc` e `mobx`, que baixam pacotes; roda no CI (`CI=true`) ou com `SHIP_TEST_NET=1`, senão fica pulado. Os dois são pulados sem Flutter |
 | `ship/test/cli_test.dart` | fluxo inteiro num projeto falso, como processo: init → add → keygen → prepare → manifest → sign/verify → ci-check → doctor; e que a privada nunca sai no terminal |
 | `ship/test/workflow_test.dart` | regras de segurança do workflow reutilizável e do gerado |
 

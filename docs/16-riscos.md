@@ -137,7 +137,8 @@ gerados, mesmo editados ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-
 Uma mudança feita à mão no `setup.iss` ou no `app_update.dart` some no
 próximo `add`, e o build seguinte sai sem ela. O `doctor` avisa antes, o
 `add` avisa depois, e o `git diff` mostra o que mudou: revise antes do
-commit.
+commit. Textos, aparelho e armazenamento ficam no `ajustes.dart`, que é
+seu; extras do instalador ainda não têm arquivo seu (chegam na 0.3.0).
 
 ### Dados
 

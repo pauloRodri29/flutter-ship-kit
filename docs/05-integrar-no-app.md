@@ -1,10 +1,18 @@
 # 05. Integrar no app
 
-O `ship add updater` gera `lib/app_update/app_update.dart` (comum a todos),
-`lib/app_update/criterios.dart` (os critérios de aceite do SEU projeto),
-`lib/app_update/update_ui.dart` (a aparência, também SUA; seção 5) e um
-arquivo da sua gerência de estado. **Ele não edita seu `main.dart`**: ao
-final, imprime o trecho exato. Este guia explica cada parte.
+O `ship add updater` gera, em `lib/app_update/`:
+
+| Arquivo | De quem | Para quê |
+|---|---|---|
+| `app_update.dart` | **gerado**: substituído a cada `add updater`, não edite | liga tudo: controlador, `startAppUpdate()`, `appUpdateBuilder` |
+| arquivo da gerência de estado | **gerado** | ponte para provider, getx, bloc ou mobx (seção 6) |
+| `criterios.dart` | **seu**: criado uma vez | critérios de aceite e etapas (seção 2) |
+| `ajustes.dart` | **seu**: criado uma vez | textos, dados do aparelho e armazenamento (seção 4) |
+| `update_ui.dart` | **seu**: criado uma vez | aparência (seção 5) |
+
+Tudo o que é do seu projeto fica nos três arquivos seus; o `app_update.dart`
+só lê deles. **O ship não edita seu `main.dart`**: ao final, imprime o
+trecho exato. Este guia explica cada parte.
 
 ## 1. O mínimo (3 linhas)
 
@@ -85,51 +93,66 @@ appUpdate.notify(CheckTrigger.taskFinished);   // ou taskPaused, login
 
 ```dart
 if (appUpdate.blocksNewWork) {
-  mostrarAviso(appUpdateTexts.newWorkBlocked);
+  mostrarAviso(appUpdateTexts(context).newWorkBlocked);   // de ajustes.dart
   appUpdate.openModal();
   return;
 }
 ```
 
-## 4. Textos e tradução
+## 4. Textos, aparelho e armazenamento (`ajustes.dart`)
 
-`UpdateTexts.pt(appName: ...)` e `UpdateTexts.en(...)` vêm prontos.
-
-> **Atenção:** os textos ficam hoje no `app_update.dart`, que é **gerado** e
-> substituído a cada `ship add updater`. Depois de cada `add`, refaça a sua
-> mudança (o aviso do `add` e o `git diff` mostram o que foi trocado). Na
-> 0.3.0 eles passam para um arquivo seu, o `ajustes.dart`
-> ([doc 14 §6.1](14-biblioteca-e-geracao.md#61-ajustesdart-novo-seu)).
-
-Ajustes:
+`lib/app_update/ajustes.dart` é **seu**: o ship cria uma vez, com o modelo
+abaixo, e nunca mais toca (nem com `--force`). O `app_update.dart` gerado
+lê os três símbolos dele; mantenha os nomes e os tipos.
 
 ```dart
-final appUpdateTexts = UpdateTexts.pt(appName: 'Meu App').copyWith(
-  custom: (b) => switch (b.code) {                    // trocar um texto do kit
-    BlockerCodes.lowBattery => 'Ligue o carregador para atualizar',
-    _ => null,                                        // null = texto do kit
-  },
-);
+// ajustes.dart, como o ship cria
+UpdateTexts appUpdateTexts(BuildContext context) =>
+    UpdateTexts.pt(appName: 'Meu App');
+
+final UpdateDeviceInfo appUpdateDevice = UpdateDeviceInfo();
+
+UpdateStorage? appUpdateStorage() => null;
+```
+
+| Símbolo | O que é | Padrão do modelo |
+|---|---|---|
+| `appUpdateTexts(context)` | textos do modal, do "Novidades" e do rodapé | `UpdateTexts.pt` com o `app.name` do `ship.yaml` |
+| `appUpdateDevice` | como ler bateria, carregador e conexão limitada ([doc 12 §5](12-criterios-de-aceite.md#5-dados-do-aparelho)) | não informa (só o disco é conferido) |
+| `appUpdateStorage()` | onde guardar adiamentos e as notas do "Novidades" | `null` = `state.json` na pasta do kit (`%LOCALAPPDATA%\<app.data_folder>`) |
+
+### Textos e tradução
+
+`UpdateTexts.pt(appName: ...)` e `UpdateTexts.en(...)` vêm prontos. Os
+textos são uma **função do `context`**: fora do modal, como na seção 3, use
+`appUpdateTexts(context).xxx` (importe o `ajustes.dart`).
+
+Trocar um texto do kit:
+
+```dart
+UpdateTexts appUpdateTexts(BuildContext context) =>
+    UpdateTexts.pt(appName: 'Meu App').copyWith(
+      custom: (b) => switch (b.code) {                // trocar um texto do kit
+        BlockerCodes.lowBattery => 'Ligue o carregador para atualizar',
+        _ => null,                                    // null = texto do kit
+      },
+    );
 ```
 
 Os critérios do projeto não passam por aqui: o texto é o `label` e a mensagem
 do `Criterion.fail(...)` / `Criterion.acknowledge(...)`. Com tradução, monte
 esses textos com as suas chaves dentro do `check`.
 
-**Com o sistema de tradução do app** (ex.: easy_localization, intl): monte o
-`UpdateTexts` a partir das suas chaves e passe ao `UpdateOverlay`. Como o
-`UpdateOverlay` fica no `builder` do `MaterialApp`, ele é reconstruído quando o
-idioma muda:
+**Com o sistema de tradução do app** (ex.: easy_localization, intl): leia o
+idioma do `context`. O `appUpdateBuilder` fica no `builder` do
+`MaterialApp` e chama `appUpdateTexts(context)` a cada reconstrução, então os
+textos acompanham a troca de idioma:
 
 ```dart
-Widget appUpdateBuilder(BuildContext context, Widget? child) => UpdateOverlay(
-      controller: appUpdate,
-      texts: context.locale.languageCode == 'pt'
-          ? UpdateTexts.pt(appName: 'Meu App')
-          : UpdateTexts.en(appName: 'My App'),
-      style: appUpdateStyle(context),
-      child: child ?? const SizedBox.shrink(),
-    );
+UpdateTexts appUpdateTexts(BuildContext context) =>
+    context.locale.languageCode == 'pt'
+        ? UpdateTexts.pt(appName: 'Meu App')
+        : UpdateTexts.en(appName: 'My App');
 ```
 
 Para todos os campos, veja `UpdateTexts` em
@@ -137,6 +160,29 @@ Para todos os campos, veja `UpdateTexts` em
 
 As **notas de versão** não são traduzidas: aparecem como escritas no
 `release-notes/X.Y.Z.json`.
+
+### Armazenamento
+
+O padrão (`null`) grava um `state.json` pequeno na pasta do kit, em
+`%LOCALAPPDATA%`. Para guardar no banco do app (Hive, SharedPreferences...), devolva uma
+implementação de `UpdateStorage` (`load`, `read`, `write`; o `write` precisa
+garantir que chegou ao disco, porque o app pode fechar logo depois):
+
+```dart
+UpdateStorage? appUpdateStorage() => MeuStorageNoHive(box: 'atualizacao');
+```
+
+`appUpdateStorage()` é chamado uma vez, quando o `appUpdate` é criado.
+
+### Vindo da 0.2.0
+
+Na 0.2.0 os textos ficavam no `app_update.dart`, numa variável
+`appUpdateTexts`. Ao atualizar o kit e rodar `add updater`:
+
+- o `ajustes.dart` é criado com o modelo; leve para ele o que você tinha
+  mudado no `app_update.dart` (o aviso do `add` e o `git diff` mostram);
+- `appUpdateTexts.xxx` no código do app não compila mais: troque por
+  `appUpdateTexts(context).xxx`.
 
 ## 5. Aparência
 

@@ -2,3 +2,6 @@ tags:
   # Testes que rodam o Flutter (flutter pub get/analyze). Pulados sem o
   # Flutter no PATH. Só eles: dart test -t flutter; sem eles: -x flutter.
   flutter:
+  # Como "flutter", mas baixam pacotes do pub.dev. Rodam no CI (CI=true) ou
+  # com SHIP_TEST_NET=1; fora disso ficam pulados.
+  flutter-net:
