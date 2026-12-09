@@ -4,11 +4,12 @@
 // usa o desktop_updater_flutter deste repositório.
 //
 // Precisa do Flutter no PATH (pulado sem ele).
-// - tag flutter: os três modos de updater.ui, com as gerências none e
-//   provider. Usa o cache do pub (--offline): rode antes um
-//   `flutter pub get` em packages/desktop_updater_flutter.
-// - tag flutter-net: getx, bloc e mobx, que baixam pacotes. Roda no CI
-//   (CI=true) ou com SHIP_TEST_NET=1; fora disso fica pulado.
+// - tag flutter: os três modos de updater.ui, com a gerência none. Usa só o
+//   cache do pub (--offline), com o que o desktop_updater_flutter já baixa:
+//   rode antes um `flutter pub get` em packages/desktop_updater_flutter.
+// - tag flutter-net: provider, getx, bloc e mobx, que baixam pacotes (não
+//   estão no cache do CI). Roda no CI (CI=true) ou com SHIP_TEST_NET=1; fora
+//   disso fica pulado.
 @Timeout(Duration(minutes: 6))
 library;
 
@@ -120,14 +121,16 @@ void main() {
   final hasFlutter = _hasFlutter();
   final skip = hasFlutter ? false : 'Flutter não está no PATH';
 
-  test('três modos de interface e gerências none/provider compilam',
-      () => _analyze(uis: updaterUiModes, states: ['provider'], offline: true),
+  test('três modos de interface (gerência none) compilam',
+      () => _analyze(uis: updaterUiModes, states: const [], offline: true),
       tags: ['flutter'], skip: skip);
 
   test(
-      'gerências getx, bloc e mobx compilam',
+      'gerências provider, getx, bloc e mobx compilam',
       () => _analyze(
-          uis: const [], states: ['getx', 'bloc', 'mobx'], offline: false),
+          uis: const [],
+          states: ['provider', 'getx', 'bloc', 'mobx'],
+          offline: false),
       tags: ['flutter-net'],
       skip: !hasFlutter
           ? 'Flutter não está no PATH'

@@ -326,7 +326,7 @@ editados, o `app_update.dart` e o `setup.iss` de versão antiga (sem o
 | workflow_test.dart | as regras de segurança passam a exigir `uses: ...windows-release.yml@<40 hex> # vX.Y.Z` no gerado (hoje conferem `@<tag>`) |
 | doctor | SHA do workflow ≠ lock; gerado editado; `kit.ref` fora de `vX.Y.Z`; `dependency_overrides` ou `path:` para pacotes do kit |
 | ci-check | falha se o SHA do workflow ≠ lock |
-| ajustes.dart | criado uma vez; `app_update.dart` gerado compila usando os três símbolos, nos três modos de `updater.ui` e nas cinco gerências. `none` e `provider` no teste de compilação atual (`--offline`, tag `flutter`); `getx`, `bloc` e `mobx` baixam pacotes, então ficam numa tag `flutter-net`, que roda com rede (CI) e fica de fora por padrão no local |
+| ajustes.dart | criado uma vez; `app_update.dart` gerado compila usando os três símbolos, nos três modos de `updater.ui` e nas cinco gerências. `none` no teste de compilação atual (`--offline`, tag `flutter`); `provider`, `getx`, `bloc` e `mobx` baixam pacotes (o cache do CI só tem o que o `desktop_updater_flutter` usa), então ficam numa tag `flutter-net`, que roda com rede (CI) e fica de fora por padrão no local |
 | setup.extra.iss | criado uma vez, com BOM; `setup.iss` traz o `#include` antes do `[Code]` |
 | config | `kit.ref` aceita tag, branch e commit; padrão `v$kitVersion`; `kit.git` padrão = `kitDefaultGit` |
 
