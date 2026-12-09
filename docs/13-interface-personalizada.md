@@ -256,7 +256,7 @@ class UpdateStyle {
   final TextStyle? buttonTextStyle;    // texto dos botões do modal
   final TextStyle? footerVersionStyle; // "Versão X" no rodapé
   final TextStyle? footerButtonStyle;  // labelLarge bold onAccent
-  final TextStyle? footerLinkStyle;    // "Verificar atualização"
+  final TextStyle? footerLinkStyle;    // bodySmall: "Verificar atualização" e o resultado (cor = tom)
 
   // cores (null = colorScheme/hintColor de hoje)
   final Color? surface;        // fundo do modal
@@ -304,7 +304,9 @@ ResolvedUpdateStyle` (todos os campos não nulos).
 `OutlinedButton`, `Checkbox` e `CircularProgressIndicator` buscam cores no
 `Theme` por conta própria. Para os tokens valerem, os widgets padrão passam
 as cores explicitamente: botões e spinners com `accent`/`onAccent`, caixa de
-marcar com `accent`, contorno do secundário com `border`. Consequência
+marcar com `accent`, e o contorno do secundário com `border` **só quando o
+projeto informa** `border` (sem ele, o contorno padrão do `OutlinedButton`,
+como hoje). Consequência
 aceita: em quem **já** define `accent` diferente do `colorScheme.primary`, o
 spinner, o texto do botão secundário e a caixa de marcar passam a seguir o
 `accent` (hoje seguem o `primary`). Com `accent: null`, nada muda. Essa é a

@@ -91,31 +91,11 @@ class UpdateModal extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Padrão: só desenha o que a visão manda.
+// Padrão: só desenha o que a visão manda, com os tokens resolvidos.
 // ---------------------------------------------------------------------------
 
-Color _toneColor(BuildContext context, UpdateTone tone) {
-  final style = UpdateScope.of(context).style;
-  return switch (tone) {
-    UpdateTone.neutral => Theme.of(context).hintColor,
-    UpdateTone.info => style.accentOf(context),
-    UpdateTone.success => style.success,
-    UpdateTone.warning => style.warning,
-    UpdateTone.danger => style.danger,
-  };
-}
-
-IconData _iconOf(UpdateIconKind kind) => switch (kind) {
-      UpdateIconKind.pass => Icons.check_circle_outline,
-      UpdateIconKind.fail => Icons.cancel_outlined,
-      UpdateIconKind.acknowledge => Icons.info_outline,
-      UpdateIconKind.blocked => Icons.block,
-      UpdateIconKind.info => Icons.info_outline,
-      UpdateIconKind.warning => Icons.warning_amber_rounded,
-      UpdateIconKind.check => Icons.fact_check_outlined,
-      UpdateIconKind.error => Icons.error_outline,
-      UpdateIconKind.downloaded => Icons.download_done,
-    };
+ResolvedUpdateStyle _style(BuildContext context) =>
+    UpdateScope.of(context).style.resolve(context);
 
 class _Frame extends StatelessWidget {
   final List<Widget> children;
@@ -123,26 +103,25 @@ class _Frame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = UpdateScope.of(context).style;
-    final theme = Theme.of(context);
+    final s = _style(context);
     return Material(
       type: MaterialType.transparency,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ModalBarrier(color: style.barrier),
+          ModalBarrier(color: s.barrier),
           Center(
             child: Container(
-              constraints:
-                  BoxConstraints(maxWidth: style.maxWidth, maxHeight: 720),
+              constraints: BoxConstraints(
+                  maxWidth: s.maxWidth, maxHeight: s.maxHeight),
               margin: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(style.radius),
-                border: Border.all(color: theme.dividerColor),
+                color: s.surface,
+                borderRadius: BorderRadius.circular(s.radius),
+                border: Border.all(color: s.border),
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(32),
+                padding: s.padding,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,16 +142,14 @@ class _DefaultWhatsNew extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = UpdateScope.of(context).style;
-    final text = Theme.of(context).textTheme;
+    final s = _style(context);
     return _Frame(children: [
-      Icon(Icons.celebration_outlined,
-          size: 40, color: style.accentOf(context)),
+      Icon(s.icons.whatsNew, size: 40, color: s.accent),
       const SizedBox(height: 12),
-      Text(view.title, style: text.headlineSmall),
+      Text(view.title, style: s.titleStyle),
       const SizedBox(height: 8),
-      Text(view.subtitle, style: text.bodyMedium),
-      const SizedBox(height: 20),
+      Text(view.subtitle, style: s.subtitleStyle),
+      SizedBox(height: s.gap),
       for (final note in view.notes)
         _Line(UpdateLineView(
             text: note, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
@@ -188,37 +165,28 @@ class _DefaultModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = UpdateScope.of(context).style;
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
+    final s = _style(context);
     final v = view;
+    final gap = SizedBox(height: s.gap);
 
     return _Frame(children: [
-      Text(v.title, style: text.headlineSmall),
+      Text(v.title, style: s.titleStyle),
       const SizedBox(height: 8),
-      Text(v.subtitle, style: text.bodyMedium),
+      Text(v.subtitle, style: s.subtitleStyle),
       if (v.current != null && v.next != null) ...[
-        const SizedBox(height: 20),
+        gap,
         Row(children: [_Version(v.current!), _Version(v.next!)]),
       ],
-      if (v.releaseNotes != null) ...[
-        const SizedBox(height: 20),
-        _ReleaseNotes(v.releaseNotes!),
-      ],
-      const SizedBox(height: 20),
+      if (v.releaseNotes != null) ...[gap, _ReleaseNotes(v.releaseNotes!)],
+      gap,
       _Status(v.status),
-      if (v.checklist != null) ...[
-        const SizedBox(height: 20),
-        _Checklist(v.checklist!),
-      ],
+      if (v.checklist != null) ...[gap, _Checklist(v.checklist!)],
       if (v.countdown != null) ...[
         const SizedBox(height: 16),
-        Text(v.countdown!,
-            style: text.titleSmall?.copyWith(color: style.warning)),
+        Text(v.countdown!, style: s.countdownStyle),
       ],
       const SizedBox(height: 16),
-      Text(v.restartNotice,
-          style: text.bodySmall?.copyWith(color: theme.hintColor)),
+      Text(v.restartNotice, style: s.captionStyle),
       const SizedBox(height: 24),
       _Actions(primary: v.primary, secondary: v.secondary),
     ]);
@@ -231,13 +199,12 @@ class _Version extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final s = _style(context);
     return Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(view.label,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
+        Text(view.label, style: s.captionStyle),
         const SizedBox(height: 4),
-        Text(view.value, style: theme.textTheme.titleMedium),
+        Text(view.value, style: s.versionValueStyle),
       ]),
     );
   }
@@ -249,22 +216,20 @@ class _ReleaseNotes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final s = _style(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(view.title, style: theme.textTheme.titleSmall),
+      Text(view.title, style: s.sectionStyle),
       const SizedBox(height: 8),
       if (view.notes.isEmpty)
-        Text(view.emptyText,
-            style:
-                theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
+        Text(view.emptyText, style: s.bodyStyle.copyWith(color: s.muted)),
       for (final note in view.notes)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text('•  $note', style: theme.textTheme.bodyMedium),
+          child: Text('•  $note', style: s.bodyStyle),
         ),
       if (view.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
-        Text(view.warningsTitle, style: theme.textTheme.titleSmall),
+        Text(view.warningsTitle, style: s.sectionStyle),
         const SizedBox(height: 8),
         for (final w in view.warnings) _Line(w),
       ],
@@ -278,17 +243,16 @@ class _Status extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = UpdateScope.of(context).style;
-    final theme = Theme.of(context);
+    final s = _style(context);
 
     Widget spinner(String text) => Row(children: [
-          const SizedBox(
+          SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: s.accent),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+          Expanded(child: Text(text, style: s.bodyStyle)),
         ]);
 
     Widget line(String text, UpdateTone tone, UpdateIconKind icon) =>
@@ -302,14 +266,14 @@ class _Status extends StatelessWidget {
         line(text, UpdateTone.success, UpdateIconKind.pass),
       UpdateStatusDownloading(:final text, :final fraction) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(text, style: theme.textTheme.bodyMedium),
+          Text(text, style: s.bodyStyle),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: fraction,
               minHeight: 8,
-              color: style.accentOf(context),
+              color: s.accent,
             ),
           ),
         ]),
@@ -331,17 +295,16 @@ class _Checklist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = UpdateScope.of(context).style;
-    final theme = Theme.of(context);
+    final s = _style(context);
     final ack = view.acknowledge;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(style.radius / 2),
+        color: s.panel,
+        borderRadius: BorderRadius.circular(s.radius / 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(view.title, style: theme.textTheme.titleSmall),
+        Text(view.title, style: s.sectionStyle),
         const SizedBox(height: 10),
         for (final c in view.criteria) _CriterionRow(c),
         for (final line in view.engine) _Line(line),
@@ -354,10 +317,11 @@ class _Checklist extends StatelessWidget {
               child: Row(children: [
                 Checkbox(
                   value: ack.value,
+                  activeColor: s.accent,
+                  checkColor: s.onAccent,
                   onChanged: (v) => ack.onChanged(v ?? false),
                 ),
-                Expanded(
-                    child: Text(ack.text, style: theme.textTheme.bodyMedium)),
+                Expanded(child: Text(ack.text, style: s.bodyStyle)),
               ]),
             ),
           ),
@@ -406,27 +370,37 @@ class _Button extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = UpdateScope.of(context).style.accentOf(context);
+    final s = _style(context);
     final child = Row(mainAxisSize: MainAxisSize.min, children: [
       if (action.loading) ...[
-        const SizedBox(
+        SizedBox(
             width: 16,
             height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2)),
+            child: CircularProgressIndicator(strokeWidth: 2, color: s.accent)),
         const SizedBox(width: 10),
       ],
       Flexible(child: Text(action.label, textAlign: TextAlign.center)),
     ]);
-    const size = Size.fromHeight(48);
+    final size = Size.fromHeight(s.buttonHeight);
+    final border = s.secondaryBorder;
     return action.primary
         ? FilledButton(
             onPressed: action.onTap,
             style: FilledButton.styleFrom(
-                minimumSize: size, backgroundColor: accent),
+              minimumSize: size,
+              backgroundColor: s.accent,
+              foregroundColor: s.onAccent,
+              textStyle: s.buttonTextStyle,
+            ),
             child: child)
         : OutlinedButton(
             onPressed: action.onTap,
-            style: OutlinedButton.styleFrom(minimumSize: size),
+            style: OutlinedButton.styleFrom(
+              minimumSize: size,
+              foregroundColor: s.accent,
+              textStyle: s.buttonTextStyle,
+              side: border == null ? null : BorderSide(color: border),
+            ),
             child: child);
   }
 }
@@ -437,14 +411,13 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = _style(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(_iconOf(line.icon), size: 20, color: _toneColor(context, line.tone)),
+        Icon(s.icons.of(line.icon), size: 20, color: s.tone(line.tone)),
         const SizedBox(width: 10),
-        Expanded(
-            child: Text(line.text,
-                style: Theme.of(context).textTheme.bodyMedium)),
+        Expanded(child: Text(line.text, style: s.bodyStyle)),
       ]),
     );
   }

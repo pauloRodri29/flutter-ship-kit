@@ -29,6 +29,9 @@ class UpdateFooter extends StatelessWidget {
   }
 }
 
+ResolvedUpdateStyle _style(BuildContext context) =>
+    UpdateScope.of(context).style.resolve(context);
+
 class _DefaultFooter extends StatelessWidget {
   final UpdateFooterView view;
   final bool showVersion;
@@ -36,11 +39,8 @@ class _DefaultFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final version = Text(
-      view.versionText,
-      style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
-    );
+    final s = _style(context);
+    final version = Text(view.versionText, style: s.footerVersionStyle);
     final Widget action = switch (view.action) {
       // Desligada: só a versão.
       UpdateFooterHidden() =>
@@ -63,17 +63,9 @@ class _ManualCheck extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = UpdateScope.of(context).style;
-    final theme = Theme.of(context);
-    final hint = theme.hintColor;
-    final small = theme.textTheme.bodySmall;
-    final color = switch (view.tone) {
-      UpdateTone.neutral => hint,
-      UpdateTone.info => style.accentOf(context),
-      UpdateTone.success => style.success,
-      UpdateTone.warning => style.warning,
-      UpdateTone.danger => style.danger,
-    };
+    final s = _style(context);
+    final color = s.tone(view.tone);
+    final small = s.footerLinkStyle.copyWith(color: color);
 
     Widget status(Widget icon) => ConstrainedBox(
           key: const ValueKey('update-footer-status'),
@@ -81,7 +73,7 @@ class _ManualCheck extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             icon,
             const SizedBox(width: 6),
-            Text(view.text, style: small?.copyWith(color: color)),
+            Text(view.text, style: small),
           ]),
         );
 
@@ -93,9 +85,9 @@ class _ManualCheck extends StatelessWidget {
               strokeWidth: 2, valueColor: AlwaysStoppedAnimation(color)),
         )),
       ManualCheck.upToDate =>
-        status(Icon(Icons.check_circle_outline, size: 16, color: color)),
+        status(Icon(s.icons.pass, size: 16, color: color)),
       ManualCheck.failed =>
-        status(Icon(Icons.error_outline, size: 16, color: color)),
+        status(Icon(s.icons.error, size: 16, color: color)),
       ManualCheck.idle => Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -107,11 +99,11 @@ class _ManualCheck extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.refresh, size: 16, color: color),
+                  Icon(s.icons.refresh, size: 16, color: color),
                   const SizedBox(width: 6),
                   Text(view.text,
-                      style: small?.copyWith(
-                          color: color, decoration: TextDecoration.underline)),
+                      style: small.copyWith(
+                          decoration: TextDecoration.underline)),
                 ]),
               ),
             ),
@@ -135,15 +127,17 @@ class _PulsingUpdateButton extends StatefulWidget {
 
 class _PulsingUpdateButtonState extends State<_PulsingUpdateButton>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 750),
-  );
+  late final AnimationController _pulse = AnimationController(vsync: this);
 
   @override
-  void initState() {
-    super.initState();
-    _apply();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Duração vem do estilo (UpdateScope), que pode mudar.
+    final duration = _style(context).pulseDuration;
+    if (_pulse.duration != duration) {
+      _pulse.duration = duration;
+      _apply();
+    }
   }
 
   @override
@@ -170,27 +164,24 @@ class _PulsingUpdateButtonState extends State<_PulsingUpdateButton>
 
   @override
   Widget build(BuildContext context) {
-    final accent = UpdateScope.of(context).style.accentOf(context);
-    final onAccent = Theme.of(context).colorScheme.onPrimary;
+    final s = _style(context);
+    final accent = s.accent;
+    final radius = BorderRadius.circular(s.footerButtonRadius);
     final button = Material(
       key: const ValueKey('update-footer-available'),
       color: accent,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: radius,
       child: InkWell(
         onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: radius,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 40),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.system_update_alt, size: 18, color: onAccent),
+              Icon(s.icons.footerUpdate, size: 18, color: s.onAccent),
               const SizedBox(width: 8),
-              Text(widget.label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(color: onAccent, fontWeight: FontWeight.bold)),
+              Text(widget.label, style: s.footerButtonStyle),
             ]),
           ),
         ),
@@ -208,10 +199,10 @@ class _PulsingUpdateButtonState extends State<_PulsingUpdateButton>
           builder: (context, child) {
             final t = Curves.easeInOut.transform(_pulse.value);
             return Transform.scale(
-              scale: 1 + 0.06 * t,
+              scale: 1 + s.pulseScale * t,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: radius,
                   boxShadow: [
                     BoxShadow(
                       color: accent.withValues(alpha: 0.45 * t),

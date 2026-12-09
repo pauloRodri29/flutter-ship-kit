@@ -1,112 +1,20 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Controlador falso: só o que as visões leem. Sem widget, sem motor.
-class _Fake implements UpdateController {
-  @override
-  UpdateState state = const UpdateIdle();
-  @override
-  UpdateCandidate? candidate;
-  @override
-  bool installing = false;
-  @override
-  String? lastError;
-  @override
-  String? failedStep;
-  @override
-  bool canPostpone = true;
-  @override
-  String installedVersion = '1.0.0';
-  @override
-  int installedBuild = 8;
-  @override
-  List<CriterionState> criteriaStates = const [];
-  @override
-  bool acknowledged = false;
-  @override
-  int? countdown;
-  @override
-  bool enabled = true;
-  @override
-  bool hasUpdate = false;
-  @override
-  bool modalOpen = false;
-  @override
-  ManualCheck manualCheck = ManualCheck.idle;
-  final fixing = <String>{};
-
-  final calls = <String>[];
-
-  @override
-  bool isFixing(String id) => fixing.contains(id);
-  @override
-  Future<void> runFix(String id) async => calls.add('fix:$id');
-  @override
-  void setAcknowledged(bool value) => calls.add('ack:$value');
-  @override
-  Future<void> download() async => calls.add('download');
-  @override
-  Future<void> install() async => calls.add('install');
-  @override
-  Future<void> retry() async => calls.add('retry');
-  @override
-  void postpone() => calls.add('postpone');
-  @override
-  void openModal() => calls.add('openModal');
-  @override
-  Future<void> checkForUpdates() async => calls.add('check');
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-UpdateCandidate _candidate(
-    {List<String> notes = const ['Nota 1'],
-    List<Map<String, String>> warnings = const []}) {
-  final manifest = UpdateManifest.parse(utf8.encode(jsonEncode({
-    'schema': 1,
-    'app_id': 'com.example.demo',
-    'channel': 'stable',
-    'version': '1.1.0',
-    'build': 9,
-    'urgency': 'normal',
-    'min_supported_version': null,
-    'published_at': '2026-12-08T12:00:00.000Z',
-    'installers': {
-      'x64': {
-        'url': 'https://github.com/dono/dist/releases/download/v1.1.0/A.exe',
-        'size': 10,
-        'sha256': '0' * 64,
-      },
-    },
-    'notes': notes,
-    'warnings': warnings,
-  })));
-  return UpdateCandidate(
-    manifest: manifest,
-    architecture: 'x64',
-    installer: manifest.installers['x64']!,
-    belowMinimum: false,
-  );
-}
-
-UpdateCriterion _criterion(String id, {CriterionAction? fix}) =>
-    UpdateCriterion(
-        id: id, label: 'Rótulo $id', check: () async => Criterion.pass(), fix: fix);
+import 'support/fake_controller.dart';
 
 void main() {
   final t = UpdateTexts.pt(appName: 'Demo');
-  late _Fake c;
-  setUp(() => c = _Fake());
+  late FakeController c;
+  setUp(() => c = FakeController());
 
   UpdateModalView modal() => UpdateModalView.from(c, t);
 
   group('modal: botão principal', () {
     test('disponível: Baixar', () {
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       final p = modal().primary!;
       expect(p.label, t.download);
       expect(p.enabled, isTrue);
@@ -119,20 +27,20 @@ void main() {
       BlockerCodes.lowDiskSpace,
     ]) {
       test('Baixar desabilitado com $code bloqueando', () {
-        c.state = UpdateAvailable(_candidate(), [UpdateBlocker(code)]);
+        c.state = UpdateAvailable(fakeCandidate(), [UpdateBlocker(code)]);
         expect(modal().primary!.onTap, isNull);
       });
     }
 
     test('outro bloqueio não impede baixar', () {
       c.state = UpdateAvailable(
-          _candidate(), const [UpdateBlocker(BlockerCodes.lowBattery)]);
+          fakeCandidate(), const [UpdateBlocker(BlockerCodes.lowBattery)]);
       expect(modal().primary!.onTap, isNotNull);
     });
 
     test('pronto: Atualizar agora; bloqueado ou sem ciência = desabilitado',
         () {
-      final cand = _candidate();
+      final cand = fakeCandidate();
       final file = File('x.exe');
       c.state = UpdateReady(cand, file, const []);
       final ok = modal().primary!;
@@ -151,7 +59,7 @@ void main() {
     });
 
     test('erro do controlador ou do motor: Tentar de novo', () {
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       c.lastError = 'boom';
       expect(modal().primary!.label, t.retry);
 
@@ -164,7 +72,7 @@ void main() {
     });
 
     test('ocupado instalando: nenhum botão', () {
-      c.state = UpdateReady(_candidate(), File('x'), const []);
+      c.state = UpdateReady(fakeCandidate(), File('x'), const []);
       c.installing = true;
       expect(modal().primary, isNull);
       expect(modal().secondary, isNull);
@@ -179,7 +87,7 @@ void main() {
 
   group('modal: secundário e obrigatório', () {
     test('Atualizar depois; Fechar quando em dia', () {
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       final s = modal().secondary!;
       expect(s.label, t.updateLater);
       expect(s.primary, isFalse);
@@ -191,7 +99,7 @@ void main() {
     });
 
     test('obrigatório: sem secundário e subtítulo próprio', () {
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       c.canPostpone = false;
       final v = modal();
       expect(v.secondary, isNull);
@@ -202,7 +110,7 @@ void main() {
 
   group('modal: status', () {
     test('ordem: instalando > erro > estado', () {
-      c.state = UpdateDownloading(_candidate(), const DownloadProgress(1, 2));
+      c.state = UpdateDownloading(fakeCandidate(), const DownloadProgress(1, 2));
       c.lastError = 'x';
       c.installing = true;
       expect(modal().status, isA<UpdateStatusInstalling>());
@@ -230,11 +138,11 @@ void main() {
       expect(modal().status.text, t.checking);
       c.state = UpdateUpToDate(DateTime(2026));
       expect(modal().status, isA<UpdateStatusUpToDate>());
-      c.state = UpdateReady(_candidate(), File('x'), const []);
+      c.state = UpdateReady(fakeCandidate(), File('x'), const []);
       expect(modal().status.text, t.downloaded);
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       expect(modal().status, isA<UpdateStatusNone>());
-      c.state = UpdateInstalling(_candidate());
+      c.state = UpdateInstalling(fakeCandidate());
       expect(modal().status, isA<UpdateStatusInstalling>());
       c.state = const UpdateFailed(UpdateErrorKind.rejected, 'x');
       final r = modal().status as UpdateStatusError;
@@ -250,7 +158,7 @@ void main() {
     });
 
     test('com candidato', () {
-      c.candidate = _candidate(warnings: [
+      c.candidate = fakeCandidate(warnings: [
         {'level': 'info', 'text': 'i'},
         {'level': 'action_required', 'text': 'a'},
         {'level': 'check', 'text': 'c'},
@@ -275,12 +183,12 @@ void main() {
 
   group('modal: checklist', () {
     test('sem bloqueios: null', () {
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       expect(modal().checklist, isNull);
     });
 
     test('motor sem critérios; ciência quando algum não bloqueia', () {
-      c.state = UpdateAvailable(_candidate(), const [
+      c.state = UpdateAvailable(fakeCandidate(), const [
         UpdateBlocker(KitBlockerCodes.criterion,
             data: {'id': 'x', 'label': 'X'}),
         UpdateBlocker(BlockerCodes.lowBattery,
@@ -301,20 +209,20 @@ void main() {
 
     test('só bloqueantes: sem ciência', () {
       c.state = UpdateAvailable(
-          _candidate(), const [UpdateBlocker(BlockerCodes.lowBattery)]);
+          fakeCandidate(), const [UpdateBlocker(BlockerCodes.lowBattery)]);
       expect(modal().checklist!.acknowledge, isNull);
     });
 
     test('critérios: texto, tom e correção só quando bloqueia', () {
       final fix = CriterionAction('Sincronizar', () async {});
-      c.state = UpdateAvailable(_candidate(),
+      c.state = UpdateAvailable(fakeCandidate(),
           const [UpdateBlocker(KitBlockerCodes.criterion)]);
       c.criteriaStates = [
-        CriterionState(_criterion('ok', fix: fix), Criterion.pass()),
-        CriterionState(_criterion('ruim', fix: fix), Criterion.fail('3 envios')),
+        CriterionState(fakeCriterion('ok', fix: fix), Criterion.pass()),
+        CriterionState(fakeCriterion('ruim', fix: fix), Criterion.fail('3 envios')),
         CriterionState(
-            _criterion('ciente', fix: fix), Criterion.acknowledge('aviso')),
-        CriterionState(_criterion('sem_fix'), Criterion.fail('')),
+            fakeCriterion('ciente', fix: fix), Criterion.acknowledge('aviso')),
+        CriterionState(fakeCriterion('sem_fix'), Criterion.fail('')),
       ];
       final [ok, ruim, ciente, semFix] = modal().checklist!.criteria;
 
@@ -331,11 +239,11 @@ void main() {
     });
 
     test('correção em andamento: rótulo "running" e carregando', () {
-      c.state = UpdateAvailable(_candidate(),
+      c.state = UpdateAvailable(fakeCandidate(),
           const [UpdateBlocker(KitBlockerCodes.criterion)]);
       c.criteriaStates = [
         CriterionState(
-            _criterion('ruim', fix: CriterionAction('Sync', () async {})),
+            fakeCriterion('ruim', fix: CriterionAction('Sync', () async {})),
             Criterion.fail('x')),
       ];
       c.fixing.add('ruim');
@@ -357,19 +265,19 @@ void main() {
 
     test('disponível: rótulo por estado e pulsa com o modal fechado', () {
       c.hasUpdate = true;
-      c.state = UpdateAvailable(_candidate(), const []);
+      c.state = UpdateAvailable(fakeCandidate(), const []);
       var a = footer().action as UpdateFooterAvailable;
       expect((a.label, a.pulsing, a.percent), (t.available, true, null));
       a.onTap();
       expect(c.calls, ['openModal']);
 
       c.modalOpen = true;
-      c.state = UpdateDownloading(_candidate(), const DownloadProgress(1, 4));
+      c.state = UpdateDownloading(fakeCandidate(), const DownloadProgress(1, 4));
       a = footer().action as UpdateFooterAvailable;
       expect((a.label, a.pulsing, a.percent),
           (t.downloadingPercent(25), false, 25));
 
-      c.state = UpdateReady(_candidate(), File('x'), const []);
+      c.state = UpdateReady(fakeCandidate(), File('x'), const []);
       expect((footer().action as UpdateFooterAvailable).label,
           t.readyToInstall);
     });
