@@ -15,3 +15,4 @@ export 'src/texts.dart';
 export 'src/ui/scope.dart';
 export 'src/ui/update_footer.dart';
 export 'src/ui/update_modal.dart';
+export 'src/ui/views.dart';
