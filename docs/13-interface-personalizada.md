@@ -493,14 +493,19 @@ valores (o mesmo padrão de `state`).
 ### 7.3 `app_update.dart` (gerado)
 
 O `updaterCoreTemplate` ganha o marcador `@@ui_overlay_args@@`, preenchido
-conforme o modo, e o `import 'update_ui.dart';`. O resto não muda.
+conforme o modo, o `style: appUpdateStyle(context),` (todos os modos) e o
+`import 'update_ui.dart';`. O resto não muda.
+
+O exemplo usa `_` e não `.` no nome (`update_ui_custom_exemplo.dart`): o
+lint `file_names`, ligado por padrão nos projetos Flutter, recusa ponto no
+nome de arquivo Dart, e o exemplo fica dentro de `lib/`.
 
 ### 7.4 Mudança de modo
 
 Se `update_ui.dart` já existe com outro `// ship:ui=`:
 
 - o arquivo do projeto **não** é tocado;
-- o ship grava `update_ui.<modo>.exemplo.dart` ao lado e avisa: "copie o que
+- o ship grava `update_ui_<modo>_exemplo.dart` ao lado e avisa: "copie o que
   quiser para update_ui.dart e apague o exemplo";
 - o `app_update.dart` só é regravado se não foi editado (regra atual), e o
   aviso diz quais símbolos `update_ui.dart` precisa ter.
@@ -509,7 +514,7 @@ Se `update_ui.dart` já existe com outro `// ship:ui=`:
 
 - Avisa se `update_ui.dart` não existe e `add updater` já foi rodado.
 - Avisa se `// ship:ui=` difere de `updater.ui`.
-- Avisa se sobrou `update_ui.*.exemplo.dart`.
+- Avisa se sobrou `update_ui_*_exemplo.dart`.
 
 ### 7.6 Saída do `add updater`
 
@@ -545,9 +550,9 @@ A mensagem final (o modelo com `const UpdateFooter()`) ganha uma linha:
 |---|---|
 | config | `updater.ui` aceita os três valores, rejeita outros, ausente = `default` |
 | geração | cada modo gera `update_ui.dart` com `// ship:ui=` e o `app_update.dart` com os argumentos certos |
-| compila | os três modelos passam no `dart analyze` dentro de um projeto de teste (mesmo esquema dos testes atuais de geração) |
+| compila | os três modelos (e o exemplo) passam no `flutter analyze` com `flutter_lints`, num projeto Flutter temporário que usa o `desktop_updater_flutter` do repositório (`update_ui_compile_test.dart`, tag `flutter`, pulado sem o Flutter no PATH; usa `pub get --offline`) |
 | não sobrescreve | `add updater --force` não muda `update_ui.dart` editado |
-| troca de modo | gera `update_ui.<modo>.exemplo.dart` e avisa |
+| troca de modo | gera `update_ui_<modo>_exemplo.dart` e avisa |
 | doctor | os três avisos da 7.5 |
 
 ## 10. Ordem de implementação
@@ -573,7 +578,7 @@ Cada passo é um commit e deixa os testes passando.
 |---|---|
 | [05-integrar-no-app.md](05-integrar-no-app.md) §5 "Aparência" | resumo dos três níveis, exemplo curto de cada um, link para este doc. Tirar "Segue o `Theme` do app" como única opção |
 | [03-ship-yaml.md](03-ship-yaml.md) | linha `ui` na tabela de `updater` e no exemplo completo |
-| [08-referencia-arquivos.md](08-referencia-arquivos.md) | linha de `lib/app_update/update_ui.dart` ("criado uma vez, **do projeto**") e de `update_ui.<modo>.exemplo.dart` |
+| [08-referencia-arquivos.md](08-referencia-arquivos.md) | linha de `lib/app_update/update_ui.dart` ("criado uma vez, **do projeto**") e de `update_ui_<modo>_exemplo.dart` |
 | [11-referencia-cli.md](11-referencia-cli.md) | `add updater`: o que gera por modo e a troca de modo; `doctor`: avisos novos |
 | [09-problemas.md](09-problemas.md) | "mudei `updater.ui` e nada mudou" (arquivo do projeto não é sobrescrito); "erro de compilação no `switch` depois de atualizar o kit" (status novo: tratar o caso) |
 | [10-manter-o-kit.md](10-manter-o-kit.md) | regra: regra nova de interface entra na visão, nunca no widget; peça nova entra em `UpdateComponents` e nos três modelos |

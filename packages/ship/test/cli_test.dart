@@ -150,6 +150,13 @@ void main() {
         contains('criteria: criteriosDeAceite'));
     expect(read('lib/app_update/criterios.dart'),
         contains('// ship:novos-criterios'));
+    // aparência: modo default (ship.yaml do init já traz "ui: default")
+    expect(read('ship.yaml'), contains('ui: default'));
+    expect(read('lib/app_update/update_ui.dart'),
+        startsWith('// ship:ui=default'));
+    expect(read('lib/app_update/app_update.dart'),
+        contains('style: appUpdateStyle(context),'));
+    expect(r.stdout, contains('lib/app_update/update_ui.dart (modo default)'));
   });
 
   test('add criterion insere acima da marca; recusa repetido e id inválido',
@@ -189,6 +196,56 @@ void main() {
     final upd = await ship(['add', 'updater', '--force']);
     expect(upd.exitCode, 0);
     expect(read('lib/app_update/criterios.dart'), contains(id));
+  });
+
+  test('update_ui.dart é do projeto; troca de modo grava exemplo e avisa',
+      () async {
+    const uiRel = 'lib/app_update/update_ui.dart';
+    const exampleRel = 'lib/app_update/update_ui_custom_exemplo.dart';
+    final ui = File(p.join(dir.path, uiRel));
+    ui.writeAsStringSync('${ui.readAsStringSync()}\n// minha cor\n');
+
+    final force = await ship(['add', 'updater', '--force']);
+    expect(force.exitCode, 0, reason: '${force.stdout}${force.stderr}');
+    expect(read(uiRel), contains('// minha cor'));
+
+    final yaml = File(p.join(dir.path, 'ship.yaml'));
+    final original = yaml.readAsStringSync();
+    yaml.writeAsStringSync(original.replaceFirst('ui: default', 'ui: custom'));
+    final r = await ship(['add', 'updater']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(r.stderr, contains('updater.ui mudou de default para custom'));
+    expect(
+        r.stderr, contains('buildUpdateModal(BuildContext, UpdateModalView)'));
+    expect(read(uiRel), startsWith('// ship:ui=default'));
+    expect(read(uiRel), contains('// minha cor'));
+    expect(read(exampleRel), startsWith('// ship:ui=custom'));
+    expect(read('lib/app_update/app_update.dart'),
+        contains('modalBuilder: buildUpdateModal,'));
+
+    final doctor = await ship(['doctor']);
+    expect(doctor.stdout,
+        contains('$uiRel está no modo default, mas updater.ui é custom'));
+    expect(doctor.stdout, contains('sobrou o exemplo $exampleRel'));
+
+    // de volta ao default: sem aviso, app_update.dart (não editado) volta
+    yaml.writeAsStringSync(original);
+    File(p.join(dir.path, exampleRel)).deleteSync();
+    final back = await ship(['add', 'updater']);
+    expect(back.exitCode, 0, reason: '${back.stdout}${back.stderr}');
+    expect(back.stderr, isNot(contains('updater.ui mudou')));
+    expect(exists(exampleRel), isFalse);
+    expect(read('lib/app_update/app_update.dart'),
+        isNot(contains('modalBuilder')));
+  });
+
+  test('doctor avisa quando falta o update_ui.dart', () async {
+    final ui = File(p.join(dir.path, 'lib/app_update/update_ui.dart'));
+    final saved = ui.readAsStringSync();
+    ui.deleteSync();
+    final r = await ship(['doctor']);
+    expect(r.stdout, contains('lib/app_update/update_ui.dart não existe'));
+    ui.writeAsStringSync(saved);
   });
 
   test('doctor acusa a falta de chave', () async {
@@ -310,6 +367,7 @@ void main() {
     final r = await ship(['doctor']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
     expect(r.stdout, contains('chave-assinatura.local.txt está no projeto'));
+    expect(r.stdout, contains('aparência da atualização: modo default'));
   });
 
   test('editar um gerado: o ship mantém e avisa', () async {

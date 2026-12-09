@@ -12,6 +12,9 @@ const configFormat = 1;
 
 const stateManagers = {'mobx', 'getx', 'bloc', 'provider', 'none'};
 
+/// Nível de personalização da interface (docs/13-interface-personalizada.md).
+const updaterUiModes = {'default', 'components', 'custom'};
+
 /// Idiomas do Inno Setup (arquivo `compiler:Languages\<x>.isl`; `english` é
 /// o `Default.isl`).
 const installerLanguages = {
@@ -51,6 +54,7 @@ class ShipConfig {
   // updater
   final String state;
   final String updaterDir;
+  final String ui;
   // kit
   final String kitGit;
   final String kitRef;
@@ -73,6 +77,7 @@ class ShipConfig {
     this.firebaseRtdbPath = '',
     this.state = 'none',
     this.updaterDir = 'lib/app_update',
+    this.ui = 'default',
     required this.kitGit,
     required this.kitRef,
   });
@@ -149,6 +154,7 @@ class ShipConfig {
           fallback: ''),
       state: r.oneOf('updater.state', stateManagers, fallback: 'none'),
       updaterDir: r.path('updater.dir', fallback: 'lib/app_update'),
+      ui: r.oneOf('updater.ui', updaterUiModes, fallback: 'default'),
       kitGit: r.str('kit.git', RegExp(r'^https://\S+$'),
           'URL https do repositório do kit'),
       kitRef:

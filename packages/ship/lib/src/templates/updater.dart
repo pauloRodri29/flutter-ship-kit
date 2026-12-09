@@ -9,6 +9,7 @@ import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/material.dart';
 
 import 'criterios.dart';
+import 'update_ui.dart';
 
 /// Valores do ship.yaml (não mude o id depois da 1ª release).
 const kUpdateAppId = '@@app_id@@';
@@ -39,11 +40,13 @@ Future<void> startAppUpdate() async {
 }
 
 /// No MaterialApp: `builder: appUpdateBuilder`. Mostra o modal e o
-/// "Novidades" por cima de qualquer tela.
+/// "Novidades" por cima de qualquer tela. Aparência (modo @@ui@@):
+/// update_ui.dart.
 Widget appUpdateBuilder(BuildContext context, Widget? child) => UpdateOverlay(
       controller: appUpdate,
       texts: appUpdateTexts,
-      child: child ?? const SizedBox.shrink(),
+      style: appUpdateStyle(context),
+@@ui_overlay_args@@      child: child ?? const SizedBox.shrink(),
     );
 ''';
 
@@ -303,6 +306,9 @@ Próximos passos (o ship NÃO edita seu main.dart):
 
   // onde quiser o botão "Atualização disponível" / "Verificar atualização":
   const UpdateFooter()
+
+  // aparência e widgets próprios: @@ui_file@@ (modo @@ui@@)
+  // (docs/13-interface-personalizada.md do kit)
 
 Guia completo: docs/05-integrar-no-app.md do kit.
 ''';

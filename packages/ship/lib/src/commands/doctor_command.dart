@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 import '../config.dart';
 import '../project.dart';
 import '../release.dart';
+import '../templates/update_ui.dart';
 import '../templates/updater.dart';
 import 'base.dart';
 
@@ -205,6 +206,43 @@ class DoctorCommand extends ShipCommand {
     final pkg = statePackage[c.state];
     if (pkg != null && !project.dependencies.contains(pkg)) {
       warning('updater.state é ${c.state}, mas falta o pacote $pkg');
+    }
+
+    // Aparência (update_ui.dart) -----------------------------------------
+    // Só depois do "add updater" (o app_update.dart existe).
+    if (_read('${c.updaterDir}/app_update.dart') != null) {
+      final uiPath = '${c.updaterDir}/$updateUiFile';
+      final ui = _read(uiPath);
+      if (ui == null) {
+        warning('$uiPath não existe (o app_update.dart importa ele)',
+            'ship add updater');
+      } else {
+        final mode = updateUiModeOf(ui);
+        if (mode == null) {
+          warning('$uiPath sem a 1ª linha "${updateUiMarker(c.ui)}"',
+              'devolva a marca (o ship usa para saber o modo)');
+        } else if (mode != c.ui) {
+          warning(
+              '$uiPath está no modo $mode, mas updater.ui é ${c.ui}',
+              'ship add updater grava o exemplo do modo ${c.ui} ao lado; '
+                  'docs/13-interface-personalizada.md');
+        } else {
+          ok('aparência da atualização: modo ${c.ui}');
+        }
+      }
+      final dir = Directory(path(c.updaterDir));
+      final examples = dir.existsSync()
+          ? dir
+              .listSync()
+              .whereType<File>()
+              .map((f) => p.basename(f.path))
+              .where(updateUiExamplePattern.hasMatch)
+              .toList()
+          : const <String>[];
+      for (final e in examples..sort()) {
+        warning('sobrou o exemplo ${c.updaterDir}/$e',
+            'copie o que quiser para $updateUiFile e apague o exemplo');
+      }
     }
 
     // Notas -----------------------------------------------------------------

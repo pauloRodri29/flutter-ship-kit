@@ -10,6 +10,7 @@ import '../patches.dart';
 import '../project.dart';
 import '../templates/project.dart';
 import '../templates/render.dart';
+import '../templates/update_ui.dart';
 import '../templates/updater.dart';
 import '../templates/windows.dart';
 import '../version.dart';
@@ -330,12 +331,12 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
           'Adicione (flutter pub add $pkg) ou mude updater.state.');
     }
 
-    final values = {
-      'app_name': c.appName.replaceAll("'", r"\'"),
-      'app_id': c.appId,
-      'data_folder': c.dataFolder,
-      'keys_asset': c.publicKeys,
-    };
+    final values = appUpdateValues(c);
+    final uiPath = '${c.updaterDir}/$updateUiFile';
+    final uiFile = File(path(uiPath));
+    final uiMode =
+        uiFile.existsSync() ? updateUiModeOf(uiFile.readAsStringSync()) : null;
+
     out('Arquivos:');
     final w = writer();
     w.write(
@@ -344,9 +345,25 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
     if (stateFile != null) {
       w.write('${c.updaterDir}/$stateFile', updaterStateTemplates[c.state]!);
     }
-    // do projeto: criado uma vez, nunca sobrescrito (nem com --force)
+    // do projeto: criados uma vez, nunca sobrescritos (nem com --force)
     w.createOnly('${c.updaterDir}/criterios.dart', updaterCriteriaTemplate);
+    w.createOnly(uiPath, updaterUiTemplates[c.ui]!);
+    final modeChanged = uiMode != null && uiMode != c.ui;
+    final example = '${c.updaterDir}/${updateUiExampleFile(c.ui)}';
+    if (modeChanged) {
+      // O arquivo é do projeto: o modelo novo vai ao lado, como exemplo.
+      w.write(example, updaterUiTemplates[c.ui]!);
+    }
     w.save();
+
+    if (modeChanged) {
+      warn('updater.ui mudou de $uiMode para ${c.ui}, mas $uiPath é seu e '
+          'não foi tocado. O modelo novo está em $example: copie o que '
+          'quiser para $updateUiFile, troque a 1ª linha para '
+          '"${updateUiMarker(c.ui)}" e apague o exemplo. Para o '
+          'app_update.dart do modo ${c.ui} compilar, $updateUiFile precisa '
+          'ter: ${updaterUiSymbols[c.ui]!.join('; ')}.');
+    }
 
     out('Ajustes no projeto:');
     applyPatch('pubspec.yaml', (s) {
@@ -362,10 +379,22 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
       'import_core': 'package:${project.name}/$importPath/app_update.dart',
       'state_main': updaterStateMain[c.state]!,
       'criteria_file': '${c.updaterDir}/criterios.dart',
+      'ui_file': uiPath,
+      'ui': c.ui,
     }));
     return 0;
   }
 }
+
+/// Valores do modelo de `app_update.dart` (também usados nos testes).
+Map<String, String> appUpdateValues(ShipConfig c) => {
+      'app_name': c.appName.replaceAll("'", r"\'"),
+      'app_id': c.appId,
+      'data_folder': c.dataFolder,
+      'keys_asset': c.publicKeys,
+      'ui': c.ui,
+      'ui_overlay_args': updaterUiOverlayArgs[c.ui]!,
+    };
 
 /// `ship add criterion <id>` — esqueleto de critério em criterios.dart.
 class AddCriterionCommand extends ShipCommand {

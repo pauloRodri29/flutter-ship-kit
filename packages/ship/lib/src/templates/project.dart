@@ -45,6 +45,9 @@ updater:
   state: @@state@@
   # Pasta da integração gerada por "ship add updater".
   dir: lib/app_update
+  # Aparência: default (tokens) | components (peças suas) | custom (do zero).
+  # Guia: docs/13-interface-personalizada.md do kit.
+  ui: default
 
 kit:
   git: @@kit_git@@

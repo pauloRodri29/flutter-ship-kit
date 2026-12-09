@@ -1,0 +1,4 @@
+tags:
+  # Testes que rodam o Flutter (flutter pub get/analyze). Pulados sem o
+  # Flutter no PATH. Só eles: dart test -t flutter; sem eles: -x flutter.
+  flutter:
