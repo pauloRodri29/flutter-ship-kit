@@ -11,16 +11,24 @@ o workflow e o CLI), publicada como tag `vX.Y.Z` neste repositório.
 | MINOR | recurso novo compatível (campo opcional novo, comando novo, modelo melhorado) |
 | MAJOR | exige ação nos projetos (formato do `ship.yaml`, manifesto, API do controlador) |
 
+Enquanto o kit está em `0.x`, o MINOR também pode exigir ação nos projetos.
+O `CHANGELOG.md` diz isso em "**Ação nos projetos:**" a cada versão.
+
 O manifesto (`schema: 1`) só muda em MAJOR e com período de transição: apps
 instalados precisam entender o manifesto publicado.
 
 ## Publicar uma versão do kit
 
-1. `CHANGELOG.md`: o que mudou e se exige ação.
+1. `CHANGELOG.md`: o que mudou e se exige ação, com a data.
 2. Versão igual em `packages/*/pubspec.yaml` e em
    `packages/ship/lib/src/version.dart` (`kitVersion`).
 3. CI verde (`.github/workflows/ci.yml`).
-4. `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. **Validação manual** num projeto de teste que usa o kit por git,
+   apontando para o commit do `main` que vai virar a tag (`kit.ref` com o
+   commit; o `doctor` avisa que não é uma tag, e é esperado): o fluxo de
+   "Atualizar um projeto" abaixo a partir da versão anterior, um build
+   local do instalador e o que o `CHANGELOG.md` da versão pedir.
+5. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 **Uma tag do kit nunca deve ser movida ou apagada:** projetos apontam para
 ela no pubspec e no `release.yml`, e o workflow dela roda com a chave
@@ -45,7 +53,9 @@ limites, nomes de arquivo) aparecem na tabela de
    `dart pub global activate --source git <url> --git-path packages/ship --git-ref vX.Y.Z`.
 3. No projeto:
    ```powershell
+   dart run ship:ship doctor                  # avisos de versão antiga (ação no CHANGELOG)
    dart run ship:ship add release --dry-run   # veja o que muda
+   dart run ship:ship add updater --dry-run
    dart run ship:ship add release             # troca o ref no pubspec e regera
    dart run ship:ship add updater
    flutter pub get
@@ -67,8 +77,29 @@ limites, nomes de arquivo) aparecem na tabela de
 ```powershell
 cd packages\desktop_updater;         dart test
 cd packages\desktop_updater_flutter; flutter test
-cd packages\ship;                    dart test
+cd packages\ship;                    dart test                 # tudo que der na máquina
+cd packages\ship;                    dart test -x flutter -x flutter-net -x iscc   # rápido
 ```
+
+Tags do `ship`: `flutter` (precisa do Flutter), `flutter-net` (baixa
+pacotes; só roda com `CI=true` ou `SHIP_TEST_NET=1`) e `iscc` (precisa do
+Inno Setup 6). Sem a ferramenta, o teste fica pulado, não falha.
+
+**Testar uma mudança do kit num projeto, sem tag:** no `pubspec.yaml` do
+projeto,
+
+```yaml
+dependency_overrides:
+  ship:
+    path: ../flutter-ship-kit/packages/ship
+  desktop_updater_flutter:
+    path: ../flutter-ship-kit/packages/desktop_updater_flutter
+```
+
+e `flutter pub get`. O `doctor` avisa enquanto o override existir, e o
+`add release` mantém o commit que já estava no `release.yml`. Remova antes
+de qualquer release. Para testar o caminho real (git), use `kit.ref` com o
+commit ou a branch, como na validação manual.
 
 | Suíte | Cobre |
 |---|---|
@@ -122,3 +153,14 @@ Validação manual antes de MINOR/MAJOR: `flutter create` um app de exemplo,
 
 Modelos usam `@@nome@@` (não `{{ }}`, que conflita com o GitHub Actions e com
 o Inno Setup). Marcador sem valor é erro: nunca sai arquivo pela metade.
+
+**Todo arquivo novo que o `ship` escreve tem um dos três tipos**
+([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)):
+
+| Tipo | No código | Regra |
+|---|---|---|
+| gerado | `GeneratedFiles.write` | nada específico do projeto pode morar nele: o que variar vira campo do `ship.yaml` ou ponto num arquivo seu |
+| seu | `GeneratedFiles.createOnly` | o modelo vem comentado e funciona sem edição; os nomes que o gerado usa dele são contrato (mudar exige ação no CHANGELOG e aviso no `doctor`) |
+| alterado | `applyPatch` + um `Patch` em `patches.dart` | mudança pontual e idempotente, testada no `unit_test.dart` |
+
+E entra no doc 08, com o tipo.

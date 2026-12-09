@@ -10,7 +10,7 @@
 | Mudar a aparência | [13](13-interface-personalizada.md) |
 | Resolver um erro | [09](09-problemas.md) |
 | Consultar um campo, arquivo ou comando | [03](03-ship-yaml.md), [08](08-referencia-arquivos.md), [11](11-referencia-cli.md) |
-| Manter ou publicar o kit | [10](10-manter-o-kit.md) e o plano da próxima versão, [14](14-biblioteca-e-geracao.md) |
+| Manter ou publicar o kit | [10](10-manter-o-kit.md) e [14. Biblioteca e geração](14-biblioteca-e-geracao.md) |
 
 ## O problema
 
@@ -35,7 +35,8 @@ o executa em modo silencioso. O instalador fecha o app, atualiza e o reabre.
 │ installer/setup.extra.iss  extras do instalador (seu)               │
 │ release-notes/X.Y.Z.json  notas de cada versão                      │
 │ assets/update/public_keys.json  chave(s) PÚBLICA(s)                 │
-│ lib/app_update/          integração (gerada pelo ship) + aparência  │
+│ lib/app_update/   app_update.dart (gerado) + ajustes, critérios e   │
+│                   aparência (seus)                                  │
 └─────────────────────────────────────────────────────────────────────┘
         │ tag vX.Y.Z
         ▼
@@ -62,6 +63,24 @@ o executa em modo silencioso. O instalador fecha o app, atualiza e o reabre.
 │   (visual do kit ou o seu: tokens, peças ou do zero; doc 13)        │
 └─────────────────────────────────────────────────────────────────────┘
 ```
+
+## Como o kit chega ao projeto
+
+- **Biblioteca:** `desktop_updater_flutter` (e o motor `desktop_updater`) e
+  o `ship` entram no `pubspec.yaml` por git, presos a uma **tag** do kit
+  (`kit.ref`, ex.: `v0.3.0`). O projeto não copia nem edita esse código.
+- **Workflow:** o `release.yml` do projeto chama o workflow do kit preso ao
+  **commit** dessa tag, lido do `pubspec.lock` (com a tag num comentário).
+- **Gerador:** o `ship` escreve três tipos de arquivo. Os **gerados**
+  (`release.yml`, `setup.iss`, `app_update.dart`...) são substituídos a
+  cada `add`; os **seus** (`ship.yaml`, `ajustes.dart`, `criterios.dart`,
+  `update_ui.dart`, `setup.extra.iss`...) são criados uma vez e nunca mais
+  tocados; os **alterados** (`pubspec.yaml`, `main.cpp`...) recebem só
+  mudanças pontuais. Tudo o que é do projeto fica nos seus
+  ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
+
+Atualizar o kit é trocar a tag e regenerar
+([10](10-manter-o-kit.md#atualizar-um-projeto)).
 
 ## Por que dois repositórios no GitHub
 

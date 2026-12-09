@@ -406,6 +406,15 @@ void main() {
     yaml.writeAsStringSync(saved);
   });
 
+  test('--version: versão do ship e o kit do projeto (lock)', () async {
+    final r = await ship(['--version']);
+    expect(r.exitCode, 0);
+    final lines = '${r.stdout}'.trim().split(RegExp(r'\r?\n'));
+    expect(lines.first, kitVersion);
+    expect(lines[1],
+        'kit do projeto (pubspec.lock): v$kitVersion, commit 8a70910');
+  });
+
   test('doctor: pacotes do kit fora da tag (path, override, motor direto)',
       () async {
     final pubspec = File(p.join(dir.path, 'pubspec.yaml'));

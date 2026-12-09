@@ -1,14 +1,14 @@
 # 14. Biblioteca com versões e geração que substitui
 
-> **Status: especificação para implementar (alvo: 0.3.0).** Este documento
-> muda **como o kit chega ao projeto** e **o que o `ship` faz com os arquivos
-> que gera**. A seção 10 traz a ordem de implementação e a 11 lista os outros
-> documentos a atualizar junto. Quando terminar, este texto vira guia
-> (passo 9).
->
-> **Antes de começar:** publique a 0.2.0 (interface personalizada, doc 13)
-> como está hoje no doc 10, com a validação manual e a tag `v0.2.0`. Este
-> documento vem depois, na 0.3.0.
+> **Vale desde a 0.3.0.** Este documento explica **como o kit chega ao
+> projeto** (biblioteca presa a uma tag, workflow preso ao commit) e **o que
+> o `ship` faz com os arquivos que gera** (gerados, seus e alterados), e por
+> quê. Para usar no dia a dia: [08](08-referencia-arquivos.md) (arquivos),
+> [10](10-manter-o-kit.md#atualizar-um-projeto) (atualizar um projeto) e
+> [11](11-referencia-cli.md) (comandos). As seções 9 e 10 registram os
+> testes e a ordem em que foi implementado. O texto foi escrito antes da
+> mudança: onde diz "hoje", leia "até a 0.2.0"; onde diz "passa a", é como
+> funciona desde a 0.3.0.
 
 ## 1. Decisão
 

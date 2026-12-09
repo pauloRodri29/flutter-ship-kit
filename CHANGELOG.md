@@ -2,6 +2,73 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.3.0 — 2026-12-09
+
+O kit chega ao projeto como biblioteca presa a uma tag, o workflow roda
+preso ao commit dessa tag, e o `ship` trata cada arquivo por tipo: os
+**gerados** são sempre substituídos, os **seus** nunca são tocados. Guia:
+[docs/14-biblioteca-e-geracao.md](docs/14-biblioteca-e-geracao.md).
+
+**Ação nos projetos (sim).** Antes, rode `dart run ship:ship doctor`: ele
+aponta cada item abaixo que vale para o seu projeto.
+
+1. `kit.ref: v0.3.0` no `ship.yaml` (quem ainda tem `v0.1.0`: essa tag
+   nunca existiu).
+2. `dart run ship:ship add release --dry-run` e
+   `dart run ship:ship add updater --dry-run`. Todo arquivo que aparecer como
+   `~ substituiria (havia edição sua)` vai perder a sua edição: anote o que
+   era seu.
+3. `add release`, `add updater`, `flutter pub get` e **`add release` de
+   novo** (prende o workflow ao commit do kit no `pubspec.lock`). Passo a
+   passo: [docs/10](docs/10-manter-o-kit.md#atualizar-um-projeto).
+4. Leve as edições para os arquivos novos, que são seus:
+   - textos, bateria/rede, armazenamento: `lib/app_update/ajustes.dart`;
+   - ícones, arquivos e registro do instalador: `installer/setup.extra.iss`.
+5. No código do app, `appUpdateTexts.xxx` vira `appUpdateTexts(context).xxx`
+   (os textos agora são uma função; o `doctor` lista arquivo e linha).
+6. Projeto com os pacotes do kit **copiados** (`path:`): troque pela
+   dependência git (os `add` regravam), apague a cópia e leve a
+   personalização para os arquivos seus.
+7. `git diff`, `dart run ship:ship doctor` sem erros, commit. A próxima tag
+   do app já usa o kit novo.
+
+- `ship`:
+  - **Gerados sempre substituídos:** `release.yml`, `setup.iss`,
+    `build_installer.ps1`, `app_update.dart` e o arquivo da gerência de
+    estado são regravados a cada `add`, mesmo editados à mão. Sem `.bak`: o
+    aviso final lista o que tinha edição sua (`~ substituído (havia edição
+    sua)`) e o `git diff` mostra. `--force` não tem mais efeito (só avisa).
+  - `.ship/generated.json` registra também `kit_ref` e `kit_commit`.
+  - **`release.yml` preso ao commit:** `uses: ...windows-release.yml@<commit
+    do ship no pubspec.lock> # <tag>`. Sem o `ship` no lock, o `add release`
+    grava o resto, pula o `release.yml` e sai com erro pedindo o
+    `flutter pub get`. Com o `ship` por `path:`, mantém o commit e avisa.
+  - **`ajustes.dart`** (novo, seu): `appUpdateTexts(context)`,
+    `appUpdateDevice` e `appUpdateStorage()`. O `app_update.dart` gerado lê
+    tudo dele.
+  - **`installer/setup.extra.iss`** (novo, seu, UTF-8 com BOM): extras do
+    instalador, incluídos pelo `setup.iss` antes do `[Code]`.
+  - `kit.ref` aceita branch ou commit, só para testar (o `doctor` avisa).
+    Padrões: `kit.ref` = `v` + a versão do `ship`; `kit.git` = este
+    repositório.
+  - `doctor`: commit do `release.yml` diferente do lock (erro), kit do lock
+    em outra tag que o `kit.ref`, gerados editados, `kit.ref` fora de uma
+    tag ou `v0.1.0`, pacotes do kit por `path:` / `dependency_overrides` /
+    `desktop_updater` direto, `app_update.dart` e `setup.iss` de versão
+    antiga, `ajustes.dart` e `setup.extra.iss` ausentes, `setup.extra.iss`
+    sem BOM, `appUpdateTexts.xxx` no código.
+  - `ci-check`: falha se o `release.yml` não chama o kit no commit do lock.
+  - `ship --version`: 2ª linha com a tag e o commit do kit do projeto.
+  - `.gitignore`: o ship não acrescenta mais `*.bak` (a linha que já existe
+    pode ficar).
+- Testes: compilação do que o `add updater` gera em todas as gerências
+  (`flutter` e `flutter-net`), compilação do `setup.iss` no Inno Setup
+  (`iscc`, instalado no CI), regras de segurança exigindo o commit no
+  `release.yml`.
+- Documentação: doc 14 vira guia; docs 00, 01, 03, 05, 08 a 13, 15 e 16
+  atualizados (onde vai cada personalização, migração, mensagens novas do
+  `doctor`).
+
 ## 0.2.0 — 2026-12-09
 
 Interface personalizável: o visual do kit ou o do sistema de design do

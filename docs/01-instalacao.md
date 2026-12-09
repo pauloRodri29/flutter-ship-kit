@@ -22,7 +22,7 @@ ship --version
 - Se `ship` não for reconhecido, adicione `%LOCALAPPDATA%\Pub\Cache\bin` ao
   PATH, ou use `dart pub global run ship:ship` no lugar de `ship`.
 - **Recomendado:** prenda numa versão publicada do kit com
-  `--git-ref vX.Y.Z` (ex.: `--git-ref v0.2.0`). Sem isso, você instala o
+  `--git-ref vX.Y.Z` (ex.: `--git-ref v0.3.0`). Sem isso, você instala o
   que estiver no `main` naquele momento, que pode não ter sido publicado. As
   versões existentes estão nas tags do repositório e no `CHANGELOG.md`.
 - A tag `v0.1.0` **nunca foi publicada**: a primeira versão publicada do kit
@@ -30,7 +30,8 @@ ship --version
 
 Depois do `ship add release`, o projeto passa a ter o `ship` como
 `dev_dependency`: dentro dele prefira `dart run ship:ship ...`, que usa
-**a mesma versão do kit que o pipeline**.
+**a mesma versão do kit que o pipeline**. O `dart run ship:ship --version`
+mostra, na 2ª linha, a tag e o commit do kit no `pubspec.lock`.
 
 ## 2. Configurar um projeto
 

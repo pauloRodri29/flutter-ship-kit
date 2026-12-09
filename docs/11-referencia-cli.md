@@ -12,6 +12,13 @@ gerados são sempre substituídos, mesmo editados (sem `.bak`; o aviso final
 lista os que tinham edição sua). `--force` ainda é aceito, mas não tem
 efeito ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
 
+**`ship --version`:** a 1ª linha é a versão do `ship` em execução (só o
+número, para scripts). Dentro de um projeto com o `ship` no
+`pubspec.lock`, a 2ª linha diz o kit que o projeto usa:
+`kit do projeto (pubspec.lock): v0.3.0, commit 1a2b3c4` (ou "por path"
+com `dependency_overrides`). Se as duas versões diferem, você está rodando
+um `ship` global diferente do projeto: use `dart run ship:ship`.
+
 **Códigos de saída:** `0` ok · `1` erro esperado (mensagem `ERRO:` no stderr,
 sem stack trace) · `64` uso errado (opção faltando/inválida).
 
