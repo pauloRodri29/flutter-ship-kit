@@ -362,9 +362,16 @@ class UpdateFrameData {
 Peças exportadas para quem monta o próprio botão do rodapé e quer manter o
 efeito:
 
-- `UpdatePulse({required bool active, required Widget child, Color? glow})`:
-  o pulso de hoje (escala e brilho), lendo `pulseDuration` e `pulseScale` do
-  estilo.
+- `UpdatePulse({required bool active, required Widget child, Color? glow,
+  BorderRadius? borderRadius})`: o pulso de hoje (escala e brilho), lendo
+  `pulseDuration` e `pulseScale` do estilo. `glow` nulo = `accent`;
+  `borderRadius` nulo = `footerButtonRadius` (forma do brilho). Funciona
+  também sem `UpdateScope` acima (usa o estilo padrão).
+
+O `UpdateOverlay` e o `UpdateScope` ganham `components:` já neste passo (o
+nível 3 da seção 6 acrescenta os builders). A barreira do modal usa
+`dismissible: false`: antes, um clique nela chamava `Navigator.maybePop` e
+podia fechar a tela de baixo.
 
 Os widgets padrão chamam a peça assim:
 

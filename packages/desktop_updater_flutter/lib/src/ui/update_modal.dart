@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../texts.dart';
+import 'parts.dart';
 import 'scope.dart';
 import 'views.dart';
 
@@ -21,7 +22,12 @@ import 'views.dart';
 class UpdateOverlay extends StatelessWidget {
   final UpdateController controller;
   final UpdateTexts texts;
+
+  /// Tokens (nível 1 do doc 13).
   final UpdateStyle style;
+
+  /// Peças substituíveis (nível 2 do doc 13).
+  final UpdateComponents components;
   final Widget child;
 
   const UpdateOverlay({
@@ -29,6 +35,7 @@ class UpdateOverlay extends StatelessWidget {
     required this.controller,
     required this.texts,
     this.style = const UpdateStyle(),
+    this.components = const UpdateComponents(),
     required this.child,
   });
 
@@ -38,6 +45,7 @@ class UpdateOverlay extends StatelessWidget {
       controller: controller,
       texts: texts,
       style: style,
+      components: components,
       child: ListenableBuilder(
         listenable: controller,
         child: child,
@@ -91,50 +99,62 @@ class UpdateModal extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Padrão: só desenha o que a visão manda, com os tokens resolvidos.
+// Padrão: só desenha o que a visão manda, com os tokens resolvidos. Cada
+// bloco passa pela peça correspondente de UpdateComponents.
 // ---------------------------------------------------------------------------
 
-ResolvedUpdateStyle _style(BuildContext context) =>
-    UpdateScope.of(context).style.resolve(context);
-
+/// Barreira (sempre do kit) + moldura (peça `frame`).
 class _Frame extends StatelessWidget {
   final List<Widget> children;
-  const _Frame({required this.children});
+  final bool isWhatsNew;
+  const _Frame({required this.children, required this.isWhatsNew});
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
+    final fallback = Center(
+      child: Container(
+        constraints:
+            BoxConstraints(maxWidth: s.maxWidth, maxHeight: s.maxHeight),
+        margin: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: s.surface,
+          borderRadius: BorderRadius.circular(s.radius),
+          border: Border.all(color: s.border),
+        ),
+        child: SingleChildScrollView(
+          padding: s.padding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    );
     return Material(
       type: MaterialType.transparency,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ModalBarrier(color: s.barrier),
-          Center(
-            child: Container(
-              constraints: BoxConstraints(
-                  maxWidth: s.maxWidth, maxHeight: s.maxHeight),
-              margin: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: s.surface,
-                borderRadius: BorderRadius.circular(s.radius),
-                border: Border.all(color: s.border),
-              ),
-              child: SingleChildScrollView(
-                padding: s.padding,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-              ),
-            ),
-          ),
+          // Não fecha com clique: o modal pode ser obrigatório.
+          ModalBarrier(color: s.barrier, dismissible: false),
+          updateComponentsOf(context).frame.apply(
+              context,
+              UpdateFrameData(children: children, isWhatsNew: isWhatsNew),
+              fallback),
         ],
       ),
     );
   }
 }
+
+/// Um bloco em coluna, largura cheia (como os filhos diretos da moldura).
+Widget _block(List<Widget> children) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
 
 class _DefaultWhatsNew extends StatelessWidget {
   final WhatsNewView view;
@@ -142,13 +162,20 @@ class _DefaultWhatsNew extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
-    return _Frame(children: [
-      Icon(s.icons.whatsNew, size: 40, color: s.accent),
-      const SizedBox(height: 12),
-      Text(view.title, style: s.titleStyle),
-      const SizedBox(height: 8),
-      Text(view.subtitle, style: s.subtitleStyle),
+    final s = updateStyleOf(context);
+    final c = updateComponentsOf(context);
+    return _Frame(isWhatsNew: true, children: [
+      c.whatsNewHeader.apply(
+        context,
+        view,
+        _block([
+          Icon(s.icons.whatsNew, size: 40, color: s.accent),
+          const SizedBox(height: 12),
+          Text(view.title, style: s.titleStyle),
+          const SizedBox(height: 8),
+          Text(view.subtitle, style: s.subtitleStyle),
+        ]),
+      ),
       SizedBox(height: s.gap),
       for (final note in view.notes)
         _Line(UpdateLineView(
@@ -165,30 +192,48 @@ class _DefaultModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
+    final c = updateComponentsOf(context);
     final v = view;
     final gap = SizedBox(height: s.gap);
+    final (current, next) = (v.current, v.next);
 
-    return _Frame(children: [
-      Text(v.title, style: s.titleStyle),
-      const SizedBox(height: 8),
-      Text(v.subtitle, style: s.subtitleStyle),
-      if (v.current != null && v.next != null) ...[
+    return _Frame(isWhatsNew: false, children: [
+      c.header.apply(
+        context,
+        v,
+        _block([
+          Text(v.title, style: s.titleStyle),
+          const SizedBox(height: 8),
+          Text(v.subtitle, style: s.subtitleStyle),
+        ]),
+      ),
+      if (current != null && next != null) ...[
         gap,
-        Row(children: [_Version(v.current!), _Version(v.next!)]),
+        c.versions.apply(context, (current, next),
+            Row(children: [_Version(current), _Version(next)])),
       ],
-      if (v.releaseNotes != null) ...[gap, _ReleaseNotes(v.releaseNotes!)],
+      if (v.releaseNotes case final notes?) ...[
+        gap,
+        c.releaseNotes.apply(context, notes, _ReleaseNotes(notes)),
+      ],
       gap,
-      _Status(v.status),
-      if (v.checklist != null) ...[gap, _Checklist(v.checklist!)],
-      if (v.countdown != null) ...[
+      c.status.apply(context, v.status, _Status(v.status)),
+      if (v.checklist case final checklist?) ...[
+        gap,
+        c.checklist.apply(context, checklist, _Checklist(checklist)),
+      ],
+      if (v.countdown case final countdown?) ...[
         const SizedBox(height: 16),
-        Text(v.countdown!, style: s.countdownStyle),
+        c.countdown.apply(
+            context, countdown, Text(countdown, style: s.countdownStyle)),
       ],
       const SizedBox(height: 16),
-      Text(v.restartNotice, style: s.captionStyle),
+      c.restartNotice.apply(context, v.restartNotice,
+          Text(v.restartNotice, style: s.captionStyle)),
       const SizedBox(height: 24),
-      _Actions(primary: v.primary, secondary: v.secondary),
+      c.actions.apply(context, (v.primary, v.secondary),
+          _Actions(primary: v.primary, secondary: v.secondary)),
     ]);
   }
 }
@@ -199,7 +244,7 @@ class _Version extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
     return Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(view.label, style: s.captionStyle),
@@ -216,7 +261,7 @@ class _ReleaseNotes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(view.title, style: s.sectionStyle),
       const SizedBox(height: 8),
@@ -243,7 +288,7 @@ class _Status extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
 
     Widget spinner(String text) => Row(children: [
           SizedBox(
@@ -295,7 +340,8 @@ class _Checklist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
+    final c = updateComponentsOf(context);
     final ack = view.acknowledge;
     return Container(
       padding: const EdgeInsets.all(16),
@@ -306,27 +352,39 @@ class _Checklist extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(view.title, style: s.sectionStyle),
         const SizedBox(height: 10),
-        for (final c in view.criteria) _CriterionRow(c),
+        for (final criterion in view.criteria)
+          c.criterion.apply(context, criterion, _CriterionRow(criterion)),
         for (final line in view.engine) _Line(line),
         if (ack != null) ...[
           const SizedBox(height: 8),
-          InkWell(
-            onTap: () => ack.onChanged(!ack.value),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(children: [
-                Checkbox(
-                  value: ack.value,
-                  activeColor: s.accent,
-                  checkColor: s.onAccent,
-                  onChanged: (v) => ack.onChanged(v ?? false),
-                ),
-                Expanded(child: Text(ack.text, style: s.bodyStyle)),
-              ]),
-            ),
-          ),
+          c.acknowledge.apply(context, ack, _Acknowledge(ack)),
         ],
       ]),
+    );
+  }
+}
+
+class _Acknowledge extends StatelessWidget {
+  final UpdateAcknowledgeView view;
+  const _Acknowledge(this.view);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = updateStyleOf(context);
+    return InkWell(
+      onTap: () => view.onChanged(!view.value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(children: [
+          Checkbox(
+            value: view.value,
+            activeColor: s.accent,
+            checkColor: s.onAccent,
+            onChanged: (v) => view.onChanged(v ?? false),
+          ),
+          Expanded(child: Text(view.text, style: s.bodyStyle)),
+        ]),
+      ),
     );
   }
 }
@@ -364,13 +422,24 @@ class _Actions extends StatelessWidget {
   }
 }
 
+/// Qualquer botão do modal: passa pela peça `button`.
 class _Button extends StatelessWidget {
   final UpdateAction action;
   const _Button(this.action);
 
   @override
+  Widget build(BuildContext context) => updateComponentsOf(context)
+      .button
+      .apply(context, action, _DefaultButton(action));
+}
+
+class _DefaultButton extends StatelessWidget {
+  final UpdateAction action;
+  const _DefaultButton(this.action);
+
+  @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
     final child = Row(mainAxisSize: MainAxisSize.min, children: [
       if (action.loading) ...[
         SizedBox(
@@ -405,13 +474,24 @@ class _Button extends StatelessWidget {
   }
 }
 
+/// Qualquer linha com ícone: passa pela peça `line`.
 class _Line extends StatelessWidget {
   final UpdateLineView line;
   const _Line(this.line);
 
   @override
+  Widget build(BuildContext context) => updateComponentsOf(context)
+      .line
+      .apply(context, line, _DefaultLine(line));
+}
+
+class _DefaultLine extends StatelessWidget {
+  final UpdateLineView line;
+  const _DefaultLine(this.line);
+
+  @override
   Widget build(BuildContext context) {
-    final s = _style(context);
+    final s = updateStyleOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
