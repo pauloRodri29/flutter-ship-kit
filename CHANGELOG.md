@@ -2,7 +2,7 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
-## 0.2.0 — a publicar
+## 0.2.0 — 2026-12-09
 
 Interface personalizável: o visual do kit ou o do sistema de design do
 projeto, com as regras sempre no kit. Guia:

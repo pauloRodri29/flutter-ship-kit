@@ -158,7 +158,7 @@ class ShipConfig {
       kitGit: r.str('kit.git', RegExp(r'^https://\S+$'),
           'URL https do repositório do kit'),
       kitRef:
-          r.str('kit.ref', RegExp(r'^[\w./-]+$'), 'tag do kit (ex.: v0.1.0)'),
+          r.str('kit.ref', RegExp(r'^[\w./-]+$'), 'tag do kit (ex.: v0.2.0)'),
     );
     if (config.architectures.contains('arm64')) {
       errors.add('release.architectures: arm64 ainda não é suportado pelo '

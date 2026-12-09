@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:ship/src/version.dart';
 import 'package:test/test.dart';
 
 const _pubspec = '''
@@ -122,7 +123,7 @@ void main() {
     expect(
         read('.github/workflows/release.yml'),
         contains(
-            'dono/flutter-ship-kit/.github/workflows/windows-release.yml@v0.1.0'));
+            'dono/flutter-ship-kit/.github/workflows/windows-release.yml@v$kitVersion'));
     final iss = read('installer/setup.iss');
     expect(iss, contains('#define AppExeName "demo.exe"'));
     expect(iss, contains('\r\n'));
