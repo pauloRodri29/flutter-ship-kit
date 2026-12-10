@@ -23,11 +23,21 @@ instalados precisam entender o manifesto publicado.
 2. Versão igual em `packages/*/pubspec.yaml` e em
    `packages/ship/lib/src/version.dart` (`kitVersion`).
 3. CI verde (`.github/workflows/ci.yml`).
-4. **Validação manual** num projeto de teste que usa o kit por git,
-   apontando para o commit do `main` que vai virar a tag (`kit.ref` com o
-   commit; o `doctor` avisa que não é uma tag, e é esperado): o fluxo de
-   "Atualizar um projeto" abaixo a partir da versão anterior, um build
-   local do instalador e o que o `CHANGELOG.md` da versão pedir.
+4. **Validação manual, antes da tag,** num projeto de teste que usa o kit
+   por git (não o projeto em produção), apontando para o commit do `main`
+   que vai virar a tag (`kit.ref` com o commit; o `doctor` avisa que não é
+   uma tag, e é esperado):
+   - o fluxo de "Atualizar um projeto" abaixo, a partir da versão anterior;
+   - o ciclo real: tag `v*` no projeto de teste, pipeline, publicação e o
+     app instalado atualizando ("Novidades da versão");
+   - o que o `CHANGELOG.md` da versão pedir (ex.: `urgent` com adiamentos;
+     `ship build` do Android com a keystore de release).
+
+   Achou um problema: corrija no `main`, aponte o projeto de teste para o
+   commit novo e valide de novo. **A tag sai só no fim, com todas as
+   correções numa versão só:** cada tag é uma versão que os projetos
+   precisam adotar, e corrigir depois da tag gera uma versão por achado
+   (foi o que aconteceu na 0.3.1 a 0.3.3).
 5. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 **Uma tag do kit nunca deve ser movida ou apagada:** projetos apontam para
@@ -126,8 +136,11 @@ commit ou a branch, como na validação manual.
 | `desktop_updater_flutter/test/style_test.dart`, `components_test.dart`, `level3_test.dart` | os três níveis de personalização: tokens, peças, builders do zero |
 | `ship/test/unit_test.dart` | `ship.yaml`, patches (idempotência, CRLF), registro de gerados, BOM |
 | `ship/test/update_ui_test.dart` | `updater.ui` e os modelos de `update_ui.dart` / `app_update.dart` por modo |
-| `ship/test/update_ui_compile_test.dart` | o que o `add updater` gera (`app_update.dart`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, gerência de estado) passa no `flutter analyze` com `flutter_lints`. Tag `flutter`: os três modos de `updater.ui` com `none` (`--offline`, só com o que o `desktop_updater_flutter` já baixa; precisa do `flutter pub get` nele antes). Tag `flutter-net`: `provider`, `getx`, `bloc` e `mobx`, que baixam pacotes (não estão no cache do CI); roda no CI (`CI=true`) ou com `SHIP_TEST_NET=1`, senão fica pulado. Os dois são pulados sem Flutter |
+| `ship/test/update_ui_compile_test.dart` | o que o `add updater` gera (`app_update.dart`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, gerência de estado) passa no `flutter analyze` com `flutter_lints`. Tag `flutter`: os três modos de `updater.ui` com `none` (`--offline`, só com o que o `desktop_updater_flutter` já baixa; precisa do `flutter pub get` nele antes). Tag `flutter-net`: `provider`, `getx`, `bloc` e `mobx`, que baixam pacotes (não estão no cache do CI); roda no CI (`CI=true`) ou com `SHIP_TEST_NET=1`, senão fica pulado. Os dois são pulados sem Flutter. Se o `flutter` cai porque outro processo `flutter` segurava o cache do SDK (Windows, `errno = 32`), o teste tenta de novo até 3 vezes |
 | `ship/test/cli_test.dart` | fluxo inteiro num projeto falso, como processo: init → add → keygen → prepare → manifest → sign/verify → ci-check → doctor; e que a privada nunca sai no terminal |
+| `ship/test/mobile_build_test.dart` | `ship build` em funções: versão e tipo de mudança, chave de debug do Android, histórico, nome e arquivos guardados |
+| `ship/test/build_cli_test.dart` | `ship build` como processo, num projeto falso com um `flutter` falso (`SHIP_FLUTTER`): recusas, rascunho, arquivos em `release-project/`, commit e tag `android/` |
+| `ship/test/release_test.dart` | notas da versão, manifesto e assinatura |
 | `ship/test/workflow_test.dart` | regras de segurança do workflow reutilizável e do gerado |
 | `ship/test/installer_compile_test.dart` | o `setup.iss` gerado compila no Inno Setup com o `setup.extra.iss` do modelo e com um preenchido (acentos, seções repetidas), e um erro no `setup.extra.iss` faz o ISCC falhar (prova que é incluído). Tag `iscc`; pulado sem o Inno Setup 6 (o `ci.yml` o instala) |
 

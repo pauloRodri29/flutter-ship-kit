@@ -37,7 +37,7 @@ Pré-requisitos e detalhes: [docs/01-instalacao.md](docs/01-instalacao.md).
 
 ```powershell
 # 1. Instalar o CLI (uma vez por máquina)
-dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.3.3
+dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.4.0
 
 # 2. Na raiz do projeto Flutter (com a pasta windows/)
 ship init                 # cria o ship.yaml (pergunta o que não detectar)

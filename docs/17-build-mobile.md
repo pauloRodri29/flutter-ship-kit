@@ -191,7 +191,10 @@ versão com a chave nova exige que eles desinstalem uma vez. Avise antes.
 
 A versão no `pubspec.yaml` é uma só. Depois de um `ship build` 1.0.1+9, a
 próxima release Windows parte dela (`ship prepare 1.0.1` sobe para +10, ou
-uma versão maior). O histórico mobile (`docs/historico-versoes.md`) e as
+uma versão maior). O `ship build` mostra essa versão no fim. Se a `v1.0.1`
+já foi publicada para Windows (ex.: depois de uma build de teste, que só
+sobe o +N), ele sugere a `1.0.2`: o pipeline publica por X.Y.Z e não repete
+uma versão. O histórico mobile (`docs/historico-versoes.md`) e as
 notas Windows (`release-notes/`) ficam separados.
 
 ## Vindo do `tool/release.dart`

@@ -2,7 +2,7 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
-## Não lançada (próxima: 0.4.0)
+## 0.4.0 — 2026-12-10
 
 **Novo: `ship build`.** Build local de Android ou iOS, sem publicar. Ele
 pergunta o tipo e o motivo da versão, roda o `flutter build` com a versão
@@ -18,6 +18,21 @@ opcional é `android/<versão>`, que não dispara o workflow Windows. Guia:
 **Ação nos projetos:** nenhuma. Quem usa o `tool/release.dart` do transfer
 pode trocar por `ship build --history docs/historico/app.md` (mesmo formato
 de histórico; ver docs/17, "Vindo do tool/release.dart").
+
+- Num projeto que também publica para Windows, o `ship build` diz de que
+  versão parte a próxima release Windows. Se a `vX.Y.Z` da build já foi
+  publicada (build de teste, só o +N sobe), sugere o PATCH seguinte, e não
+  a mesma versão.
+- Testes: dois testes instáveis corrigidos (`desktop_updater`, reavaliação
+  lenta durante o download; `ship`, `flutter` concorrente no Windows).
+
+Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)):
+`ship build` Android (recusa com a chave de debug, build de teste, entrega
+assinada pela keystore, tag `android/` sem disparar o workflow Windows,
+`ipa` recusado no Windows) e as releases Windows 0.0.4 a 0.0.6, incluindo
+o prazo do `urgent` contando do primeiro aviso. Os adiamentos do `urgent`
+("Lembrar mais tarde" até acabar o prazo) ficaram só nos testes
+automáticos.
 
 ## 0.3.3 — 2026-12-09
 
