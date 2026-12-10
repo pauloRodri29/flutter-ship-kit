@@ -40,6 +40,16 @@ bool _netAllowed() {
   return env['CI'] == 'true' || env['SHIP_TEST_NET'] == '1';
 }
 
+/// O `flutter` caiu porque outro processo `flutter` segurava um arquivo do
+/// cache do SDK (no Windows, ERROR_SHARING_VIOLATION, errno 32, em
+/// bin/cache/engine.realm). Acontece quando testes rodam o Flutter ao mesmo
+/// tempo (o `ship add` do cli_test também chama `flutter --version`); não é
+/// erro do código gerado, então vale tentar de novo.
+bool _cacheLocked(ProcessResult r) {
+  final out = '${r.stdout}${r.stderr}';
+  return out.contains('errno = 32') && out.contains('cache');
+}
+
 /// Versões das gerências de estado no pubspec do projeto de teste.
 const _stateVersions = {
   'provider': '^6.1.2',
@@ -106,9 +116,15 @@ dev_dependencies:
     writeUpdater('state_$state', ui: 'default', state: state);
   }
 
-  Future<ProcessResult> flutter(List<String> args) =>
-      Process.run('flutter', args,
+  Future<ProcessResult> flutter(List<String> args) async {
+    for (var attempt = 1;; attempt++) {
+      final r = await Process.run('flutter', args,
           workingDirectory: dir.path, runInShell: true);
+      if (r.exitCode == 0 || attempt == 3 || !_cacheLocked(r)) return r;
+      // Outro `flutter` (de outro teste rodando junto) segurava o cache.
+      await Future<void>.delayed(Duration(seconds: 2 * attempt));
+    }
+  }
 
   final get = await flutter(['pub', 'get', if (offline) '--offline']);
   expect(get.exitCode, 0, reason: '${get.stdout}${get.stderr}');

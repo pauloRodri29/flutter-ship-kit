@@ -247,9 +247,11 @@ void main() {
     await publish();
     var slow = false;
     final gate = Completer<void>();
+    final entered = Completer<void>();
     final u = updater(appBlockers: (_) async {
       if (slow) {
         slow = false;
+        entered.complete();
         await gate.future;
       }
       return const [];
@@ -257,6 +259,9 @@ void main() {
     await u.check();
     slow = true;
     final refreshing = u.refreshBlockers(); // fica esperando o gate
+    // Só baixa depois que a reavaliação entrou no trecho lento. Sem isso,
+    // sob carga o download chegava antes, pegava o gate e travava (timeout).
+    await entered.future;
     await u.download();
     expect(u.state, isA<UpdateReady>());
     gate.complete();
