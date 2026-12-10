@@ -166,11 +166,11 @@ Se o `publish` falhou **depois** de criar a release: apague a release e a tag
 
 ## Outras plataformas
 
-O pipeline do kit é só Windows. Para as demais, gere à mão e distribua pelo
+O pipeline do kit é só Windows. Para as demais, gere a build e distribua pelo
 canal da plataforma:
 
 | Plataforma | Comando | Observação |
 |---|---|---|
-| Android | `flutter build apk --release` | assine com sua keystore de release (não a de debug), senão a atualização por cima falha |
+| Android, iOS | `ship build` ([17](17-build-mobile.md)) | sobe a versão, registra no histórico e guarda o arquivo em `release-project/`; recusa a chave de debug numa entrega |
 | macOS | `flutter build macos --release` | precisa assinar e notarizar para abrir sem aviso |
 | Linux | `flutter build linux --release` | empacote (AppImage, deb, snap) |

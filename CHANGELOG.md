@@ -2,6 +2,23 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## Não lançada (próxima: 0.4.0)
+
+**Novo: `ship build`.** Build local de Android ou iOS, sem publicar. Ele
+pergunta o tipo e o motivo da versão, roda o `flutter build` com a versão
+nova e, só se a build der certo, sobe o `pubspec.yaml`, registra em
+`docs/historico-versoes.md` e guarda o arquivo como
+`release-project/<X.Y.Z+N>/<nome>-<X.Y.Z+N>.apk` (nome do pubspec ou
+`--name`), com `.sha256`,
+`NOTAS.md` e os símbolos de crash. Não precisa de `ship.yaml`. Recusa a
+chave de debug do Android numa versão de entrega, e `ipa` fora do Mac. A tag
+opcional é `android/<versão>`, que não dispara o workflow Windows. Guia:
+[docs/17-build-mobile.md](docs/17-build-mobile.md).
+
+**Ação nos projetos:** nenhuma. Quem usa o `tool/release.dart` do transfer
+pode trocar por `ship build --history docs/historico/app.md` (mesmo formato
+de histórico; ver docs/17, "Vindo do tool/release.dart").
+
 ## 0.3.3 — 2026-12-09
 
 Achados no teste de `urgent` no app de teste.

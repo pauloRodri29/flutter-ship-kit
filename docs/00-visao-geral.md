@@ -10,6 +10,7 @@
 | Mudar a aparência | [13](13-interface-personalizada.md) |
 | Resolver um erro | [09](09-problemas.md) |
 | Consultar um campo, arquivo ou comando | [03](03-ship-yaml.md), [08](08-referencia-arquivos.md), [11](11-referencia-cli.md) |
+| Gerar APK/IPA sem publicar (celular) | [17. Build mobile](17-build-mobile.md) |
 | Manter ou publicar o kit | [10](10-manter-o-kit.md) e [14. Biblioteca e geração](14-biblioteca-e-geracao.md) |
 
 ## O problema

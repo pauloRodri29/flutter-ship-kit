@@ -2,6 +2,7 @@
 library;
 
 export 'src/config.dart';
+export 'src/mobile_build.dart';
 export 'src/patches.dart';
 export 'src/project.dart'
     show

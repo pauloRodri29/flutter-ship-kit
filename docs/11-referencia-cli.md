@@ -192,3 +192,28 @@ Primeiro passo do pipeline (rode local para simular).
 | Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas — **todos os erros de uma vez** |
 |---|---|
 | Saídas | `version`, `build`, `setup`, `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
+
+## build `[apk|appbundle|ipa]`
+
+Build local de Android ou iOS, **sem publicar**. Não precisa de `ship.yaml`.
+Guia: [17-build-mobile.md](17-build-mobile.md).
+
+| Entrada | Descrição |
+|---|---|
+| `apk`, `appbundle`, `ipa` | formato (padrão `apk`; sem argumento, pergunta). `ipa` só no macOS |
+| `--type major\|minor\|patch\|build` | tipo da versão (padrão `patch`; `build` = só o +N, build de teste) |
+| `--set-version X.Y.Z` | versão exata em vez do tipo; ≥ atual, o build sobe sozinho |
+| `--name <nome>` | nome do arquivo final (padrão: `name` do pubspec; sem a opção, pergunta). Aceita espaço e acento |
+| `--reason`, `--change` (repetível) | motivo e alterações do histórico |
+| `--history <arquivo>` | padrão `docs/historico-versoes.md` (criado na 1ª build) |
+| `--out <pasta>` | padrão `release-project` (posta no `.gitignore`) |
+| `--dart-define-from-file`, `--split-per-abi` | repassados ao `flutter build` |
+| `--[no-]obfuscate` | padrão ligado; símbolos em `<out>/<versão>/symbols` |
+| `--allow-debug-signing` | aceita a chave de debug do Android numa versão de entrega |
+| `--yes`, `--commit` | sem perguntas; com `--commit`, faz commit e a tag `<plataforma>/<versão>` |
+| `--dry-run` | mostra a versão e a entrada, sem gerar nem gravar |
+
+| Altera (só depois de a build dar certo) | `pubspec.yaml`, o histórico, `.gitignore` |
+|---|---|
+| Cria | `<out>/<X.Y.Z+N>/`: `<nome>-<X.Y.Z+N>[-<abi>].<ext>`, `.sha256`, `NOTAS.md`, `symbols/` |
+| Erro | histórico ≠ pubspec; versão menor; chave de debug numa entrega; `ipa` fora do Mac; pasta da versão já existe; `--yes` sem motivo ou alterações; `--name` com caractere proibido; build falhou (texto guardado em `.dart_tool/ship/build_draft.json`) |

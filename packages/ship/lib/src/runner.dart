@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import 'commands/base.dart';
+import 'commands/build_command.dart';
 import 'commands/doctor_command.dart';
 import 'commands/keygen_command.dart';
 import 'commands/release_commands.dart';
@@ -40,7 +41,8 @@ class ShipRunner extends CommandRunner<int> {
                 'interna.\n\n'
                 'Configurar um projeto: init → add release → add updater → '
                 'keygen → doctor.\n'
-                'Cada release: prepare X.Y.Z → commit → tag vX.Y.Z.') {
+                'Cada release: prepare X.Y.Z → commit → tag vX.Y.Z.\n'
+                'Build local de Android/iOS, sem publicar: build.') {
     argParser.addFlag('version',
         negatable: false, help: 'Mostra a versão do kit.');
     addCommand(InitCommand());
@@ -48,6 +50,7 @@ class ShipRunner extends CommandRunner<int> {
     addCommand(KeygenCommand());
     addCommand(DoctorCommand());
     addCommand(PrepareCommand());
+    addCommand(BuildCommand());
     addCommand(CheckNotesCommand());
     addCommand(ManifestCommand());
     addCommand(SignCommand());
