@@ -60,6 +60,12 @@ class AppVersion {
         _ => throw ArgumentError.value(type, 'type'),
       };
 
+  /// A menor versão que o `ship prepare` aceita na próxima release Windows,
+  /// que publica por X.Y.Z. Com [published] (a tag `vX.Y.Z` já existe),
+  /// X.Y.Z já saiu para Windows e a próxima é o PATCH seguinte.
+  String windowsPrepareFloor({required bool published}) =>
+      published ? "$major.$minor.${patch + 1}" : name;
+
   /// Compara só X.Y.Z.
   int compareName(AppVersion other) {
     for (final (a, b) in [

@@ -295,8 +295,12 @@ class BuildCommand extends ShipCommand {
     out('Registrada em $_historyPath.'
         '${ignored != null ? ' $_outDir/ adicionada ao .gitignore.' : ''}');
     if (File(path('ship.yaml')).existsSync()) {
+      final published =
+          (await _git(['tag', '-l', 'v${next.name}']))?.isNotEmpty ?? false;
+      final floor = next.windowsPrepareFloor(published: published);
       out('Este projeto também publica para Windows: a próxima release '
-          'Windows parte de $next (ship prepare ${next.name} ou maior).');
+          'Windows parte de $next (ship prepare $floor ou maior'
+          '${published ? '; a v${next.name} já foi publicada' : ''}).');
     }
 
     // 5. Commit + tag.

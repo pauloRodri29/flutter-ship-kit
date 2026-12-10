@@ -27,6 +27,13 @@ void main() {
       expect(v.compareName(AppVersion.parse('0.9.9+99')!), greaterThan(0));
       expect(v.compareName(AppVersion.parse('1.0.0+1')!), 0);
     });
+
+    test('próxima release Windows: o PATCH seguinte se X.Y.Z já saiu', () {
+      // Build de teste 0.0.3+4 com a v0.0.3 já publicada para Windows.
+      final built = AppVersion.parse('0.0.3+4')!;
+      expect(built.windowsPrepareFloor(published: true), '0.0.4');
+      expect(built.windowsPrepareFloor(published: false), '0.0.3');
+    });
   });
 
   group('assinatura do Android', () {
