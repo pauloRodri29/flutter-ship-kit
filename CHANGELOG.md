@@ -2,7 +2,7 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
-## Não lançada (próxima 0.5.0)
+## 0.5.0 — 2026-12-11
 
 Pendências encontradas ao usar o kit no AmorimPCP.
 
@@ -64,6 +64,17 @@ Pendências encontradas ao usar o kit no AmorimPCP.
   continua sem histórico até usar `notes.previous` (doc 13). Para desligar:
   `release.notes_history: 0`. Atenção: uma versão `critical` agora também
   torna obrigatórias as próximas releases para quem ainda não a instalou.
+
+Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)):
+o kit novo num projeto com os nomes de até a 0.4.0 (`ajustes.dart`,
+`criterios.dart`), o ensaio local pelo F5 (`UPDATE_REHEARSAL_URL` +
+`UPDATE_REHEARSAL_VERSION`) e as releases Windows 0.0.7 a 0.0.9: um app com
+o kit 0.4.0 atualizou para a 0.0.7 ignorando o `history`; da 0.0.7 direto
+para a 0.0.9 (`normal`), pulando a 0.0.8 (`urgent`, com aviso `check`), a
+atualização chegou urgente, com "Inclui uma correção urgente da versão
+0.0.8", "Versões anteriores (1)" no modal e no "Novidades", e sem "Estou
+ciente". Achado e corrigido na validação: imports do `app_update.dart` em
+ordem alfabética também com os nomes antigos (lint `directives_ordering`).
 
 ## 0.4.0 — 2026-12-10
 

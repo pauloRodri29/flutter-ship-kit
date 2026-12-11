@@ -3,7 +3,7 @@ description: >-
   Interface e controlador Flutter da atualização interna (modal, rodapé
   "Atualização disponível", "Novidades" depois de atualizar). Sem gerência de
   estado imposta: o UpdateController é um ChangeNotifier.
-version: 0.4.0
+version: 0.5.0
 publish_to: none
 
 environment:

@@ -18,9 +18,9 @@
 | 8 | [Outros pontos conhecidos](#8-outros-pontos-conhecidos) | Baixa | Rede limitada, Android, teste instável | 🟡 teste instável resolvido na 0.4.0; o resto aberto |
 | 9 | [Modo `custom`: o que é do kit e o que deveria ser do projeto](#9-modo-custom-o-que-é-do-kit-e-o-que-deveria-ser-do-projeto) | Média | Ícones, tons e pulsar ainda vêm do kit no `custom` e podem mudar ao atualizar o kit | ✅ 0.5.0 (validado; ver respostas no item) |
 
-> **0.5.0 ainda não lançada.** As correções estão na branch
-> `release/0.5.0` do kit, sem tag. Antes da tag, o ciclo completo roda no
-> app de teste apontando para essa branch (ou o commit). No AmorimPCP, use só depois da tag (`kit.ref: v0.5.0`).
+> **0.5.0 lançada em 2026-12-11** (tag `v0.5.0`), validada no app de teste
+> (releases 0.0.7 a 0.0.9). No AmorimPCP: `kit.ref: v0.5.0` no `ship.yaml` e
+> nos pubspecs, depois `ship add release` e `ship add updater`.
 
 ## 1. Nomes gerados em português × projeto em inglês
 
@@ -283,3 +283,4 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | 2026-12-10 | Item 9: divisão kit × projeto no modo `custom`, para validar |
 | 2026-12-10 | Validação no código do kit e correções da 0.5.0 (não lançada): itens 1, 2, 3 e 9 resolvidos; 6, 7 e 8 em parte; respostas da validação do item 9 |
 | 2026-12-10 | Item 4 resolvido na 0.5.0 (não lançada): histórico de versões no manifesto, no modal e no "Novidades" |
+| 2026-12-11 | 0.5.0 lançada (tag `v0.5.0`) depois da validação no app de teste |
