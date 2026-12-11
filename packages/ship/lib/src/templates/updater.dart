@@ -3,7 +3,8 @@
 /// Nomes de arquivo e de código em inglês; comentários em português. O
 /// `app_update.dart` usa os nomes que o projeto tem (`UpdaterNames`): os
 /// marcadores `@@settings_file@@`, `@@criteria_file@@`,
-/// `@@criteria_symbol@@` e `@@steps_symbol@@`. `@@kit_docs@@` é a pasta
+/// `@@criteria_symbol@@`, `@@steps_symbol@@` e `@@local_imports@@` (os imports
+/// locais em ordem alfabética). `@@kit_docs@@` é a pasta
 /// `docs` do kit no GitHub, na tag do `kit.ref`.
 library;
 
@@ -15,9 +16,7 @@ const updaterCoreTemplate =
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/material.dart';
 
-import '@@criteria_file@@';
-import '@@settings_file@@';
-import 'update_ui.dart';
+@@local_imports@@
 
 /// Valores do ship.yaml (não mude o id depois da 1ª release).
 const kUpdateAppId = '@@app_id@@';

@@ -115,7 +115,15 @@ void main() {
 
       final legacy = render(updaterCoreTemplate,
           appUpdateValues(ShipConfig.parse(validYaml), UpdaterNames.legacy));
-      expect(legacy, contains("import 'ajustes.dart';"));
+      // imports em ordem alfabética com qualquer nome (directives_ordering)
+      expect(
+          legacy,
+          contains(
+              "import 'ajustes.dart';\nimport 'criterios.dart';\nimport 'update_ui.dart';"));
+      expect(
+          core,
+          contains(
+              "import 'criteria.dart';\nimport 'settings.dart';\nimport 'update_ui.dart';"));
       expect(legacy, contains('criteria: criteriosDeAceite,'));
       expect(UpdaterNames.legacy.usesLegacy, isTrue);
       expect(UpdaterNames.english.usesLegacy, isFalse);

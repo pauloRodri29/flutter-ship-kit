@@ -93,6 +93,11 @@ class UpdaterNames {
         'criteria_file': criteriaFile,
         'criteria_symbol': criteriaSymbol,
         'steps_symbol': stepsSymbol,
+        // Em ordem alfabética (lint directives_ordering), com qualquer nome.
+        'local_imports': ([settingsFile, criteriaFile, 'update_ui.dart']
+              ..sort())
+            .map((f) => "import '$f';")
+            .join('\n'),
       };
 }
 
