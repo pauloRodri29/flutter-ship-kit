@@ -45,6 +45,7 @@ void main() {
     int build = 9,
     String urgency = 'normal',
     List<Map<String, String>> warnings = const [],
+    Map<String, Object?> extra = const {},
     bool badSignature = false,
   }) async {
     final bytes = manifestBytes(
@@ -52,6 +53,7 @@ void main() {
       build: build,
       urgency: urgency,
       warnings: warnings,
+      extra: extra,
       installers: {
         'x64': {
           'url': server.url('/dl/v$version/App-Setup-$version.exe').toString(),
@@ -170,6 +172,30 @@ void main() {
     expect(ready.needsAcknowledgement, isTrue);
     await expectLater(u.install(), throwsA(isA<UpdateBlockedException>()));
     await u.install(acknowledged: true);
+    expect(launcher.launched, hasLength(1));
+  });
+
+  test('versão pulada: urgência sobe, mas o check dela não bloqueia', () async {
+    await publish(extra: {
+      'history': [
+        {
+          'version': '1.0.5',
+          'urgency': 'critical',
+          'notes': ['Correção grave'],
+          'warnings': [
+            {'level': 'check', 'text': 'Confira o leitor'},
+          ],
+        },
+      ],
+    });
+    final u = updater();
+    await u.check();
+    expect(u.candidate!.urgency, UpdateUrgency.critical);
+    expect(u.policy, same(u.policies.critical));
+    await u.download();
+    final ready = u.state as UpdateReady;
+    expect(ready.needsAcknowledgement, isFalse);
+    await u.install();
     expect(launcher.launched, hasLength(1));
   });
 

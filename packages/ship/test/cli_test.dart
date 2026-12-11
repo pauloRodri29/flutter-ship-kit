@@ -818,6 +818,91 @@ void main() {
     expect(bad.stderr, contains('faltou release-notes/1.0.2.json'));
   });
 
+  test('manifest: histórico das versões anteriores (tags, limite, inválidas)',
+      () async {
+    void note(String version, String content) =>
+        File(p.join(dir.path, 'release-notes', '$version.json'))
+            .writeAsStringSync(content);
+    String valid(String urgency) => jsonEncode({
+          'urgency': urgency,
+          'notes': ['nota $urgency'],
+          'warnings': [
+            {'level': 'check', 'text': 'confira'},
+          ],
+        });
+    note('1.0.0', valid('critical'));
+    note('0.9.0', valid('normal'));
+    note('0.8.0', '{ quebrado');
+    note('0.7.0', valid('altíssima'));
+    note('2.0.0', valid('normal')); // preparada para depois: fica de fora
+
+    final args = [
+      'manifest',
+      '--version',
+      '1.0.1',
+      '--build',
+      '2',
+      '--installer-x64',
+      'dist/DemoApp-Setup-1.0.1.exe',
+      '--dist-repo',
+      'dono/demo-dist',
+    ];
+    List<String> versions() =>
+        ((jsonDecode(read('dist/version.json'))['history'] as List?) ??
+                const [])
+            .map((e) => '${e['version']}')
+            .toList();
+
+    // Sem tags: todas as notas anteriores válidas, com aviso.
+    var m = await ship(args);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(versions(), ['1.0.0', '0.9.0']);
+    final h = jsonDecode(read('dist/version.json'))['history'] as List;
+    expect(h.first['urgency'], 'critical');
+    expect(h.first['warnings'], hasLength(1));
+    expect(m.stderr, contains('sem tags vX.Y.Z'));
+    expect(m.stderr, contains('release-notes/0.8.0.json fora do histórico'));
+    expect(m.stderr, contains('release-notes/0.7.0.json fora do histórico'));
+
+    // Nota antiga inválida não recusa a release.
+    final ci =
+        await ship(['ci-check', '--tag', 'v1.0.1', '--dist-repo', 'd/x']);
+    expect(ci.exitCode, 0, reason: '${ci.stdout}${ci.stderr}');
+    expect(ci.stderr, contains('0.8.0.json fora do histórico'));
+
+    // Com tags: só o que foi lançado.
+    git([
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'x'
+    ]);
+    git(['tag', 'v1.0.0']);
+    m = await ship(args);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(versions(), ['1.0.0']);
+    expect(m.stderr, isNot(contains('sem tags')));
+
+    // notes_history: 0 desliga (o manifesto fica sem o campo).
+    final yaml = read('ship.yaml');
+    File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(
+        yaml.replaceFirst('notes_history: 10', 'notes_history: 0'));
+    m = await ship(args);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(jsonDecode(read('dist/version.json')), isNot(contains('history')));
+
+    File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(yaml);
+    git(['tag', '-d', 'v1.0.0']);
+    for (final v in ['1.0.0', '0.9.0', '0.8.0', '0.7.0', '2.0.0']) {
+      File(p.join(dir.path, 'release-notes', '$v.json')).deleteSync();
+    }
+  });
+
   test('doctor passa (com aviso para guardar a chave)', () async {
     final r = await ship(['doctor']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');

@@ -11,7 +11,7 @@
 | 1 | [Nomes gerados em português × projeto em inglês](#1-nomes-gerados-em-português--projeto-em-inglês) | **Alta** | O próximo `ship add updater` quebra a compilação do AmorimPCP | ✅ 0.5.0 (código em inglês, comentários em pt-BR; CLI segue em pt-BR) |
 | 2 | [Arquivos gerados apontam para docs que não estão no projeto](#2-arquivos-gerados-apontam-para-docs-que-não-estão-no-projeto) | Média | Quem abre o projeto não encontra o guia citado | ✅ 0.5.0 |
 | 3 | [Versão com build no rodapé](#3-versão-com-build-no-rodapé) | Média | Rodapé e modal mostram a versão em formatos diferentes | ✅ 0.5.0 |
-| 4 | [Histórico de notas quando o usuário pula versões](#4-histórico-de-notas-quando-o-usuário-pula-versões) | Média | Quem pula versões só vê as notas da última | Aberta (próximo lote, 0.6.0) |
+| 4 | [Histórico de notas quando o usuário pula versões](#4-histórico-de-notas-quando-o-usuário-pula-versões) | Média | Quem pula versões só vê as notas da última | ✅ 0.5.0 (propostas 1, 2 e 3; a 4 fica aberta) |
 | 5 | [Pré-visualização da interface](#5-pré-visualização-da-interface) | Média | Não dá para ver o modal com hot reload sem um ensaio inteiro | Aberta (próximo lote, 0.6.0) |
 | 6 | [Ensaio local trabalhoso](#6-ensaio-local-trabalhoso) | Média | São 7 passos manuais, com um ajuste à mão no manifesto | 🟡 0.5.0 em parte (`--base-url`, `--key-file`, `UPDATE_REHEARSAL_VERSION`); `ship rehearsal` aberto |
 | 7 | [Modos de interface: o que falta](#7-modos-de-interface-o-que-falta) | Baixa | Pontos de melhoria nos três modos | 🟡 0.5.0 em parte (ver o item) |
@@ -131,6 +131,16 @@
 **Limite:** só aparece em terminais que já tenham um app com o kit novo. Os de hoje ignoram o campo, sem erro.
 
 **Enquanto isso, no app:** uma frase no `update_ui.dart` ("Esta versão inclui todas as mudanças desde a X"), usando `v.current` e `v.next` do modal.
+
+**✅ Resolvido na 0.5.0** (propostas 1, 2 e 3), com as decisões:
+- **Instala sempre a última versão.** O histórico é só para ler.
+- **Urgência:** vale a maior entre a nova e as puladas (`UpdateCandidate.urgency`). O modal explica com `urgencyNotice` ("Inclui uma correção crítica da versão 1.1.0").
+- **`check` não acumula:** só o da versão nova pede "Estou ciente". O das puladas aparece só para leitura.
+- **Quais versões:** só as que têm tag `vX.Y.Z` no git (sem tags, todas as notas anteriores, com aviso). Até 10, configurável em `release.notes_history` (`0` desliga).
+- **Nota antiga inválida:** fica de fora com aviso no `ship manifest` e no `ci-check`, sem recusar a release. Nota apagada não aparece. Acima de 192 KB, as mais antigas são cortadas.
+- **Interface:** `UpdateReleaseNotesView` e `WhatsNewView` ganham `versions`, `previous`, `previousTitle` e `changesSince` (e o modal, `urgencyNotice`). O padrão mostra as puladas num bloco recolhido "Versões anteriores (N)". O modelo `custom` traz `_previousVersions(...)` (um `ExpansionTile`) para trocar à vontade.
+- **Aberta:** a proposta 4 (listar o histórico na página da release no GitHub).
+- **No AmorimPCP, depois da tag:** o `update_ui.dart` atual continua funcionando, sem histórico. Para mostrar, use `notes.previous` / `v.previous` (ver doc 13, "Notas e histórico de versões"). Só aparece em terminais que já tenham um app com o kit 0.5.0.
 
 ## 5. Pré-visualização da interface
 
@@ -272,3 +282,4 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | 2026-12-10 | Levantamento inicial, kit v0.4.0 |
 | 2026-12-10 | Item 9: divisão kit × projeto no modo `custom`, para validar |
 | 2026-12-10 | Validação no código do kit e correções da 0.5.0 (não lançada): itens 1, 2, 3 e 9 resolvidos; 6, 7 e 8 em parte; respostas da validação do item 9 |
+| 2026-12-10 | Item 4 resolvido na 0.5.0 (não lançada): histórico de versões no manifesto, no modal e no "Novidades" |

@@ -32,15 +32,39 @@ class UpdateCandidate {
   /// ficar bloqueado até atualizar, qualquer que seja a urgência.
   final bool belowMinimum;
 
+  /// Versões publicadas entre a instalada e a nova (exclusive), da mais nova
+  /// para a mais antiga, vindas do `history` do manifesto. Só exibição: o que
+  /// se instala é sempre [manifest].
+  final List<ReleaseHistoryEntry> skipped;
+
   const UpdateCandidate({
     required this.manifest,
     required this.architecture,
     required this.installer,
     required this.belowMinimum,
+    this.skipped = const [],
   });
 
   Version get version => manifest.version;
-  UpdateUrgency get urgency => manifest.urgency;
+
+  /// A maior urgência entre a versão nova e as puladas: quem está na 1.0.0 e
+  /// pula uma 1.1.0 `critical` recebe a 1.2.0 como `critical`, mesmo que a
+  /// 1.2.0 seja `normal`.
+  ///
+  /// Os avisos `check` NÃO acumulam: só os da versão nova pedem "Estou ciente"
+  /// ([UpdateManifest.requiresAcknowledgement]).
+  UpdateUrgency get urgency => urgencyRaisedBy?.urgency ?? manifest.urgency;
+
+  /// A versão pulada que elevou a urgência acima da versão nova (a mais nova
+  /// entre as de maior urgência), ou `null` quando vale a da versão nova. Use
+  /// para explicar ao usuário: "Inclui correção crítica da 1.1.0".
+  ReleaseHistoryEntry? get urgencyRaisedBy {
+    ReleaseHistoryEntry? top;
+    for (final e in skipped) {
+      if (e.urgency.index > (top?.urgency ?? manifest.urgency).index) top = e;
+    }
+    return top;
+  }
 }
 
 /// Valida na ordem da seção 6 do plano. Qualquer falha lança
@@ -102,6 +126,7 @@ Future<UpdateCandidate?> validateManifest({
     architecture: arch,
     installer: installer,
     belowMinimum: min != null && current < min,
+    skipped: skippedVersions(manifest, current),
   );
 }
 
@@ -124,3 +149,10 @@ bool isAllowedInstallerUrl(Uri url, UpdaterConfig config) {
   }
   return config.allowedInstallerPrefixes.any(raw.startsWith);
 }
+
+/// Entradas do histórico entre [current] (exclusive) e a versão do manifesto
+/// (exclusive), da mais nova para a mais antiga.
+List<ReleaseHistoryEntry> skippedVersions(
+        UpdateManifest manifest, Version current) =>
+    List.unmodifiable(manifest.history
+        .where((e) => e.version > current && e.version < manifest.version));

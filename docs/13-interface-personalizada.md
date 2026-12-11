@@ -340,7 +340,7 @@ Classes imutáveis, sem widget, com os textos já traduzidos (de
 | `title`, `subtitle` | o subtítulo muda quando não dá para adiar |
 | `required` | não dá para adiar (`true` = sem botão secundário) |
 | `current`, `next` | versões; `null` sem versão nova |
-| `releaseNotes` | `UpdateReleaseNotesView`: `title`, `notes`, `emptyText`, `warningsTitle`, `warnings` (linhas com tom e ícone pelo nível do aviso) |
+| `releaseNotes` | `UpdateReleaseNotesView`: notas e avisos da versão nova e o histórico das puladas (abaixo) |
 | `status` | `UpdateStatusView` (abaixo) |
 | `checklist` | `UpdateChecklistView` ou `null` sem bloqueios: `title`, `criteria`, `engine` (motivos do aparelho: bateria, disco, rede), `acknowledge` (`null` = não precisa) |
 | `countdown` | texto pronto da contagem regressiva, ou `null` |
@@ -365,6 +365,62 @@ correção; `null` quando não há correção ou o critério não bloqueia).
 | `UpdateStatusError` | falhou | `rejected` (assinatura/manifesto inválido), `failedStep` (etapa do projeto que falhou) |
 | `UpdateStatusNone` | disponível: os botões dizem o resto (`text` vazio) | — |
 
+### Notas e histórico de versões
+
+`UpdateReleaseNotesView` (no `releaseNotes` do modal):
+
+| Campo | O que é |
+|---|---|
+| `title`, `emptyText`, `warningsTitle` | textos prontos |
+| `notes`, `warnings` | notas e avisos da **versão nova** (avisos com tom e ícone pelo nível) |
+| `versions` | a versão nova primeiro, depois as que o usuário pulou, da mais nova para a mais antiga (`UpdateVersionNotesView`) |
+| `previous` | só as puladas (`versions` sem a primeira); vazio quando não pulou nada |
+| `previousTitle` | "Versões anteriores (N)"; `null` sem puladas |
+| `changesSince` | "Mudanças desde a versão 1.0.0" (a instalada); `null` sem puladas |
+| `urgencyNotice` | linha "Inclui uma correção crítica da versão 1.1.0" quando uma pulada elevou a urgência; `null` quando vale a da nova |
+
+Cada versão (`UpdateVersionNotesView`): `version` (`X.Y.Z`), `title`
+("Versão 1.1.0"), `notes`, `warnings`, `urgency`, `urgencyLabel` ("Crítica",
+"Urgente"; `null` em `normal`), `tone` (`critical` → danger, `urgent` →
+warning) e `isNew` (é a que será instalada).
+
+O histórico é **só para ler**: o que se instala é sempre a versão nova. Por
+isso, nos avisos das puladas o `check` vem com o ícone de `warning` (o
+"Estou ciente" é só para o `check` da nova). As regras de quais versões
+entram e da urgência estão em
+[06](06-fazer-release.md#histórico-de-versões).
+
+O padrão mostra as puladas num bloco recolhido que abre ao clicar. No
+`custom`, o modelo gerado traz `_previousVersions(...)`, um `ExpansionTile`
+que você troca à vontade. Outro jeito, num modal próprio:
+
+```dart
+if (notes.previous.isNotEmpty)
+  TextButton(
+    onPressed: () => showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(notes.changesSince ?? ''),
+        content: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final v in notes.previous) ...[
+              Text(v.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              for (final n in v.notes) Text('•  $n'),
+              const SizedBox(height: 12),
+            ],
+          ]),
+        ),
+      ),
+    ),
+    child: Text(notes.previousTitle!),
+  ),
+```
+
+Textos (trocáveis no `copyWith` do `UpdateTexts`): `versionNotesTitle`,
+`previousVersionsTitle`, `changesSince`, `urgencyRaisedBy`, `urgencyLabel`.
+São opcionais no construtor: quem monta `UpdateTexts(...)` à mão recebe o
+padrão em português.
+
 ### Rodapé: `UpdateFooterView`
 
 `versionText` ("Versão 1.0.0+8": `texts.versionLabel` sobre
@@ -380,7 +436,10 @@ selada):
 
 ### "Novidades": `WhatsNewView`
 
-`title`, `subtitle`, `version`, `notes` e `close` (`UpdateAction` que fecha).
+`title`, `subtitle`, `version`, `notes` (da versão instalada), `close`
+(`UpdateAction` que fecha) e o histórico, como nas notas do modal:
+`versions` (a instalada primeiro), `previous`, `previousTitle` e
+`changesSince`. Aqui as versões trazem só as notas (`urgency` é `null`).
 
 ### O que a visão já decide
 
@@ -396,6 +455,7 @@ seu widget:
 | texto do critério ("rótulo: motivo" só quando recusado), tom e ícone por resultado; correção só quando bloqueia, com "carregando" enquanto roda | `UpdateCriterionView` |
 | motivos do aparelho sem repetir os critérios; "Estou ciente" quando algum motivo não bloqueia | `UpdateChecklistView` |
 | rodapé: desligado, versão nova (rótulo por estado, pulso) ou verificação manual | `UpdateFooterView` |
+| histórico: quais versões foram puladas, ordem, aviso de urgência elevada, `check` das puladas só leitura | `UpdateReleaseNotesView`, `WhatsNewView` |
 
 Os textos vêm do `UpdateTexts`, montado em `appUpdateTexts(context)` no
 `settings.dart` ([doc 05](05-integrar-no-app.md#textos-e-tradução)):

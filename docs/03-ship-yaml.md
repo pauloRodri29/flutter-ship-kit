@@ -31,6 +31,7 @@ release:
   channel: stable
   architectures: [x64]
   notes_dir: release-notes
+  notes_history: 10
   public_keys: assets/update/public_keys.json
   dart_packages: []
   firebase_rtdb_path: ''
@@ -82,6 +83,7 @@ depois da 1ª release.
 | `channel` | não (`stable`) | minúsculo | canal no manifesto; app e release precisam bater | ⚠️ apps de um canal ignoram releases de outro |
 | `architectures` | não (`[x64]`) | `[x64]` | arquiteturas do instalador (ARM roda o x64 por emulação) | — |
 | `notes_dir` | não (`release-notes`) | caminho relativo | pasta das notas de versão | ✅ mova os arquivos junto |
+| `notes_history` | não (`10`) | número de 0 a 50 | quantas versões anteriores entram no `history` do manifesto, para o modal mostrar o que mudou nas versões puladas; `0` desliga. Ver [06](06-fazer-release.md#histórico-de-versões) | ✅ |
 | `public_keys` | não (`assets/update/public_keys.json`) | caminho relativo | chaves públicas: asset do app e conferência no pipeline | ⚠️ mova o arquivo e rode `add release` |
 | `dart_packages` | não (`[]`) | lista de caminhos | pacotes Dart puros do projeto testados no pipeline (`dart test`) | ✅ |
 | `firebase_rtdb_path` | não (`''`) | `a/b/c` | caminho do aviso em tempo real; vazio desliga. Ver [07-firebase.md](07-firebase.md) | ✅ |

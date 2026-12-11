@@ -35,6 +35,18 @@ Pendências encontradas ao usar o kit no AmorimPCP.
   editar o JSON; `ship sign --key-file <arquivo>` lê a chave de teste do
   `.txt` do `keygen`; `--dart-define=UPDATE_REHEARSAL_VERSION=X.Y.Z+N` finge a
   versão instalada no ensaio pelo F5 (só com `UPDATE_REHEARSAL_URL` local).
+- **Histórico de versões.** Quem pulou versões vê as notas delas no modal
+  (bloco "Versões anteriores (N)", fechado) e no "Novidades". O que se
+  instala é sempre a última versão. O `ship manifest` põe no `version.json`
+  o campo opcional `history` (versões anteriores com tag `vX.Y.Z`, até
+  `release.notes_history`, padrão 10; `0` desliga); nota antiga inválida só
+  gera aviso, também no `ci-check`. No motor: `UpdateManifest.history`,
+  `UpdateCandidate.skipped` e `urgencyRaisedBy`; a urgência passa a ser a
+  **maior entre a nova e as puladas**; o `check` continua só o da versão
+  nova. Na interface: `versions`, `previous`, `previousTitle`,
+  `changesSince` e `urgencyNotice` (`UpdateVersionNotesView`), textos novos
+  opcionais no `UpdateTexts` e `UpdateIcons.expand`. O modelo `custom` traz
+  `_previousVersions(...)`. Docs 03, 06, 11, 13 e 15.
 
 **Ação nos projetos:**
 - Projetos com nomes de até a 0.4.0: nenhuma (continuam funcionando).
@@ -48,6 +60,10 @@ Pendências encontradas ao usar o kit no AmorimPCP.
   monta o `versionLabel` à mão não é afetado.
 - `custom` gerado até a 0.4.0: o `doctor` passa a avisar da aparência que
   vem do kit; opcional trazer as partes do modelo novo.
+- Histórico: nada obrigatório. O padrão já mostra; o `custom` existente
+  continua sem histórico até usar `notes.previous` (doc 13). Para desligar:
+  `release.notes_history: 0`. Atenção: uma versão `critical` agora também
+  torna obrigatórias as próximas releases para quem ainda não a instalou.
 
 ## 0.4.0 — 2026-12-10
 

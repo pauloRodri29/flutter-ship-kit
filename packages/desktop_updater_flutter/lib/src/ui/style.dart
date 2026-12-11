@@ -303,6 +303,9 @@ class UpdateIcons {
   /// "Verificar atualização" do rodapé.
   final IconData refresh;
 
+  /// Seta do bloco "Versões anteriores" (gira ao abrir).
+  final IconData expand;
+
   const UpdateIcons({
     this.pass = Icons.check_circle_outline,
     this.fail = Icons.cancel_outlined,
@@ -316,6 +319,7 @@ class UpdateIcons {
     this.whatsNew = Icons.celebration_outlined,
     this.footerUpdate = Icons.system_update_alt,
     this.refresh = Icons.refresh,
+    this.expand = Icons.expand_more,
   });
 
   IconData of(UpdateIconKind kind) => switch (kind) {

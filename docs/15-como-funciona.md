@@ -108,7 +108,10 @@ Se o passo 5 já criou a release e um passo seguinte falhou, a release
     }
   },
   "notes": ["Novo relatório por turno"],
-  "warnings": [{ "level": "check", "text": "Confirme que não há pedido sendo impresso" }]
+  "warnings": [{ "level": "check", "text": "Confirme que não há pedido sendo impresso" }],
+  "history": [
+    { "version": "1.1.0", "urgency": "critical", "notes": ["Corrigido o total duplicado"], "warnings": [] }
+  ]
 }
 ```
 
@@ -119,7 +122,11 @@ Se o passo 5 já criou a release e um passo seguinte falhou, a release
 | `version`, `build` | tag e pubspec | precisa ser maior que a instalada |
 | `urgency`, `auto_open`, `min_supported_version`, `notes`, `warnings` | `release-notes/X.Y.Z.json` | ver [06](06-fazer-release.md) |
 | `installers.<arq>` | `ship manifest` | `url` HTTPS absoluta, `size` > 0, `sha256` com 64 hex minúsculos |
+| `history` (opcional, desde a 0.5.0) | `release-notes/` das versões anteriores com tag, até `release.notes_history` | só exibição e urgência: entra quem está entre a versão instalada e a nova. Entrada inválida é ignorada (não recusa o manifesto). Ver [06](06-fazer-release.md#histórico-de-versões) |
 
+- `history` é campo novo, sem mudar o schema: apps de até a 0.4.0 o
+  ignoram e mostram só a versão nova. Sem histórico (`notes_history: 0` ou
+  nenhuma nota anterior), o campo nem aparece.
 - Campos desconhecidos são **ignorados** pelo app. Um pipeline mais novo pode
   acrescentar campos sem quebrar apps antigos.
 - Mudar o sentido de um campo existente exige `schema: 2`, e todos os apps
@@ -304,6 +311,12 @@ Na `normal`, só quando o usuário clica.
 A tabela de comportamento por urgência está em
 [06](06-fazer-release.md#urgência). Os detalhes que ela não mostra:
 
+- **Urgência efetiva:** a maior entre a versão nova e as que o usuário pulou
+  (`UpdateCandidate.urgency`; as puladas são `UpdateCandidate.skipped`, do
+  `history`). `UpdateCandidate.urgencyRaisedBy` diz qual versão pulada
+  elevou a urgência. O "Estou ciente" continua só para o `check` da versão
+  nova (`UpdateManifest.requiresAcknowledgement`).
+
 - **"Lembrar mais tarde"** fecha o modal por **4 h** (`normal`) ou **10 min**
   (`urgent`). Conta por versão: o número de adiamentos e o horário do
   primeiro aviso ficam guardados (seção 6), então fechar e abrir o app não
@@ -340,7 +353,8 @@ A tabela de comportamento por urgência está em
 4. Roda as etapas `beforeInstall` do projeto, em ordem. Uma falhou: nada é
    executado, o modal mostra qual etapa (`failedStep`) e o estado volta para
    `Ready`.
-5. Grava o "Novidades" (versão, build e notas) no armazenamento.
+5. Grava o "Novidades" (versão, build, notas, a versão que estava
+   instalada e as notas das versões puladas) no armazenamento.
 6. Inicia o instalador **desacoplado** do app, com
    `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS`.
 7. Roda as etapas `beforeExit` com **10 s** no total (a que passar do tempo
@@ -366,7 +380,8 @@ diferentes = o instalador não percebe o app aberto.
 Ao ligar, o controlador lê o "Novidades" gravado no passo 5.7:
 
 - versão **e** build iguais aos instalados, e notas não vazias: mostra
-  "Novidades da versão X" até o usuário clicar em "Entendi";
+  "Novidades da versão X" até o usuário clicar em "Entendi", com as versões
+  puladas num bloco "Versões anteriores (N)";
 - diferente (a instalação falhou e reabriu a versão antiga): descarta em
   silêncio.
 
@@ -494,6 +509,7 @@ por `ship sign --key-file`) e nunca é impressa.
 | Intervalo mínimo entre checagens: 1 min | `UpdateCheckScheduler` |
 | Suspensão detectada: salto > 2 min em ticks de 30 s | `ResumeNotifier` |
 | Tempo limite do manifesto: 30 s; tamanho máximo: 256 KB | `ManifestFetcher` |
+| Histórico no manifesto: 10 versões; corte acima de 192 KB | `release.notes_history` (ship.yaml) / `historyMaxManifestBytes` (`ship`) |
 | Download: conexão 30 s, sem dados 45 s, 6 tentativas sem progresso, espera 2 s → 1 min, 5 redirecionamentos | `InstallerDownloader` |
 | Espaço livre exigido: 3 × instalador | `diskFactor` |
 | Bateria mínima: 30% / 30% / 15% | `UrgencyPolicies` |

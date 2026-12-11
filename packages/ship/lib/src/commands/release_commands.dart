@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
@@ -5,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+import '../config.dart';
 import '../kit_pin.dart';
 import '../release.dart';
 import 'base.dart';
@@ -101,6 +103,8 @@ class ManifestCommand extends ShipCommand {
           },
         },
         allowLoopbackHttp: baseUrl.isNotEmpty,
+        history: collectHistory(this, c, version).entries,
+        onWarning: warn,
       );
       final outFile = File(p.absolute(root, argResults!['out'] as String));
       outFile.parent.createSync(recursive: true);
@@ -301,6 +305,8 @@ class CiCheckCommand extends ShipCommand {
           validateNotes(readNotes(path(notesFile)), Version.parse(version))
               .map((e) => '$notesFile: $e'));
     }
+    // Notas antigas inválidas só ficam fora do histórico (avisa, não recusa).
+    collectHistory(this, c, Version.parse(version));
 
     if (errors.isNotEmpty) {
       fail('release recusada:\n${errors.map((e) => '  - $e').join('\n')}');
@@ -325,5 +331,62 @@ class CiCheckCommand extends ShipCommand {
     out('Release $version+$build OK');
     outputs.forEach((k, v) => out('  $k: $v'));
     return 0;
+  }
+}
+
+/// Lê o release-notes/ e as tags do git e monta o `history` de [version].
+/// Os avisos saem pelo [ShipCommand.warn] de [cmd]; nada aqui falha a
+/// release.
+NotesHistory collectHistory(ShipCommand cmd, ShipConfig c, Version version) {
+  if (c.notesHistory <= 0) return const NotesHistory([], []);
+  final dir = Directory(cmd.path(c.notesDir));
+  final notes = <Version, Object?>{};
+  if (dir.existsSync()) {
+    for (final f in dir.listSync().whereType<File>()) {
+      final name = p.basename(f.path);
+      final m = RegExp(r'^(\d+\.\d+\.\d+)\.json$').firstMatch(name);
+      if (m == null) continue; // _modelo.json, README.md...
+      Object? content;
+      try {
+        content = jsonDecode(f.readAsStringSync());
+      } on FormatException {
+        content = null;
+      }
+      notes[Version.parse(m[1]!)] = content;
+    }
+  }
+
+  final hasPrevious = notes.keys.any((v) => v < version);
+  final published = hasPrevious ? releasedVersions(cmd.root) : null;
+  final history = buildHistory(
+    version: version,
+    notes: notes,
+    published: published,
+    limit: c.notesHistory,
+    notesDir: c.notesDir,
+  );
+  if (hasPrevious && published == null) {
+    cmd.warn('sem tags vX.Y.Z no git: o histórico usa todas as notas '
+        'anteriores de ${c.notesDir}/ (no pipeline o checkout traz as tags)');
+  }
+  history.warnings.forEach(cmd.warn);
+  return history;
+}
+
+/// Versões com tag `vX.Y.Z` no git (as que foram lançadas), ou `null` se
+/// não houver git ou nenhuma tag.
+Set<Version>? releasedVersions(String root) {
+  try {
+    final r =
+        Process.runSync('git', ['tag', '--list', 'v*'], workingDirectory: root);
+    if (r.exitCode != 0) return null;
+    final out = <Version>{};
+    for (final line in '${r.stdout}'.split('\n')) {
+      final m = RegExp(r'^v(\d+\.\d+\.\d+)$').firstMatch(line.trim());
+      if (m != null) out.add(Version.parse(m[1]!));
+    }
+    return out.isEmpty ? null : out;
+  } on ProcessException {
+    return null;
   }
 }

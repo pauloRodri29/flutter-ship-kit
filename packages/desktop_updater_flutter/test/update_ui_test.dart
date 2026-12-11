@@ -74,7 +74,8 @@ void main() {
       {List<Map<String, String>> warnings = const [],
       bool? autoOpen,
       String version = '1.1.0',
-      int build = 9}) async {
+      int build = 9,
+      List<Map<String, Object>> history = const []}) async {
     final m = {
       'schema': 1,
       'app_id': 'com.example.demo',
@@ -95,6 +96,7 @@ void main() {
       },
       'notes': ['Correção na sincronização de tarefas'],
       'warnings': warnings,
+      if (history.isNotEmpty) 'history': history,
     };
     final bytes = Uint8List.fromList(utf8.encode(jsonEncode(m)));
     fetcher
@@ -626,6 +628,7 @@ void main() {
         'version': '1.1.0',
         'build': 9,
         'notes': ['Correção na sincronização de tarefas'],
+        'previous': '1.0.0',
       });
       await finish(tester, old);
 
@@ -638,6 +641,60 @@ void main() {
       await tester.pump();
       expect(find.text('Novidades da versão 1.1.0'), findsNothing);
       expect(storage.read('whats_new'), isNull);
+      await finish(tester, updated);
+    });
+
+    testWidgets('versões puladas: modal recolhido, crítica e novidades',
+        (tester) async {
+      await publish('normal', autoOpen: true, history: [
+        {
+          'version': '1.0.5',
+          'urgency': 'critical',
+          'notes': ['Correção grave da 1.0.5'],
+          'warnings': [
+            {'level': 'check', 'text': 'Confira o leitor'},
+          ],
+        },
+        {
+          'version': '0.9.0',
+          'urgency': 'normal',
+          'notes': ['Já instalada'],
+          'warnings': [],
+        },
+      ]);
+      final old = controller();
+      await pumpApp(tester, old);
+      await run(tester, old.checkNow);
+      expect(old.modalOpen, isTrue);
+      expect(old.canPostpone, isFalse); // a 1.0.5 pulada era critical
+      expect(find.text('Inclui uma correção crítica da versão 1.0.5'),
+          findsOneWidget);
+      expect(find.text('Versões anteriores (1)'), findsOneWidget);
+      expect(find.text('Mudanças desde a versão 1.0.0'), findsOneWidget);
+      expect(find.text('•  Correção grave da 1.0.5'), findsNothing);
+      await tester.tap(find.text('Versões anteriores (1)'));
+      await tester.pump();
+      expect(find.text('•  Correção grave da 1.0.5'), findsOneWidget);
+      expect(find.text('Crítica'), findsOneWidget);
+      expect(find.textContaining('Já instalada'), findsNothing);
+
+      // O check da pulada é só leitura: instala sem "Estou ciente".
+      await run(tester, old.download);
+      await run(tester, old.install);
+      expect(launcher.launched, hasLength(1));
+      expect((storage.read('whats_new') as Map)['history'], [
+        {
+          'version': '1.0.5',
+          'notes': ['Correção grave da 1.0.5'],
+        },
+      ]);
+      await finish(tester, old);
+
+      await publish('normal', version: '1.1.0', build: 9);
+      final updated = controller(version: '1.1.0', build: 9);
+      await pumpApp(tester, updated);
+      expect(find.text('Novidades da versão 1.1.0'), findsOneWidget);
+      expect(find.text('Versões anteriores (1)'), findsOneWidget);
       await finish(tester, updated);
     });
 

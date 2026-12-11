@@ -10,6 +10,7 @@ import 'blocker_codes.dart';
 class UpdateTexts {
   final String title;
   final String subtitle;
+
   /// Subtítulo de `critical` (ou abaixo da versão mínima): não dá para adiar.
   final String requiredSubtitle;
 
@@ -51,6 +52,7 @@ class UpdateTexts {
   final String Function(int seconds) countdown;
   final String Function(int percent) downloadingPercent;
   final String Function(String version) whatsNewTitle;
+
   /// Texto da versão no rodapé. Recebe a versão já no formato de
   /// [formatVersion] (padrão `1.0.0+8`, o mesmo do modal).
   final String Function(String version) versionLabel;
@@ -58,6 +60,24 @@ class UpdateTexts {
   /// Formato da versão, o mesmo no modal e no rodapé. `null` = versão+build
   /// (ex.: `1.0.0+8`). Sem o build: `versionFormat: (v, _) => v`.
   final String Function(String version, int build)? versionFormat;
+
+  // Histórico de versões (opcionais: o padrão é o português).
+
+  /// Cabeçalho de uma versão nas notas ("Versão 1.1.0").
+  final String Function(String version) versionNotesTitle;
+
+  /// Bloco das versões puladas ("Versões anteriores (2)").
+  final String Function(int count) previousVersionsTitle;
+
+  /// "Mudanças desde a versão 1.0.0" (a versão que estava instalada).
+  final String Function(String version) changesSince;
+
+  /// Por que a urgência subiu: uma versão pulada era mais urgente
+  /// ("Inclui uma correção crítica da versão 1.1.0").
+  final String Function(UpdateUrgency urgency, String version) urgencyRaisedBy;
+
+  /// Selo da urgência de uma versão. `null` = sem selo (`normal`).
+  final String? Function(UpdateUrgency urgency) urgencyLabel;
 
   /// Uma etapa antes de instalar ([UpdateStep]) falhou.
   final String Function(String step) stepFailed;
@@ -112,6 +132,11 @@ class UpdateTexts {
     required this.whatsNewTitle,
     required this.versionLabel,
     this.versionFormat,
+    this.versionNotesTitle = _ptVersionNotesTitle,
+    this.previousVersionsTitle = _ptPreviousVersionsTitle,
+    this.changesSince = _ptChangesSince,
+    this.urgencyRaisedBy = _ptUrgencyRaisedBy,
+    this.urgencyLabel = _ptUrgencyLabel,
     required this.stepFailed,
     required this.lowBattery,
     required this.metered,
@@ -217,6 +242,18 @@ class UpdateTexts {
         downloadingPercent: (p) => 'Downloading $p%',
         whatsNewTitle: (v) => "What's new in version $v",
         versionLabel: (v) => 'Version $v',
+        versionNotesTitle: (v) => 'Version $v',
+        previousVersionsTitle: (n) => 'Previous versions ($n)',
+        changesSince: (v) => 'Changes since version $v',
+        urgencyRaisedBy: (u, v) => switch (u) {
+          UpdateUrgency.critical => 'Includes a critical fix from version $v',
+          _ => 'Includes an urgent fix from version $v',
+        },
+        urgencyLabel: (u) => switch (u) {
+          UpdateUrgency.critical => 'Critical',
+          UpdateUrgency.urgent => 'Urgent',
+          UpdateUrgency.normal => null,
+        },
         stepFailed: (step) =>
             'Could not complete "$step" before updating. Please try again.',
         lowBattery: (cur, req) =>
@@ -234,6 +271,11 @@ class UpdateTexts {
     String? whatsNewSubtitle,
     String Function(String version)? versionLabel,
     String Function(String version, int build)? versionFormat,
+    String Function(String version)? versionNotesTitle,
+    String Function(int count)? previousVersionsTitle,
+    String Function(String version)? changesSince,
+    String Function(UpdateUrgency urgency, String version)? urgencyRaisedBy,
+    String? Function(UpdateUrgency urgency)? urgencyLabel,
     String? Function(UpdateBlocker blocker)? custom,
   }) =>
       UpdateTexts(
@@ -277,6 +319,12 @@ class UpdateTexts {
         whatsNewTitle: whatsNewTitle,
         versionLabel: versionLabel ?? this.versionLabel,
         versionFormat: versionFormat ?? this.versionFormat,
+        versionNotesTitle: versionNotesTitle ?? this.versionNotesTitle,
+        previousVersionsTitle:
+            previousVersionsTitle ?? this.previousVersionsTitle,
+        changesSince: changesSince ?? this.changesSince,
+        urgencyRaisedBy: urgencyRaisedBy ?? this.urgencyRaisedBy,
+        urgencyLabel: urgencyLabel ?? this.urgencyLabel,
         stepFailed: stepFailed,
         lowBattery: lowBattery,
         metered: metered,
@@ -284,6 +332,19 @@ class UpdateTexts {
         releaseCheck: releaseCheck,
         custom: custom ?? this.custom,
       );
+
+  static String _ptVersionNotesTitle(String v) => 'Versão $v';
+  static String _ptPreviousVersionsTitle(int n) => 'Versões anteriores ($n)';
+  static String _ptChangesSince(String v) => 'Mudanças desde a versão $v';
+  static String _ptUrgencyRaisedBy(UpdateUrgency u, String v) => switch (u) {
+        UpdateUrgency.critical => 'Inclui uma correção crítica da versão $v',
+        _ => 'Inclui uma correção urgente da versão $v',
+      };
+  static String? _ptUrgencyLabel(UpdateUrgency u) => switch (u) {
+        UpdateUrgency.critical => 'Crítica',
+        UpdateUrgency.urgent => 'Urgente',
+        UpdateUrgency.normal => null,
+      };
 
   /// A versão no formato de [versionFormat] (padrão `1.0.0+8`).
   String formatVersion(String version, int build) =>

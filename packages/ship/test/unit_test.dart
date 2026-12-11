@@ -97,6 +97,20 @@ void main() {
               (e) => e.errors.join(), 'erro', contains('release.notes_dir'))));
     });
 
+    test('notes_history: padrão 10, aceita 0 a 50', () {
+      expect(ShipConfig.parse(validYaml).notesHistory, 10);
+      String withHistory(String v) => validYaml.replaceFirst(
+          'flutter_version: 3.41.4',
+          'flutter_version: 3.41.4\n  notes_history: $v');
+      expect(ShipConfig.parse(withHistory('0')).notesHistory, 0);
+      for (final bad in ['-1', '51', 'dez']) {
+        expect(
+            () => ShipConfig.parse(withHistory(bad)),
+            throwsA(isA<ShipConfigException>().having((e) => e.errors.join(),
+                'erro', contains('release.notes_history'))));
+      }
+    });
+
     test('caminho do Firebase precisa estar em releases/', () {
       String withPath(String v) => validYaml.replaceFirst(
           'flutter_version: 3.41.4',

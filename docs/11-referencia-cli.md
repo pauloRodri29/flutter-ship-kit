@@ -160,9 +160,15 @@ erros.
 | `--dist-repo DONO/NOME` | monta a URL `https://github.com/DONO/NOME/releases/download/vX.Y.Z/<arquivo>` |
 | `--base-url http://127.0.0.1:<porta>` | **só ensaio**: no lugar do `--dist-repo`, monta `<base>/download/vX.Y.Z/<arquivo>`. Só aceita `127.0.0.1` ou `localhost`, e avisa que o manifesto não pode ser publicado ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
 | `--out` | padrão `dist/version.json` |
-| lê | `app.id`, `release.channel`, `release-notes/X.Y.Z.json` |
+| lê | `app.id`, `release.channel`, `release.notes_history`, `release-notes/X.Y.Z.json` e as notas anteriores, as tags `vX.Y.Z` do git |
 
 Saída: `version.json` (JSON indentado + `\n`; esses bytes exatos são assinados).
+
+Com notas anteriores, o manifesto ganha o campo `history` (as versões
+lançadas antes desta, até `release.notes_history`; ver
+[06](06-fazer-release.md#histórico-de-versões)). Avisa, sem falhar: nota
+antiga inválida (fica de fora), nenhuma tag no git (usa todas as notas) e
+histórico cortado por tamanho.
 
 ## sign
 
@@ -193,7 +199,7 @@ Primeiro passo do pipeline (rode local para simular).
 | `--default-branch` | se informado, exige a tag num commit dessa branch (`git merge-base`) |
 | `--github-output <arquivo>` | onde escrever as saídas (`$GITHUB_OUTPUT`) |
 
-| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas — **todos os erros de uma vez** |
+| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas — **todos os erros de uma vez**. Notas **anteriores** inválidas só geram AVISO (ficam fora do histórico) |
 |---|---|
 | Saídas | `version`, `build`, `setup`, `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
 

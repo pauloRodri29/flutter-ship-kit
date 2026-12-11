@@ -86,6 +86,9 @@ Se falhar: [09-problemas.md](09-problemas.md).
 **Sempre**, em qualquer urgência: nada instala com bloqueio registrado
 (sincronização pendente, trabalho rodando). O app espera e mostra o motivo.
 
+Quem pulou versões recebe a maior urgência entre a nova e as puladas (ver
+[Histórico de versões](#histórico-de-versões)).
+
 `min_supported_version: "1.1.0"`: quem estiver abaixo de 1.1.0 trata esta
 versão como `critical`. Use só quando versões antigas **não podem** continuar
 funcionando (ex.: o servidor mudou).
@@ -107,7 +110,35 @@ funcionando (ex.: o servidor mudou).
 ]
 ```
 
-`check` exige marcar "Estou ciente" antes de instalar.
+`check` exige marcar "Estou ciente" antes de instalar. Vale só para a
+versão nova: o `check` de uma versão pulada aparece no histórico, só para
+leitura (ver abaixo).
+
+## Histórico de versões
+
+Quem pula versões (ficou de férias, não abriu o app) vê no modal as notas
+das versões que perdeu, além das da nova. O que se baixa e instala é
+**sempre a última versão**: o histórico é só para ler.
+
+Exemplo: o usuário está na 1.0.0 e a release é a 1.2.0. O modal mostra as
+notas da 1.2.0 e, num bloco "Versões anteriores (1)" que abre ao clicar, as
+da 1.1.0. Depois de instalar, o "Novidades" mostra o mesmo.
+
+| Regra | Como funciona |
+|---|---|
+| De onde vem | `ship manifest` lê os `release-notes/X.Y.Z.json` anteriores à versão nova e põe no campo `history` do `version.json` |
+| Quais versões | só as que têm tag `vX.Y.Z` no git (as lançadas); uma nota preparada e nunca lançada fica de fora. Sem nenhuma tag (ex.: rodando local num clone raso), usa todas as notas anteriores e avisa |
+| Quantas | as 10 mais novas; troque em `release.notes_history` no [ship.yaml](03-ship-yaml.md) (`0` desliga) |
+| Urgência | vale a **maior** entre a nova e as puladas. Na 1.0.0, com uma 1.1.0 `critical` pulada, a 1.2.0 `normal` chega como `critical`, e o modal explica: "Inclui uma correção crítica da versão 1.1.0". Quem já está na 1.1.0 recebe a 1.2.0 como `normal` |
+| Avisos | os das versões puladas aparecem só para ler; "Estou ciente" é só para o `check` da versão nova |
+| Nota antiga inválida | fica fora do histórico com um AVISO no `ship manifest` e no `ci-check`; nunca recusa a release (só a nota da versão nova é obrigatória e validada) |
+| Nota apagada | simplesmente não aparece |
+| Tamanho | se o `version.json` passar de 192 KB, as versões mais antigas são cortadas (com aviso) |
+
+No modo `custom` a interface recebe tudo pronto em `releaseNotes.versions` e
+`WhatsNewView.versions` para mostrar como quiser (lista, card expansível,
+outro modal). Ver
+[13](13-interface-personalizada.md#notas-e-histórico-de-versões).
 
 ## Boas notas
 
@@ -118,7 +149,8 @@ Aparecem duas vezes: no modal antes e em "Novidades" depois.
 - Até 5 itens; agrupe o resto em "Correções e melhorias de estabilidade".
 - Comece pelo que muda na rotina.
 - Não são traduzidas: escreva no idioma dos usuários.
-- O `release-notes/` é o seu changelog: mantenha todos no git.
+- O `release-notes/` é o seu changelog: mantenha todos no git. As notas
+  antigas também alimentam o [histórico](#histórico-de-versões).
 
 ## Checklist antes da tag
 

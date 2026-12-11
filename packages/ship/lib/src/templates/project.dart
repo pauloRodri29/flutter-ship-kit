@@ -32,6 +32,8 @@ release:
   channel: stable
   architectures: [x64]
   notes_dir: release-notes
+  # Versões anteriores mostradas junto com a nova no modal (0 desliga).
+  notes_history: 10
   # Chaves PÚBLICAS de assinatura (asset do app e conferência no pipeline).
   public_keys: assets/update/public_keys.json
   # Pacotes Dart puros do projeto para testar no pipeline (dart test).
@@ -120,6 +122,9 @@ recusa a tag se o arquivo faltar ou estiver inválido; confira antes com
 | `min_supported_version` | não | `"X.Y.Z"` ou `null` | quem estiver abaixo trata a versão como crítica |
 | `notes` | sim | lista de textos | aparece no modal e no "Novidades" depois de atualizar |
 | `warnings` | não | `[{"level": "info" \| "action_required" \| "check", "text": "..."}]` | `check` exige "Estou ciente" antes de instalar |
+
+Mantenha os arquivos antigos no git: quem pula versões vê as notas delas no
+modal (até `release.notes_history` versões com tag, no ship.yaml).
 
 Dicas: escreva para o usuário final (não para o dev), frases curtas, uma
 mudança por linha. Detalhes: @@kit_docs@@/06-fazer-release.md

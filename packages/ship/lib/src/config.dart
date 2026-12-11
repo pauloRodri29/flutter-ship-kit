@@ -53,6 +53,9 @@ class ShipConfig {
   final String channel;
   final List<String> architectures;
   final String notesDir;
+
+  /// Quantas versões anteriores vão no `history` do manifesto (0 desliga).
+  final int notesHistory;
   final String publicKeys;
   final List<String> dartPackages;
   final String firebaseRtdbPath;
@@ -77,6 +80,7 @@ class ShipConfig {
     this.channel = 'stable',
     this.architectures = const ['x64'],
     this.notesDir = 'release-notes',
+    this.notesHistory = 10,
     this.publicKeys = 'assets/update/public_keys.json',
     this.dartPackages = const [],
     this.firebaseRtdbPath = '',
@@ -152,6 +156,11 @@ class ShipConfig {
       architectures: r.list('release.architectures', {'x64', 'arm64'},
           fallback: const ['x64']),
       notesDir: r.path('release.notes_dir', fallback: 'release-notes'),
+      notesHistory: r.integer('release.notes_history',
+          min: 0,
+          max: 50,
+          hint: 'quantas versões anteriores mostrar (0 desliga)',
+          fallback: 10),
       publicKeys: r.path('release.public_keys',
           fallback: 'assets/update/public_keys.json'),
       dartPackages: r.paths('release.dart_packages'),
@@ -213,6 +222,20 @@ class _Reader {
       errors.add('$key: "$v" inválido (use: ${options.join(' | ')})');
     }
     return '$v';
+  }
+
+  int integer(String key,
+      {required int min,
+      required int max,
+      required String hint,
+      required int fallback}) {
+    final v = _get(key);
+    if (v == null) return fallback;
+    if (v is! int || v < min || v > max) {
+      errors.add('$key: "$v" inválido (número de $min a $max: $hint)');
+      return fallback;
+    }
+    return v;
   }
 
   List<String> list(String key, Set<String> options,

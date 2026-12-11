@@ -318,6 +318,8 @@ Widget buildUpdateModal(BuildContext context, UpdateModalView v) {
     ],
     if (v.releaseNotes case final notes?) ...[
       const SizedBox(height: _gap),
+      // Uma versão pulada era mais urgente que a nova.
+      if (notes.urgencyNotice case final notice?) _line(look, notice),
       Text(notes.title, style: look.section),
       const SizedBox(height: 8),
       if (notes.notes.isEmpty)
@@ -329,6 +331,8 @@ Widget buildUpdateModal(BuildContext context, UpdateModalView v) {
         const SizedBox(height: 8),
         for (final warning in notes.warnings) _line(look, warning),
       ],
+      _previousVersions(
+          look, notes.previousTitle, notes.changesSince, notes.previous),
     ],
     const SizedBox(height: _gap),
     _status(look, v.status),
@@ -365,6 +369,7 @@ Widget buildWhatsNew(BuildContext context, WhatsNewView v) {
           look,
           UpdateLineView(
               text: note, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
+    _previousVersions(look, v.previousTitle, v.changesSince, v.previous),
     const SizedBox(height: 24),
     _button(look, v.close),
   ]);
@@ -447,6 +452,42 @@ Widget _button(_Look look, UpdateAction a) {
           onPressed: a.onTap,
           style: OutlinedButton.styleFrom(minimumSize: size),
           child: child);
+}
+
+/// TROQUE: as versões que o usuário pulou, num card que abre ao clicar.
+/// Só exibição: o que se instala é sempre a versão nova. Os dados estão em
+/// `versions` (a nova primeiro): dá para mostrar em lista, num modal
+/// próprio, como preferir.
+Widget _previousVersions(_Look look, String? title, String? subtitle,
+    Iterable<UpdateVersionNotesView> versions) {
+  if (versions.isEmpty) return const SizedBox.shrink();
+  return ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 8),
+    shape: const Border(),
+    collapsedShape: const Border(),
+    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+    title: Text(title ?? '', style: look.section),
+    subtitle: subtitle == null ? null : Text(subtitle, style: look.caption),
+    children: [
+      for (final version in versions) ...[
+        const SizedBox(height: 8),
+        Row(children: [
+          Text(version.title,
+              style: look.body.copyWith(fontWeight: FontWeight.w600)),
+          if (version.urgencyLabel case final label?) ...[
+            const SizedBox(width: 8),
+            Text(label,
+                style: look.caption
+                    .copyWith(color: look.toneColor(version.tone))),
+          ],
+        ]),
+        const SizedBox(height: 4),
+        for (final note in version.notes) Text('•  $note', style: look.body),
+        for (final warning in version.warnings) _line(look, warning),
+      ],
+    ],
+  );
 }
 
 /// TROQUE: a linha com ícone (avisos, critérios, motivos, status).

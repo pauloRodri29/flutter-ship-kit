@@ -19,23 +19,66 @@ class WhatsNew {
   final String version;
   final int build;
   final List<String> notes;
-  const WhatsNew(
-      {required this.version, required this.build, required this.notes});
 
-  Map<String, Object> toJson() =>
-      {'version': version, 'build': build, 'notes': notes};
+  /// Versão que estava instalada antes (`null` em dados de até a 0.4.0).
+  final String? previousVersion;
 
+  /// Versões puladas para chegar nesta, da mais nova para a mais antiga.
+  final List<WhatsNewVersion> history;
+
+  const WhatsNew({
+    required this.version,
+    required this.build,
+    required this.notes,
+    this.previousVersion,
+    this.history = const [],
+  });
+
+  Map<String, Object> toJson() => {
+        'version': version,
+        'build': build,
+        'notes': notes,
+        if (previousVersion != null) 'previous': previousVersion!,
+        if (history.isNotEmpty)
+          'history': [for (final e in history) e.toJson()],
+      };
+
+  /// Aceita o formato antigo (sem `previous`/`history`).
   static WhatsNew? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final version = raw['version'];
     final build = raw['build'];
     final notes = raw['notes'];
     if (version is! String || build is! num || notes is! List) return null;
+    final previous = raw['previous'];
+    final history = raw['history'];
     return WhatsNew(
       version: version,
       build: build.toInt(),
       notes: notes.whereType<String>().toList(),
+      previousVersion: previous is String ? previous : null,
+      history: history is List
+          ? history.map(WhatsNewVersion.fromJson).nonNulls.toList()
+          : const [],
     );
+  }
+}
+
+/// Uma versão pulada no "Novidades" (só as notas).
+class WhatsNewVersion {
+  final String version;
+  final List<String> notes;
+  const WhatsNewVersion({required this.version, required this.notes});
+
+  Map<String, Object> toJson() => {'version': version, 'notes': notes};
+
+  static WhatsNewVersion? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final version = raw['version'];
+    final notes = raw['notes'];
+    if (version is! String || notes is! List) return null;
+    return WhatsNewVersion(
+        version: version, notes: notes.whereType<String>().toList());
   }
 }
 
@@ -619,8 +662,16 @@ class UpdateController extends ChangeNotifier {
     final m = c.manifest;
     await _storage?.write(
         _kWhatsNew,
-        WhatsNew(version: '${m.version}', build: m.build, notes: m.notes)
-            .toJson());
+        WhatsNew(
+          version: '${m.version}',
+          build: m.build,
+          notes: m.notes,
+          previousVersion: _version,
+          history: [
+            for (final e in c.skipped)
+              WhatsNewVersion(version: '${e.version}', notes: e.notes),
+          ],
+        ).toJson());
   }
 
   /// Versão instalada é a gravada antes de instalar? Mostra. Não é (o

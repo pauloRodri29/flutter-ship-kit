@@ -122,6 +122,96 @@ void main() {
     });
   });
 
+  group('histórico', () {
+    Map<String, dynamic> notesOf(String urgency) => {
+          'urgency': urgency,
+          'notes': ['nota'],
+        };
+
+    test('anteriores à versão, da mais nova para a mais antiga, até o limite',
+        () {
+      final h = buildHistory(
+        version: Version.parse('1.3.0'),
+        notes: {
+          for (final v in ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'])
+            Version.parse(v): notesOf('normal'),
+        },
+        limit: 2,
+      );
+      expect(h.entries.map((e) => e['version']), ['1.2.0', '1.1.0']);
+      expect(h.entries.first, {
+        'version': '1.2.0',
+        'urgency': 'normal',
+        'notes': ['nota'],
+        'warnings': []
+      });
+      expect(h.warnings, isEmpty);
+    });
+
+    test('só versões lançadas (tag) e inválidas ficam de fora com aviso', () {
+      final h = buildHistory(
+        version: Version.parse('1.3.0'),
+        notes: {
+          Version.parse('1.2.0'): notesOf('normal'),
+          Version.parse('1.1.5'): notesOf('normal'), // sem tag
+          Version.parse('1.1.0'): notesOf('altíssima'),
+          Version.parse('1.0.5'): null, // JSON ilegível
+          Version.parse('1.0.0'): notesOf('critical'),
+        },
+        published: {
+          for (final v in ['1.2.0', '1.1.0', '1.0.5', '1.0.0'])
+            Version.parse(v),
+        },
+      );
+      expect(h.entries.map((e) => e['version']), ['1.2.0', '1.0.0']);
+      expect(h.warnings, hasLength(2));
+      expect(h.warnings.first, startsWith('release-notes/1.1.0.json'));
+      expect(h.warnings.last, contains('JSON ilegível'));
+    });
+
+    test('limite 0 desliga', () {
+      expect(
+          buildHistory(
+                  version: Version.parse('2.0.0'),
+                  notes: {Version.parse('1.0.0'): notesOf('normal')},
+                  limit: 0)
+              .entries,
+          isEmpty);
+    });
+
+    test('manifesto: campo só com histórico e corte das mais antigas', () {
+      Map<String, dynamic> build(List<Map<String, dynamic>> history,
+              [void Function(String)? onWarning]) =>
+          buildManifest(
+            appId: 'a',
+            channel: 'stable',
+            version: version,
+            build: 1,
+            notes: validNotes,
+            installers: {'x64': installer},
+            history: history,
+            onWarning: onWarning,
+          );
+      expect(build(const []), isNot(contains('history')));
+
+      final big = [
+        for (var i = 0; i < 4; i++)
+          {
+            'version': '1.0.0-$i',
+            'urgency': 'normal',
+            'notes': ['x' * (70 * 1024)],
+            'warnings': [],
+          },
+      ];
+      final warnings = <String>[];
+      final m = build(big, warnings.add);
+      expect((m['history'] as List).map((e) => e['version']),
+          ['1.0.0-0', '1.0.0-1']);
+      expect(encodeManifest(m).length, lessThan(historyMaxManifestBytes));
+      expect(warnings.single, contains('cortado em 2'));
+    });
+  });
+
   group('privateKeyFromFile', () {
     test('só a chave, ou o .txt do keygen', () {
       expect(privateKeyFromFile('  abc=\n'), 'abc=');
