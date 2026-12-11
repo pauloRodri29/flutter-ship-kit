@@ -74,11 +74,13 @@ o executa em modo silencioso. O instalador fecha o app, atualiza e o reabre.
   **commit** dessa tag, lido do `pubspec.lock` (com a tag num comentário).
 - **Gerador:** o `ship` escreve três tipos de arquivo. Os **gerados**
   (`release.yml`, `setup.iss`, `app_update.dart`...) são substituídos a
-  cada `add`; os **seus** (`ship.yaml`, `ajustes.dart`, `criterios.dart`,
+  cada `add`; os **seus** (`ship.yaml`, `settings.dart`, `criteria.dart`,
   `update_ui.dart`, `setup.extra.iss`...) são criados uma vez e nunca mais
   tocados; os **alterados** (`pubspec.yaml`, `main.cpp`...) recebem só
   mudanças pontuais. Tudo o que é do projeto fica nos seus
   ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
+  Nos arquivos gerados no projeto, o código sai em inglês e os comentários
+  em português, com links para esta doc na tag do `kit.ref`.
 
 Atualizar o kit é trocar a tag e regenerar
 ([10](10-manter-o-kit.md#atualizar-um-projeto)).
@@ -138,5 +140,5 @@ Todos os riscos, de ataque e de operação: [16-riscos.md](16-riscos.md).
 | **critério de aceite** | condição do seu projeto para poder instalar, como "fila de sincronização vazia" ([12](12-criterios-de-aceite.md)) |
 | **etapa** | ação do seu projeto antes de instalar (backup) ou antes de fechar (fechar o banco) |
 | **"Novidades"** | o modal com as notas, mostrado na primeira abertura depois de atualizar |
-| **ensaio** | build local que se atualiza a partir de `127.0.0.1`, para testar o fluxo ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
+| **ensaio** | build local que se atualiza a partir de `127.0.0.1`, para testar o fluxo; o `ship manifest --base-url` e o `ship sign --key-file` montam e assinam o manifesto do ensaio ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
 | **arquivo gerado / seu / alterado** | como o `ship` trata cada arquivo que escreve ([08](08-referencia-arquivos.md)) |

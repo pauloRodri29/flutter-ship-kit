@@ -550,7 +550,7 @@ void main() {
       final c = controller();
       await pumpApp(tester, c);
       expect(find.text('Verificar atualização'), findsOneWidget);
-      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.text('Versão 1.0.0+8'), findsOneWidget);
 
       await run(tester, c.checkNow);
       expect(c.modalOpen, isFalse);
@@ -691,7 +691,7 @@ void main() {
           )));
       await pumpApp(tester, c);
       expect(c.enabled, isFalse);
-      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.text('Versão 1.0.0+8'), findsOneWidget);
       expect(find.text('Verificar atualização'), findsNothing);
       await finish(tester, c);
     });

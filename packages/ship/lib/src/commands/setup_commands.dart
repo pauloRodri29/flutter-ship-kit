@@ -14,6 +14,7 @@ import '../templates/render.dart';
 import '../templates/update_ui.dart';
 import '../templates/updater.dart';
 import '../templates/windows.dart';
+import '../updater_names.dart';
 import '../version.dart';
 import '../writer.dart';
 import 'base.dart';
@@ -35,7 +36,7 @@ mixin _Writes on ShipCommand {
   GeneratedFiles writer([ShipConfig? config]) {
     if (argResults!['force'] as bool) {
       warn('--force não é mais necessário: arquivos gerados são sempre '
-          'substituídos, e os seus (ship.yaml, ajustes.dart, criterios.dart, '
+          'substituídos, e os seus (ship.yaml, settings.dart, criteria.dart, '
           'update_ui.dart, setup.extra.iss, notas, chaves) nunca são tocados.');
     }
     final locked = lockedPackage(root, 'ship');
@@ -53,7 +54,7 @@ mixin _Writes on ShipCommand {
     warn('${dryRun ? 'seriam substituídos' : 'foram substituídos'} arquivos '
         'gerados que tinham edição sua: ${edited.join(', ')}. Veja o que '
         '${dryRun ? 'perderia' : 'perdeu'} com "git diff". O que é seu vai '
-        'nos arquivos do projeto (ajustes.dart, criterios.dart, '
+        'nos arquivos do projeto (settings.dart, criteria.dart, '
         'update_ui.dart, setup.extra.iss) ou no '
         '$configFileName.');
   }
@@ -159,6 +160,7 @@ class InitCommand extends ShipCommand with _Writes {
       'kit_ref': ask('kit-ref', 'Tag do kit', 'v$kitVersion'),
     };
 
+    values['kit_docs'] = kitDocsUrl(values['kit_git']!, values['kit_ref']!);
     final content = render(shipYamlTemplate, values);
     try {
       ShipConfig.parse(content);
@@ -282,7 +284,7 @@ class AddReleaseCommand extends ShipCommand with _Writes {
         crlf(render(buildInstallerTemplate, values)),
         bom: true);
     w.createOnly('${c.notesDir}/_modelo.json', releaseNotesModel);
-    w.createOnly('${c.notesDir}/README.md', releaseNotesReadme);
+    w.createOnly('${c.notesDir}/README.md', render(releaseNotesReadme, values));
     w.createOnly(c.publicKeys, publicKeysTemplate);
     w.save();
 
@@ -318,7 +320,7 @@ class AddReleaseCommand extends ShipCommand with _Writes {
 Próximos passos:
   flutter pub get
   dart run ship:ship keygen        gera a chave e grava a pública em ${c.publicKeys}
-  configure o GitHub               docs/04-github.md do kit
+  configure o GitHub               ${values['kit_docs']}/04-github.md
   dart run ship:ship doctor''');
     return 0;
   }
@@ -389,11 +391,15 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
           'Adicione (flutter pub add $pkg) ou mude updater.state.');
     }
 
-    final values = appUpdateValues(c);
+    // Nomes que o projeto já tem (em inglês, os antigos em português ou
+    // renomeados à mão): o app_update.dart é gerado com eles.
+    final names = UpdaterNames.detect(path(c.updaterDir));
+    final values = appUpdateValues(c, names);
     final uiPath = '${c.updaterDir}/$updateUiFile';
     final uiFile = File(path(uiPath));
     final uiMode =
         uiFile.existsSync() ? updateUiModeOf(uiFile.readAsStringSync()) : null;
+    final uiTemplate = render(updaterUiTemplates[c.ui]!, values);
 
     out('Arquivos:');
     final w = writer(c);
@@ -401,21 +407,34 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
         '${c.updaterDir}/app_update.dart', render(updaterCoreTemplate, values));
     final stateFile = updaterStateFileName[c.state];
     if (stateFile != null) {
-      w.write('${c.updaterDir}/$stateFile', updaterStateTemplates[c.state]!);
+      w.write('${c.updaterDir}/$stateFile',
+          render(updaterStateTemplates[c.state]!, values));
     }
     // do projeto: criados uma vez, nunca sobrescritos
-    w.createOnly(
-        '${c.updaterDir}/ajustes.dart', render(updaterAjustesTemplate, values));
-    w.createOnly('${c.updaterDir}/criterios.dart', updaterCriteriaTemplate);
-    w.createOnly(uiPath, updaterUiTemplates[c.ui]!);
+    w.createOnly('${c.updaterDir}/${names.settingsFile}',
+        render(updaterSettingsTemplate, values));
+    w.createOnly('${c.updaterDir}/${names.criteriaFile}',
+        render(updaterCriteriaTemplate, values));
+    w.createOnly(uiPath, uiTemplate);
     final modeChanged = uiMode != null && uiMode != c.ui;
     final example = '${c.updaterDir}/${updateUiExampleFile(c.ui)}';
     if (modeChanged) {
       // O arquivo é do projeto: o modelo novo vai ao lado, como exemplo.
-      w.write(example, updaterUiTemplates[c.ui]!);
+      w.write(example, uiTemplate);
     }
     w.save();
     warnReplaced(w);
+
+    if (names.usesLegacy) {
+      out('Nomes antigos em uso (${names.settingsFile}, ${names.criteriaFile}, '
+          '${names.criteriaSymbol}, ${names.stepsSymbol}): o app_update.dart '
+          'foi gerado com eles. Desde a 0.5.0 o padrão é '
+          '${UpdaterNames.english.settingsFile}, '
+          '${UpdaterNames.english.criteriaFile}, '
+          '${UpdaterNames.english.criteriaSymbol} e '
+          '${UpdaterNames.english.stepsSymbol}; para trocar, renomeie os '
+          'arquivos e os símbolos e rode "ship add updater" de novo.');
+    }
 
     if (modeChanged) {
       warn('updater.ui mudou de $uiMode para ${c.ui}, mas $uiPath é seu e '
@@ -439,10 +458,11 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
     out(render(updaterNextSteps, {
       'import_core': 'package:${project.name}/$importPath/app_update.dart',
       'state_main': updaterStateMain[c.state]!,
-      'criteria_file': '${c.updaterDir}/criterios.dart',
-      'ajustes_file': '${c.updaterDir}/ajustes.dart',
+      'criteria_path': '${c.updaterDir}/${names.criteriaFile}',
+      'settings_path': '${c.updaterDir}/${names.settingsFile}',
       'ui_file': uiPath,
       'ui': c.ui,
+      'kit_docs': values['kit_docs']!,
     }));
     return 0;
   }
@@ -461,6 +481,7 @@ Map<String, String> installerValues(ShipConfig c) {
     'setup_prefix': c.setupName('X').replaceAll('-Setup-X.exe', ''),
     'language': c.language,
     'language_file': innoLanguageFile[c.language]!,
+    'kit_docs': kitDocsUrl(c.kitGit, c.kitRef),
   };
   values['close_app_message'] =
       render(innoCloseAppMessage[c.language]!, values).replaceAll("'", "''");
@@ -468,17 +489,23 @@ Map<String, String> installerValues(ShipConfig c) {
   return values;
 }
 
-/// Valores do modelo de `app_update.dart` (também usados nos testes).
-Map<String, String> appUpdateValues(ShipConfig c) => {
+/// Valores dos modelos do updater (também usados nos testes). [names]: os
+/// nomes do projeto (padrão: os em inglês, de projeto novo).
+Map<String, String> appUpdateValues(ShipConfig c,
+        [UpdaterNames names = UpdaterNames.english]) =>
+    {
       'app_name': c.appName.replaceAll("'", r"\'"),
       'app_id': c.appId,
       'data_folder': c.dataFolder,
       'keys_asset': c.publicKeys,
       'ui': c.ui,
       'ui_overlay_args': updaterUiOverlayArgs[c.ui]!,
+      'kit_docs': kitDocsUrl(c.kitGit, c.kitRef),
+      ...names.values,
     };
 
-/// `ship add criterion <id>` — esqueleto de critério em criterios.dart.
+/// `ship add criterion <id>` — esqueleto de critério no arquivo de
+/// critérios (`criteria.dart`, ou o `criterios.dart` de até a 0.4.0).
 class AddCriterionCommand extends ShipCommand {
   AddCriterionCommand() {
     argParser
@@ -490,7 +517,7 @@ class AddCriterionCommand extends ShipCommand {
   final name = 'criterion';
   @override
   final description = 'Acrescenta um critério de aceite (esqueleto) em '
-      '<updater.dir>/criterios.dart.';
+      '<updater.dir>/criteria.dart.';
   @override
   String get invocation => 'ship add criterion <id> [--label "Texto"]';
 
@@ -509,7 +536,8 @@ class AddCriterionCommand extends ShipCommand {
         .replaceAll(r'\', r'\\')
         .replaceAll("'", r"\'")
         .replaceAll(r'$', r'\$');
-    final relative = '${config.updaterDir}/criterios.dart';
+    final names = UpdaterNames.detect(path(config.updaterDir));
+    final relative = '${config.updaterDir}/${names.criteriaFile}';
     final file = File(path(relative));
     if (!file.existsSync()) {
       fail('$relative não existe: rode "ship add updater" antes.');
@@ -525,26 +553,47 @@ class AddCriterionCommand extends ShipCommand {
     final snippet = render(criterionSkeleton, {'id': id, 'label': label})
         .replaceAll('\r\n', '\n')
         .replaceAll('\n', eol);
-    final marker = text.indexOf(criteriaMarker);
-    if (marker < 0) {
-      warn('não achei a marca "$criteriaMarker" em $relative. '
-          'Cole na lista de critérios:');
+    // Acima da marca (a de agora ou a de até a 0.4.0); sem marca, antes do
+    // "];" que fecha a lista de critérios.
+    var marker = text.indexOf(criteriaMarker);
+    if (marker < 0) marker = text.indexOf(legacyCriteriaMarker);
+    final int lineStart;
+    final String insert;
+    if (marker >= 0) {
+      lineStart = text.lastIndexOf('\n', marker) + 1;
+      insert = snippet + eol;
+    } else if (criteriaListEnd(text) case final end?
+        when _endsListItem(text.substring(0, end))) {
+      lineStart = end;
+      insert = snippet;
+    } else {
+      warn('não achei onde inserir em $relative (nem a marca '
+          '"$criteriaMarker", nem a lista ${names.criteriaSymbol} terminando '
+          'em "];"). Cole na lista de critérios:');
       out(snippet);
       return 0;
     }
-    final lineStart = text.lastIndexOf('\n', marker) + 1;
     if (argResults!['dry-run'] as bool) {
       out('  ~ alteraria   $relative (critério "$id")');
       return 0;
     }
-    file.writeAsStringSync(text.substring(0, lineStart) +
-        snippet +
-        eol +
-        text.substring(lineStart));
+    file.writeAsStringSync(
+        text.substring(0, lineStart) + insert + text.substring(lineStart));
     out('  ~ alterado    $relative (critério "$id")');
     out('Preencha o check (e o fix, se houver). Guia: '
-        'docs/12-criterios-de-aceite.md do kit.');
+        '${kitDocsUrl(config.kitGit, config.kitRef)}/12-criterios-de-aceite.md');
     return 0;
+  }
+
+  /// A última linha de código de [before] termina em `[` ou `,`: dá para
+  /// acrescentar um item na lista sem mexer no que já existe.
+  static bool _endsListItem(String before) {
+    for (final line in before.split('\n').reversed) {
+      final code = line.trim();
+      if (code.isEmpty || code.startsWith('//')) continue;
+      return code.endsWith('[') || code.endsWith(',');
+    }
+    return false;
   }
 }
 

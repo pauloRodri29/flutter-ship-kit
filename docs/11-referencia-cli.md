@@ -68,16 +68,18 @@ Integração no app para `updater.state`.
 
 | Entrada | `ship.yaml` (`app`, `updater`, `release.public_keys`, `kit`), `pubspec.yaml` |
 |---|---|
-| Cria/atualiza | `<updater.dir>/app_update.dart` (com `style:` e os argumentos do modo `updater.ui`) e o arquivo da gerência de estado |
-| Cria (só se não existir) | `<updater.dir>/ajustes.dart` (textos, aparelho e armazenamento; o `app_update.dart` lê dele), `<updater.dir>/criterios.dart` e `<updater.dir>/update_ui.dart` (modelo do modo `updater.ui`: `default` = tokens comentados; `components` = cada peça em esqueleto; `custom` = modal, "Novidades" e rodapé completos) |
-| Grava ao trocar de modo | `<updater.dir>/update_ui_<modo>_exemplo.dart`, quando o `update_ui.dart` existe com outra marca `// ship:ui=` (o seu não é tocado) |
+| Cria/atualiza | `<updater.dir>/app_update.dart` (com `style:` e os argumentos do modo `updater.ui`; importa e usa os nomes que o projeto tem: `settings.dart`/`criteria.dart`, ou os de até a 0.4.0, `ajustes.dart`/`criterios.dart`, e os símbolos declarados no arquivo de critérios) e o arquivo da gerência de estado |
+| Cria (só se não existir) | `<updater.dir>/settings.dart` (textos, aparelho e armazenamento; o `app_update.dart` lê dele), `<updater.dir>/criteria.dart` e `<updater.dir>/update_ui.dart` (modelo do modo `updater.ui`: `default` = tokens comentados; `components` = cada peça em esqueleto; `custom` = modal, "Novidades" e rodapé completos) |
+| Grava ao trocar de modo | `<updater.dir>/update_ui_<modo>_example.dart`, quando o `update_ui.dart` existe com outra marca `// ship:ui=` (o seu não é tocado) |
 | Altera | `pubspec.yaml` (dependência `desktop_updater_flutter`, asset das chaves) |
 | Imprime | o trecho para o `main.dart` (o ship não edita o seu) e onde fica a aparência |
+| Informa | nomes de até a 0.4.0 em uso (funcionam; diz como passar aos novos) |
 | Avisa | pacote da gerência de estado ausente no pubspec; troca de modo (copie do exemplo, troque a 1ª linha e apague o exemplo; lista os símbolos que o `update_ui.dart` precisa ter) |
 
 ## add criterion `<id>`
 
-Esqueleto de critério de aceite em `<updater.dir>/criterios.dart`
+Esqueleto de critério de aceite em `<updater.dir>/criteria.dart` (ou no
+`criterios.dart` de até a 0.4.0)
 ([doc 12](12-criterios-de-aceite.md)).
 
 | Entrada | Descrição |
@@ -88,9 +90,10 @@ Esqueleto de critério de aceite em `<updater.dir>/criterios.dart`
 
 | Saída | |
 |---|---|
-| altera | `criterios.dart`: insere o esqueleto acima de `// ship:novos-criterios`, mantendo CRLF/LF |
-| sem a marca | avisa e imprime o trecho para colar (código 0) |
-| Erro 1 | `criterios.dart` não existe (rode `ship add updater`); id já usado (linhas comentadas não contam) |
+| altera | o arquivo de critérios: insere o esqueleto acima de `// ship:new-criteria` (ou da marca antiga `// ship:novos-criterios`), mantendo CRLF/LF |
+| sem a marca | insere antes do `];` que fecha a lista de critérios (declarada sem recuo), se o último item terminar em `,` |
+| sem marca nem lista reconhecível | avisa e imprime o trecho para colar (código 0) |
+| Erro 1 | `criteria.dart` não existe (rode `ship add updater`); id já usado (linhas comentadas não contam) |
 | Erro 64 | id inválido ou ausente |
 
 ## keygen
@@ -124,8 +127,8 @@ Confere tudo; não grava nada.
 | pipeline | `kit.ref` é uma tag `vX.Y.Z` (branch ou commit: aviso "fora de uma versão do kit"; `v0.1.0`, que nunca foi publicada: erro); kit do `pubspec.lock` na mesma tag do `kit.ref` (aviso); `release.yml` existe e chama o kit **no commit do `ship` do lock** (erro se diferente, sem lock ou no formato antigo `@tag`; aviso com override por `path:`) |
 | chaves | ≥ 1 pública válida; com `UPDATE_SIGNING_KEY` definida, se é par |
 | pubspec | asset das chaves, `ship`, `desktop_updater_flutter`, pacote da gerência; pacotes do kit fora da tag: `path:` (cópia do kit), `dependency_overrides` ou `desktop_updater` direto (avisos) |
-| ajustes | depois do `add updater`: `app_update.dart` de versão antiga, sem o `ajustes.dart` (aviso); `ajustes.dart` ausente (erro); `appUpdateTexts.xxx` no código do app (erro com o `app_update.dart` novo, que não compila; aviso com o antigo) |
-| aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_exemplo.dart` esquecido (só avisos) |
+| ajustes | depois do `add updater`: `app_update.dart` de versão antiga, sem o `settings.dart` (aviso); `settings.dart` ausente (erro); `app_update.dart` que não usa os nomes de arquivo e de símbolo do projeto (aviso); nomes de até a 0.4.0 em uso (informação); `appUpdateTexts.xxx` no código do app (erro com o `app_update.dart` novo, que não compila; aviso com o antigo) |
+| aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_example.dart` esquecido (só avisos); no modo `custom`, aparência que ainda vem do kit: `s.icons`, `.tone(`, `UpdatePulse` ou `.resolve(context)` (aviso, [doc 13](13-interface-personalizada.md#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) |
 | gerados | algum arquivo gerado editado à mão (hash diferente do `.ship/generated.json`): aviso "será substituído no próximo `add`" |
 | notas | modelo e notas da versão atual |
 | git | remote; nenhum `chave-assinatura*`/`*.private` versionado; `.txt` da chave esquecido no projeto; `.gitignore` |
@@ -155,6 +158,7 @@ erros.
 | `--version X.Y.Z`, `--build N` | versão |
 | `--installer-x64 <arquivo>` | instalador (calcula tamanho e SHA-256) |
 | `--dist-repo DONO/NOME` | monta a URL `https://github.com/DONO/NOME/releases/download/vX.Y.Z/<arquivo>` |
+| `--base-url http://127.0.0.1:<porta>` | **só ensaio**: no lugar do `--dist-repo`, monta `<base>/download/vX.Y.Z/<arquivo>`. Só aceita `127.0.0.1` ou `localhost`, e avisa que o manifesto não pode ser publicado ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
 | `--out` | padrão `dist/version.json` |
 | lê | `app.id`, `release.channel`, `release-notes/X.Y.Z.json` |
 
@@ -162,10 +166,10 @@ Saída: `version.json` (JSON indentado + `\n`; esses bytes exatos são assinados
 
 ## sign
 
-| Entrada | `UPDATE_SIGNING_KEY` (ambiente), `--manifest` (padrão `dist/version.json`), `release.public_keys` |
+| Entrada | `UPDATE_SIGNING_KEY` (ambiente), `--manifest` (padrão `dist/version.json`), `release.public_keys`; **só ensaio**: `--key-file <arquivo>` lê a privada do `.txt` do `keygen` (ou de um arquivo só com a chave) em vez da variável |
 |---|---|
 | Saída | `<manifesto>.sig` (base64); imprime a pública usada |
-| Erro | variável ausente/inválida; **chave não é par de nenhuma pública do projeto** (os apps rejeitariam) |
+| Erro | variável ausente/inválida; `--key-file` inexistente ou sem a chave; **chave não é par de nenhuma pública do projeto** (os apps rejeitariam) |
 
 ## verify
 

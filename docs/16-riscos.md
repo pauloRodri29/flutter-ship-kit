@@ -118,7 +118,7 @@ Não são ataques: são formas de o próprio processo dar errado.
 
 - **A `critical` instala sozinha** depois de 60 s, quando nada bloqueia. Sem
   critérios de aceite registrados, "nada bloqueia" quer dizer **a qualquer
-  momento**, inclusive no meio de um trabalho. Registre em `criterios.dart`
+  momento**, inclusive no meio de um trabalho. Registre em `criteria.dart`
   tudo que não pode ser interrompido ([12](12-criterios-de-aceite.md)).
 - O inverso também é risco: um critério que **sempre** recusa (erro, bug,
   `timeout` curto) impede a atualização para sempre, inclusive a `critical`.
@@ -138,7 +138,7 @@ Uma mudança feita à mão no `setup.iss` ou no `app_update.dart` some no
 próximo `add`, e o build seguinte sai sem ela. O `doctor` avisa antes, o
 `add` avisa depois, e o `git diff` mostra o que mudou: revise antes do
 commit. O que é do projeto fica nos arquivos seus, que o ship não toca:
-textos, aparelho e armazenamento no `ajustes.dart`; extras do instalador no
+textos, aparelho e armazenamento no `settings.dart`; extras do instalador no
 `setup.extra.iss` ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
 
 O `setup.extra.iss` entra no instalador como se fosse parte do `setup.iss`:
@@ -189,7 +189,10 @@ no code review como revisaria o `setup.iss`.
 - `$env:UPDATE_SIGNING_KEY` numa sessão do PowerShell fica só naquela
   sessão. Remova com `Remove-Item Env:UPDATE_SIGNING_KEY` e nunca grave em
   variável de ambiente permanente.
-- O ensaio local exige assinar na máquina: use uma chave **de teste**
+- O ensaio local exige assinar na máquina: use uma chave **de teste**,
+  guardada fora do projeto, e assine com `ship sign --key-file <arquivo>`
+  (sem pôr a privada em variável nem na área de transferência). Nunca use
+  `--key-file` com a chave de produção
   ([15](15-como-funciona.md#10-ensaio-local--rehearsalurl)).
 
 ## 7. Checklist antes de produção

@@ -7,8 +7,15 @@ Todo arquivo que o ship escreve é de um destes três tipos:
 | Tipo | Regra | Exemplos |
 |---|---|---|
 | **gerado** | o ship escreve o arquivo inteiro e, ao rodar de novo, **substitui sempre**, mesmo que você tenha editado | `release.yml`, `setup.iss`, `build_installer.ps1`, `app_update.dart`, arquivo da gerência de estado |
-| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `ajustes.dart`, `criterios.dart`, `update_ui.dart`, `setup.extra.iss`, notas, `public_keys.json` |
+| **seu** | criado **uma vez**, se não existir, com um modelo comentado; depois o ship **nunca mais toca** | `ship.yaml`, `settings.dart`, `criteria.dart`, `update_ui.dart`, `setup.extra.iss`, notas, `public_keys.json` |
 | **alterado** | arquivo do projeto que recebe só mudanças **pontuais e idempotentes** | `pubspec.yaml`, `main.cpp`, `CMakeLists.txt`, `.gitignore` |
+
+**Links para a doc.** Os comentários dos arquivos gerados e dos modelos
+apontam para a doc do kit no GitHub, **na tag do `kit.ref`** (ex.:
+`https://github.com/<dono>/flutter-ship-kit/blob/v0.5.0/docs/06-fazer-release.md`),
+e não para um caminho `docs/...` que não existe no projeto. Os gerados
+acompanham a tag a cada `add`; os seus ficam com a tag de quando foram
+criados.
 
 **Não edite os gerados.** O que é do projeto vai no `ship.yaml` ou nos
 arquivos seus. Assim as correções do kit (no workflow, no instalador, na
@@ -40,8 +47,8 @@ Onde vai cada personalização:
 | Quero mudar | Arquivo (seu) |
 |---|---|
 | nome, ids, versão do Flutter, idioma do instalador, kit | `ship.yaml` |
-| textos, bateria/rede, onde guardar o estado | `lib/app_update/ajustes.dart` |
-| critérios de aceite e etapas | `lib/app_update/criterios.dart` |
+| textos, bateria/rede, onde guardar o estado | `lib/app_update/settings.dart` |
+| critérios de aceite e etapas | `lib/app_update/criteria.dart` |
 | aparência | `lib/app_update/update_ui.dart` |
 | ícones, arquivos, registro e outros extras do instalador | `installer/setup.extra.iss` |
 
@@ -72,11 +79,11 @@ Onde vai cada personalização:
 
 | Arquivo | Tipo | Para quê |
 |---|---|---|
-| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`; os textos, o aparelho e o armazenamento vêm do `ajustes.dart`). **Não edite**: substituído a cada `add updater` |
-| `lib/app_update/ajustes.dart` | criado uma vez, **do projeto** | `appUpdateTexts(context)` (textos), `appUpdateDevice` (bateria, carregador, rede limitada) e `appUpdateStorage()` (onde guardar o estado) ([doc 05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-ajustesdart)). O ship nunca sobrescreve; mantenha os três nomes e tipos |
+| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`; os textos, o aparelho e o armazenamento vêm do `settings.dart`). **Não edite**: substituído a cada `add updater` |
+| `lib/app_update/settings.dart` | criado uma vez, **do projeto** | `appUpdateTexts(context)` (textos), `appUpdateDevice` (bateria, carregador, rede limitada) e `appUpdateStorage()` (onde guardar o estado) ([doc 05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-settingsdart)). O ship nunca sobrescreve; mantenha os três nomes e tipos |
 | `lib/app_update/update_ui.dart` | criado uma vez, **do projeto** | aparência da atualização: `appUpdateStyle(context)` e, conforme `updater.ui`, `appUpdateComponents` ou `buildUpdateModal`/`buildWhatsNew`/`buildUpdateFooter` ([doc 13](13-interface-personalizada.md)). A 1ª linha (`// ship:ui=<modo>`) diz o modo. O ship nunca sobrescreve |
-| `lib/app_update/update_ui_<modo>_exemplo.dart` | gerado só ao trocar `updater.ui` | o modelo do modo novo, para copiar para o `update_ui.dart`. Apague depois (o `doctor` avisa enquanto existir) |
-| `lib/app_update/criterios.dart` | criado uma vez, **do projeto** | critérios de aceite e etapas ([doc 12](12-criterios-de-aceite.md)). O ship nunca sobrescreve; o `ship add criterion` só insere acima da marca `// ship:novos-criterios` |
+| `lib/app_update/update_ui_<modo>_example.dart` | gerado só ao trocar `updater.ui` | o modelo do modo novo, para copiar para o `update_ui.dart`. Apague depois (o `doctor` avisa enquanto existir) |
+| `lib/app_update/criteria.dart` | criado uma vez, **do projeto** | critérios de aceite e etapas ([doc 12](12-criterios-de-aceite.md)). O ship nunca sobrescreve; o `ship add criterion` só insere acima da marca `// ship:new-criteria` |
 | `lib/app_update/app_update_provider.dart` | gerado (`provider`) | `AppUpdateProvider` |
 | `lib/app_update/app_update_service.dart` | gerado (`getx`) | `AppUpdateService` |
 | `lib/app_update/app_update_cubit.dart` | gerado (`bloc`) | `AppUpdateCubit` / `AppUpdateView` |

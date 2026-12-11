@@ -9,6 +9,15 @@
 > testes e a ordem em que foi implementado. O texto foi escrito antes da
 > mudança: onde diz "hoje", leia "até a 0.2.0"; onde diz "passa a", é como
 > funciona desde a 0.3.0.
+>
+> **Desde a 0.5.0** os arquivos do projeto se chamam `settings.dart` (era
+> `ajustes.dart`) e `criteria.dart` (era `criterios.dart`), com
+> `acceptanceCriteria` e `stages` (eram `criteriosDeAceite` e `etapas`); o
+> exemplo da troca de modo é `update_ui_<modo>_example.dart`. As seções 6 a 11
+> registram a mudança da 0.3.0 e mantêm os nomes da época. Os projetos com os
+> nomes antigos continuam funcionando ([05](05-integrar-no-app.md)). Também
+> desde a 0.5.0, os comentários dos gerados apontam para a doc do kit na tag
+> do `kit.ref` ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)).
 
 ## 1. Decisão
 
@@ -40,8 +49,8 @@ seus (seção 6) ou muda o `ship.yaml`.
 
 | Tipo | Regra | Exemplos |
 |---|---|---|
-| **Gerado** | o ship escreve o arquivo inteiro; rodar de novo **substitui sempre**, mesmo editado | `release.yml`, `setup.iss`, `build_installer.ps1`, `app_update.dart`, arquivo da gerência de estado, `update_ui_<modo>_exemplo.dart` |
-| **Seu** | o ship cria **só se não existir**, com modelo comentado; depois **nunca toca**, nem com `--force` | `ship.yaml`, `criterios.dart`, `update_ui.dart`, `ajustes.dart` (novo), `setup.extra.iss` (novo), notas de versão, `public_keys.json` |
+| **Gerado** | o ship escreve o arquivo inteiro; rodar de novo **substitui sempre**, mesmo editado | `release.yml`, `setup.iss`, `build_installer.ps1`, `app_update.dart`, arquivo da gerência de estado, `update_ui_<modo>_example.dart` |
+| **Seu** | o ship cria **só se não existir**, com modelo comentado; depois **nunca toca**, nem com `--force` | `ship.yaml`, `criteria.dart`, `update_ui.dart`, `settings.dart` (novo), `setup.extra.iss` (novo), notas de versão, `public_keys.json` |
 | **Alterado** | arquivo do projeto que recebe mudanças **pontuais e idempotentes** (como hoje) | `pubspec.yaml`, `windows/runner/main.cpp`, `windows/CMakeLists.txt`, `.gitignore` |
 
 Regra para o código do kit: **todo arquivo novo que o ship escreve tem que
@@ -229,6 +238,8 @@ gerado. Os pontos em que o projeto hoje precisa editar um gerado ganham um
 arquivo seu:
 
 ### 6.1 `ajustes.dart` (novo, seu)
+
+> Desde a 0.5.0: `settings.dart`. Esta seção mantém o nome da época.
 
 Hoje o projeto edita o `app_update.dart` gerado para trocar textos, informar
 bateria (`UpdateDeviceInfo`) ou guardar o estado em outro lugar

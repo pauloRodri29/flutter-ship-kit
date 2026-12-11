@@ -2,6 +2,53 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## Não lançada (próxima 0.5.0)
+
+Pendências encontradas ao usar o kit no AmorimPCP.
+
+- **Nomes em inglês, sem quebrar projetos antigos.** O `add updater` gera
+  `settings.dart`, `criteria.dart`, `acceptanceCriteria`, `stages`, a marca
+  `// ship:new-criteria` e o exemplo `update_ui_<modo>_example.dart`. Os
+  comentários continuam em português. O `app_update.dart` passa a ser gerado
+  com **os nomes que o projeto tem**: os de até a 0.4.0 (`ajustes.dart`,
+  `criterios.dart`, `criteriosDeAceite`, `etapas`) ou os renomeados à mão
+  (lidos das declarações no arquivo de critérios). O `add criterion` aceita
+  as duas marcas e, sem marca, insere antes do `];` da lista. O `doctor`
+  avisa quando o `app_update.dart` não usa os nomes do projeto e informa
+  quando há nomes antigos.
+- **Links completos para a doc.** Os arquivos gerados e os modelos citam a
+  doc do kit no GitHub, na tag do `kit.ref`, em vez de `docs/... do kit`.
+- **Versão igual no modal e no rodapé.** O rodapé passa a mostrar
+  `versão+build` (ex.: `Versão 1.0.0+8`), como o modal.
+  `UpdateTexts.versionFormat` (novo, opcional) troca o formato nos dois;
+  `UpdateFooterView` ganha `version` e `build`; o `copyWith` aceita
+  `versionLabel` e `versionFormat`.
+- **Modo `custom` com a aparência toda no projeto.** O modelo novo do
+  `update_ui.dart` lê cores e textos do `Theme` do app e traz ícones
+  (`_iconOf`), cores de tom, medidas e o pulsar (`_Pulse`) no próprio
+  arquivo; do kit vêm só as visões e a barreira (`appUpdateStyle` só define
+  `barrier`). O `doctor` avisa quando um `custom` ainda usa `s.icons`,
+  `.tone(`, `UpdatePulse` ou `.resolve(context)`. Doc 13: "O que é do kit e
+  o que é do projeto no `custom`".
+- **Ensaio local mais curto.** `ship manifest --base-url
+  http://127.0.0.1:<porta>` (só endereço local) monta a URL do ensaio, sem
+  editar o JSON; `ship sign --key-file <arquivo>` lê a chave de teste do
+  `.txt` do `keygen`; `--dart-define=UPDATE_REHEARSAL_VERSION=X.Y.Z+N` finge a
+  versão instalada no ensaio pelo F5 (só com `UPDATE_REHEARSAL_URL` local).
+
+**Ação nos projetos:**
+- Projetos com nomes de até a 0.4.0: nenhuma (continuam funcionando).
+  Para passar aos novos, renomeie arquivos e símbolos e rode
+  `ship add updater`.
+- Quem editou o `app_update.dart` à mão para usar outros nomes (ex.:
+  AmorimPCP): rode `ship add updater`; o arquivo gerado sai com os nomes do
+  projeto e o `doctor` para de apontar edição à mão.
+- Rodapé: quem não quer o build na versão usa
+  `copyWith(versionFormat: (v, _) => v)` (vale para o modal também). Quem
+  monta o `versionLabel` à mão não é afetado.
+- `custom` gerado até a 0.4.0: o `doctor` passa a avisar da aparência que
+  vem do kit; opcional trazer as partes do modelo novo.
+
 ## 0.4.0 — 2026-12-10
 
 **Novo: `ship build`.** Build local de Android ou iOS, sem publicar. Ele

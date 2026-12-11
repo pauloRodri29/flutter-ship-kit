@@ -271,8 +271,18 @@ void main() {
     test('desligado: só a versão', () {
       c.enabled = false;
       final f = footer();
-      expect(f.versionText, t.versionLabel('1.0.0'));
+      expect(f.versionText, t.versionLabel('1.0.0+8'));
+      expect((f.version, f.build), ('1.0.0', 8));
       expect(f.action, isA<UpdateFooterHidden>());
+    });
+
+    test('versionFormat vale igual para modal e rodapé', () {
+      final semBuild = t.copyWith(versionFormat: (v, _) => v);
+      c.candidate = fakeCandidate();
+      c.state = UpdateAvailable(c.candidate!, const []);
+      final m = UpdateModalView.from(c, semBuild);
+      expect((m.current!.value, m.next!.value), ('1.0.0', '1.1.0'));
+      expect(UpdateFooterView.from(c, semBuild).versionText, 'Versão 1.0.0');
     });
 
     test('disponível: rótulo por estado e pulsa com o modal fechado', () {

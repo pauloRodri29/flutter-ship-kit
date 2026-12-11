@@ -66,7 +66,7 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | Duas instalações em "Aplicativos" | `installer_guid` mudou | desinstalar a errada; nunca mude o GUID |
 | "Novidades" não apareceu | a instalação falhou e reabriu a versão antiga (descartado de propósito), ou notas vazias | — |
 | Abre duas janelas do app | `main.cpp` sem o mutex | `ship doctor` / `ship add release` |
-| Mudei `updater.ui` e a aparência não mudou | o `update_ui.dart` é do projeto: o ship não sobrescreve | o modelo novo está em `update_ui_<modo>_exemplo.dart`: copie o que quiser, troque a 1ª linha para `// ship:ui=<modo>` e apague o exemplo ([13](13-interface-personalizada.md)) |
+| Mudei `updater.ui` e a aparência não mudou | o `update_ui.dart` é do projeto: o ship não sobrescreve | o modelo novo está em `update_ui_<modo>_example.dart`: copie o que quiser, troque a 1ª linha para `// ship:ui=<modo>` e apague o exemplo ([13](13-interface-personalizada.md)) |
 | `Undefined name 'buildUpdateModal'` (ou `appUpdateComponents`, `appUpdateStyle`) no `app_update.dart` | o `app_update.dart` já está no modo novo e o `update_ui.dart` ainda no antigo | passe para o `update_ui.dart` o que o aviso do `add updater` listou (estão no exemplo) |
 | Erro de compilação num `switch` do `update_ui.dart` depois de atualizar o kit | o kit ganhou um status ou ação novos, e os `switch` do modelo `custom` não têm caso genérico de propósito | trate o caso novo (veja o `CHANGELOG.md`) |
 
@@ -84,7 +84,13 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `doctor`: `<pacote> por path: (...)` | o projeto usa uma cópia do kit. Troque a linha por `git` com o `kit.ref` (o `add release`/`add updater` regravam), apague a cópia, `flutter pub get`, e leve a personalização para os arquivos seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)) |
 | `doctor`: `<pacote> em dependency_overrides` | só para testar o kit localmente; remova antes da release e rode `flutter pub get` |
 | `doctor`: `desktop_updater direto nas dependências` | remova a linha: ele já vem pelo `desktop_updater_flutter` |
-| `doctor`: `app_update.dart de versão antiga do kit` | `add updater --dry-run`; leve o que você tinha mudado no `app_update.dart` para o `ajustes.dart` (criado pelo `add`) e rode `add updater` |
-| `doctor`: `appUpdateTexts.xxx em lib/...` / `The getter 'newWorkBlocked' isn't defined for the type 'UpdateTexts Function(BuildContext)'` | desde a 0.3.0 os textos são função: `appUpdateTexts(context).xxx`, importando o `ajustes.dart` ([05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-ajustesdart)) |
-| `doctor`: `.../ajustes.dart não existe` | `add updater` cria o modelo |
+| `doctor`: `app_update.dart de versão antiga do kit` | `add updater --dry-run`; leve o que você tinha mudado no `app_update.dart` para o `settings.dart` (criado pelo `add`) e rode `add updater` |
+| `doctor`: `appUpdateTexts.xxx em lib/...` / `The getter 'newWorkBlocked' isn't defined for the type 'UpdateTexts Function(BuildContext)'` | desde a 0.3.0 os textos são função: `appUpdateTexts(context).xxx`, importando o `settings.dart` ([05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-settingsdart)) |
+| `doctor`: `.../settings.dart não existe` | `add updater` cria o modelo |
+| `doctor`: `app_update.dart não usa os nomes do projeto` (ex.: depois de renomear `ajustes.dart`/`criterios.dart` ou os símbolos à mão) | `add updater`: ele lê os nomes que o projeto tem e regera o `app_update.dart` com eles ([05](05-integrar-no-app.md)) |
+| `doctor`: `nomes de até a 0.4.0 em uso` | só informação: funcionam. Para passar aos nomes novos (`settings.dart`, `criteria.dart`, `acceptanceCriteria`, `stages`), renomeie arquivos e símbolos e rode `add updater` |
+| `doctor`: `modo custom com aparência que ainda vem do kit` | o `update_ui.dart` `custom` de até a 0.4.0 usa `s.icons`, `.tone(`, `UpdatePulse` ou `.resolve(context)`; traga as partes do modelo novo ([13 §5](13-interface-personalizada.md#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) |
+| `add criterion`: `não achei onde inserir` | o arquivo de critérios não tem a marca `// ship:new-criteria` nem uma lista `final X = <UpdateCriterion>[` sem recuo, terminando em `];` (e com o último item terminado em `,`): cole o trecho impresso |
+| `manifest`: `--base-url só aceita endereço local` | o `--base-url` é só para o ensaio: use `http://127.0.0.1:<porta>` ou `http://localhost:<porta>`; para publicar, `--dist-repo` |
+| `sign`: `não achei a chave privada em ...` | o `--key-file` aceita o `.txt` do `keygen` (linha depois de "PRIVADA") ou um arquivo só com a chave |
 | `running scripts is disabled on this system` | política do PowerShell: `powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1` |

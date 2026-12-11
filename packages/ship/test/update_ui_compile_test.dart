@@ -1,5 +1,5 @@
-// O que o "ship add updater" gera (app_update.dart, ajustes.dart,
-// criterios.dart, update_ui.dart e o arquivo da gerência de estado) passa no
+// O que o "ship add updater" gera (app_update.dart, settings.dart,
+// criteria.dart, update_ui.dart e o arquivo da gerência de estado) passa no
 // `flutter analyze`, com flutter_lints, num projeto Flutter de verdade que
 // usa o desktop_updater_flutter deste repositório.
 //
@@ -21,6 +21,7 @@ import 'package:ship/src/commands/setup_commands.dart' show appUpdateValues;
 import 'package:ship/src/templates/render.dart';
 import 'package:ship/src/templates/update_ui.dart';
 import 'package:ship/src/templates/updater.dart';
+import 'package:ship/src/updater_names.dart';
 import 'package:test/test.dart';
 
 import 'unit_test.dart' show validYaml;
@@ -94,24 +95,39 @@ dev_dependencies:
       'analysis_options.yaml', 'include: package:flutter_lints/flutter.yaml\n');
 
   void writeUpdater(String folder,
-      {required String ui, required String state}) {
+      {required String ui,
+      required String state,
+      UpdaterNames names = UpdaterNames.english}) {
     final c = ShipConfig.parse(
         validYaml.replaceFirst('state: provider', 'state: $state\n  ui: $ui'));
-    final values = appUpdateValues(c);
+    final values = appUpdateValues(c, names);
     write('lib/$folder/app_update.dart', render(updaterCoreTemplate, values));
-    write('lib/$folder/ajustes.dart', render(updaterAjustesTemplate, values));
-    write('lib/$folder/criterios.dart', updaterCriteriaTemplate);
-    write('lib/$folder/$updateUiFile', updaterUiTemplates[ui]!);
+    write('lib/$folder/${names.settingsFile}',
+        render(updaterSettingsTemplate, values));
+    // Projeto de até a 0.4.0: os mesmos critérios, com os nomes antigos.
+    write(
+        'lib/$folder/${names.criteriaFile}',
+        render(updaterCriteriaTemplate, values)
+            .replaceFirst(
+                'final acceptanceCriteria =', 'final ${names.criteriaSymbol} =')
+            .replaceFirst('final stages =', 'final ${names.stepsSymbol} ='));
+    write('lib/$folder/$updateUiFile', render(updaterUiTemplates[ui]!, values));
     if (updaterStateFileName[state] case final stateFile?) {
-      write('lib/$folder/$stateFile', updaterStateTemplates[state]!);
+      write('lib/$folder/$stateFile',
+          render(updaterStateTemplates[state]!, values));
     }
   }
 
   for (final ui in uis) {
     writeUpdater(ui, ui: ui, state: 'none');
     // O exemplo da troca de modo também fica dentro de lib/.
-    write('lib/$ui/${updateUiExampleFile(ui)}', updaterUiTemplates[ui]!);
+    write('lib/$ui/${updateUiExampleFile(ui)}',
+        render(updaterUiTemplates[ui]!, {'kit_docs': 'https://x/docs'}));
   }
+  // Nomes de até a 0.4.0 (ajustes.dart, criteriosDeAceite...) continuam
+  // compilando.
+  writeUpdater('legacy_names',
+      ui: 'default', state: 'none', names: UpdaterNames.legacy);
   for (final state in states) {
     writeUpdater('state_$state', ui: 'default', state: state);
   }

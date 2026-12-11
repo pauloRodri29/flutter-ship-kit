@@ -112,6 +112,7 @@ Map<String, dynamic> buildManifest({
   required Map<String, dynamic> notes,
   required Map<String, Map<String, dynamic>> installers,
   DateTime? publishedAt,
+  bool allowLoopbackHttp = false,
 }) {
   final errors = validateNotes(notes, version);
   if (errors.isNotEmpty) throw ReleaseException(errors.join('\n'));
@@ -122,8 +123,13 @@ Map<String, dynamic> buildManifest({
       throw ReleaseException('arquitetura desconhecida: $arch');
     }
     final url = inst['url'];
-    if (url is! String || !url.startsWith('https://')) {
-      throw ReleaseException('$arch: url precisa ser https');
+    final ok = url is String &&
+        (url.startsWith('https://') ||
+            (allowLoopbackHttp && isLoopbackHttpUrl(url)));
+    if (!ok) {
+      throw ReleaseException(allowLoopbackHttp
+          ? '$arch: url precisa ser https ou http local (127.0.0.1/localhost)'
+          : '$arch: url precisa ser https');
     }
     if (inst['size'] is! int || (inst['size'] as int) <= 0) {
       throw ReleaseException('$arch: size inválido');
@@ -148,6 +154,33 @@ Map<String, dynamic> buildManifest({
     'notes': notes['notes'],
     'warnings': notes['warnings'] ?? const [],
   };
+}
+
+/// `http://127.0.0.1[:porta]/...` ou `http://localhost[:porta]/...`, a mesma
+/// regra do app para o ensaio (`UPDATE_REHEARSAL_URL`).
+bool isLoopbackHttpUrl(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.scheme == 'http' &&
+      (uri.host == '127.0.0.1' || uri.host == 'localhost') &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment;
+}
+
+/// A chave privada (seed base64) de um arquivo: só a chave, ou o `.txt` do
+/// `ship keygen` (a linha depois de "PRIVADA"). `null` se não achar.
+String? privateKeyFromFile(String content) {
+  final lines = content
+      .split(RegExp(r'\r?\n'))
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
+  if (lines.length == 1) return lines.single;
+  for (var i = 0; i < lines.length - 1; i++) {
+    if (lines[i].startsWith('PRIVADA')) return lines[i + 1];
+  }
+  return null;
 }
 
 /// Bytes que vão para o version.json (e que são assinados).

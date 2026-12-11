@@ -99,6 +99,38 @@ void main() {
         throwsA(isA<ReleaseException>()),
       );
     });
+
+    test('http só local e só com allowLoopbackHttp (ensaio)', () {
+      Map<String, dynamic> build(String url, {bool allow = false}) =>
+          buildManifest(
+            appId: 'a',
+            channel: 'stable',
+            version: version,
+            build: 1,
+            notes: validNotes,
+            installers: {
+              'x64': {...installer, 'url': url},
+            },
+            allowLoopbackHttp: allow,
+          );
+      const local = 'http://127.0.0.1:8787/download/v1.0.1/s.exe';
+      expect(() => build(local), throwsA(isA<ReleaseException>()));
+      expect(build(local, allow: true)['installers']['x64']['url'], local);
+      expect(build('http://localhost/download/s.exe', allow: true), isNotEmpty);
+      expect(() => build('http://10.0.0.2/s.exe', allow: true),
+          throwsA(isA<ReleaseException>()));
+    });
+  });
+
+  group('privateKeyFromFile', () {
+    test('só a chave, ou o .txt do keygen', () {
+      expect(privateKeyFromFile('  abc=\n'), 'abc=');
+      expect(
+          privateKeyFromFile('Chave...\n\nPÚBLICA (...):\npub=\n\n'
+              'PRIVADA (só no secret):\npriv=\n'),
+          'priv=');
+      expect(privateKeyFromFile('linha 1\nlinha 2\n'), isNull);
+    });
   });
 
   group('assinatura', () {

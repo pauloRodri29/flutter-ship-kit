@@ -152,6 +152,7 @@ ficam **compilados** no app (não são segredo: qualquer um lê no `.exe`).
 | `UPDATE_CHANNEL` | `release.channel` | padrão `stable` |
 | `UPDATE_RTDB_URL`, `UPDATE_RTDB_PATH` | variável `FIREBASE_RTDB_URL` e `release.firebase_rtdb_path` | aviso em tempo real; os dois precisam existir e a URL precisa ser `https://` |
 | `UPDATE_REHEARSAL_URL` | só `-RehearsalUrl` local | **ensaio**: troca o GitHub por `http://127.0.0.1` ou `localhost`. O script recusa outro host e avisa que o instalador não pode ser distribuído |
+| `UPDATE_REHEARSAL_VERSION` | só ensaio pelo F5 (`flutter run`) | finge a versão instalada (`X.Y.Z+N`); ignorada sem um `UPDATE_REHEARSAL_URL` local ([§10](#10-ensaio-local--rehearsalurl)) |
 
 Um `flutter run` não passa nada disso: a atualização fica desligada, como
 deve ser.
@@ -270,7 +271,7 @@ ciente*".
 | `metered_connection` | baixar | rede limitada e a urgência não permite (só `normal`) |
 | `low_disk_space` | baixar | espaço livre na pasta de downloads menor que **3 ×** o tamanho do instalador |
 | `low_battery` | instalar | bateria abaixo de 30% (15% na `critical`) **e** sem carregador |
-| critério do projeto | instalar | um critério de `criterios.dart` recusou, deu erro ou passou do `timeout` (padrão 5 s) |
+| critério do projeto | instalar | um critério de `criteria.dart` recusou, deu erro ou passou do `timeout` (padrão 5 s) |
 | `release_warning_check` | nada (pede *Estou ciente*) | a release tem aviso de nível `check` |
 
 - Valor desconhecido (desktop sem bateria, app que não informa a rede)
@@ -380,7 +381,7 @@ Ao ligar, o controlador lê o "Novidades" gravado no passo 5.7:
 - O `state.json` é gravado num `.tmp` e trocado de uma vez: desligar no meio
   não corrompe. Arquivo ilegível é ignorado (começa do zero).
 - Para guardar em outro lugar (Hive, SharedPreferences), passe o seu
-  `UpdateStorage` em `appUpdateStorage()`, no `ajustes.dart`.
+  `UpdateStorage` em `appUpdateStorage()`, no `settings.dart`.
 - Nada disso tem dado pessoal: só versões, horários e as notas publicadas.
 
 ## 7. Aviso em tempo real (Firebase)
@@ -434,7 +435,8 @@ no GitHub. Com `-RehearsalUrl http://127.0.0.1:8080`, o app busca:
 | manifesto e assinatura | `http://127.0.0.1:8080/latest/download/version.json` e `.sig` |
 | instalador (prefixo permitido) | `http://127.0.0.1:8080/download/...` |
 
-O `ship` **não tem comando** para montar esse cenário: é manual.
+Ainda não há um comando único para o ensaio (`ship rehearsal` está na lista
+de pendências), mas desde a 0.5.0 o `ship` dispensa as edições à mão:
 
 1. **Use uma chave só de teste**, numa branch descartável. O ensaio exige
    assinar na sua máquina, e a chave de produção nunca deve sair do secret e
@@ -444,12 +446,23 @@ O `ship` **não tem comando** para montar esse cenário: é manual.
 2. Gere e instale a versão "antiga":
    `build_installer.ps1 -RehearsalUrl http://127.0.0.1:8080`.
 3. Suba a versão (`ship prepare`), gere de novo o instalador com o mesmo
-   `-RehearsalUrl` e rode `ship manifest` com qualquer `--dist-repo`.
-4. Edite em `dist/version.json` a `url` do instalador para
-   `http://127.0.0.1:8080/download/vX.Y.Z/<instalador>` e só então assine:
-   `ship sign` (com a privada de teste em `UPDATE_SIGNING_KEY`).
+   `-RehearsalUrl` e gere o manifesto já com a URL local:
+   `ship manifest --version X.Y.Z --build N --installer-x64 <instalador>
+   --base-url http://127.0.0.1:8080` (monta
+   `http://127.0.0.1:8080/download/vX.Y.Z/<instalador>`; só aceita endereço
+   local).
+4. Assine com a chave de teste direto do `.txt`, sem copiar a privada:
+   `ship sign --key-file C:\fora-do-projeto\teste.txt`.
 5. Sirva a pasta com essa estrutura num servidor HTTP local (ex.:
    `dart pub global run dhttpd --port 8080`) e abra o app instalado.
+
+**Ensaio pelo F5 (`flutter run`).** O `flutter run` não aceita
+`--build-name`, então o app de debug tem sempre a versão do `pubspec`. Para
+fingir a versão instalada, passe junto com o endereço local:
+`--dart-define=UPDATE_REHEARSAL_URL=http://127.0.0.1:8080
+--dart-define=UPDATE_REHEARSAL_VERSION=0.9.0+1`. A versão fingida só vale
+com um `UPDATE_REHEARSAL_URL` local (sem ele, ou fora do formato `X.Y.Z+N`,
+é ignorada e o log diz por quê).
 
 O ensaio só aceita `127.0.0.1` ou `localhost` (o script e o app recusam
 outro host) e libera `http` só nesse modo. O pipeline do kit nunca passa
@@ -465,12 +478,13 @@ distribua** um instalador de ensaio: ele não se atualiza pelo GitHub.
 | Gravação | `lib/src/writer.dart` | `write` (gerado: substitui sempre; hash, `kit_ref` e `kit_commit` em `.ship/generated.json`, só para avisar edição) e `createOnly` (arquivo seu: cria uma vez) |
 | Alterações | `lib/src/patches.dart` | mudanças pontuais e idempotentes em `pubspec.yaml`, `main.cpp`, `CMakeLists.txt`, `.gitignore`, mantendo CRLF/LF |
 | Projeto | `lib/src/project.dart` | detecta nome, `BINARY_NAME`, gerência de estado, pacotes do `pubspec.lock`, remote do git |
+| Nomes do updater | `lib/src/updater_names.dart` | lê os nomes que o projeto tem (`settings.dart`/`criteria.dart` ou os de até a 0.4.0, e os símbolos declarados) para gerar o `app_update.dart`; monta o link da doc do kit na tag do `kit.ref` (`@@kit_docs@@`) |
 | Release | `lib/src/release.dart` | valida notas, monta o manifesto, assina e confere |
 | Comandos | `lib/src/commands/` | um arquivo por grupo (setup, release, doctor, keygen) |
 
 Regras de saída: `0` ok, `1` erro esperado (`ERRO:` no stderr, sem stack
-trace), `64` uso errado. A chave privada só entra por `UPDATE_SIGNING_KEY` e
-nunca é impressa.
+trace), `64` uso errado. A chave privada só entra por `UPDATE_SIGNING_KEY` (no ensaio local, também
+por `ship sign --key-file`) e nunca é impressa.
 
 ## 12. Tabela de valores
 

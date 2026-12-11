@@ -11,6 +11,7 @@ import '../release.dart';
 import '../templates/update_ui.dart';
 import '../templates/windows.dart' show issExtraFile;
 import '../templates/updater.dart';
+import '../updater_names.dart';
 import '../version.dart';
 import '../writer.dart';
 import 'base.dart';
@@ -204,7 +205,7 @@ class DoctorCommand extends ShipCommand {
       warning(
           'arquivo gerado editado à mão: $rel será substituído no próximo '
               '"$command"',
-          'leve o que é seu para ajustes.dart, criterios.dart, '
+          'leve o que é seu para settings.dart, criteria.dart, '
               'update_ui.dart, setup.extra.iss ou o '
               '$configFileName; veja a diferença com "git diff"');
     }
@@ -285,21 +286,48 @@ class DoctorCommand extends ShipCommand {
     // Só depois do "add updater" (o app_update.dart existe).
     final core = _read('${c.updaterDir}/app_update.dart');
     if (core != null) {
-      // Ajustes (ajustes.dart, desde a 0.3.0) ------------------------------
-      final ajustesPath = '${c.updaterDir}/ajustes.dart';
-      final newCore = core.contains("import 'ajustes.dart';");
-      final hasAjustes = _read(ajustesPath) != null;
+      // Ajustes e critérios (settings.dart e criteria.dart; até a 0.4.0,
+      // ajustes.dart e criterios.dart) -------------------------------------
+      final names = UpdaterNames.detect(path(c.updaterDir));
+      final settingsPath = '${c.updaterDir}/${names.settingsFile}';
+      // Desde a 0.3.0 os textos são uma função, no arquivo de ajustes.
+      final newCore = core.contains('appUpdateTexts(context)');
       if (!newCore) {
         warning(
             'app_update.dart de versão antiga do kit (textos dentro dele, '
-                'sem o ajustes.dart)',
+                'sem o ${names.settingsFile})',
             'ship add updater --dry-run, leve o que mudou no app_update.dart '
-                'para o ajustes.dart que ele cria e rode ship add updater');
-      } else if (!hasAjustes) {
-        error('$ajustesPath não existe (o app_update.dart importa ele)',
+                'para o ${names.settingsFile} que ele cria e rode ship add '
+                'updater');
+      } else if (_read(settingsPath) == null) {
+        error('$settingsPath não existe (o app_update.dart importa ele)',
             'ship add updater (cria o modelo)');
       } else {
-        ok('textos, aparelho e armazenamento em $ajustesPath');
+        ok('textos, aparelho e armazenamento em $settingsPath');
+      }
+      if (newCore) {
+        final expected = [
+          "import '${names.settingsFile}';",
+          "import '${names.criteriaFile}';",
+          'criteria: ${names.criteriaSymbol},',
+          'steps: ${names.stepsSymbol},',
+        ];
+        final missing = expected.where((e) => !core.contains(e)).toList();
+        if (missing.isNotEmpty) {
+          warning(
+              'app_update.dart não usa os nomes do projeto (falta '
+                  '${missing.join(' ')})',
+              'ship add updater (gera com os nomes que o projeto tem)');
+        }
+      }
+      if (names.usesLegacy) {
+        ok('nomes de até a 0.4.0 em uso (${names.settingsFile}, '
+            '${names.criteriaFile}, ${names.criteriaSymbol}, '
+            '${names.stepsSymbol}): funcionam; o padrão novo é '
+            '${UpdaterNames.english.settingsFile}, '
+            '${UpdaterNames.english.criteriaFile}, '
+            '${UpdaterNames.english.criteriaSymbol} e '
+            '${UpdaterNames.english.stepsSymbol}');
       }
       final oldUses = _oldTextsUses();
       if (oldUses.isNotEmpty) {
@@ -307,8 +335,8 @@ class DoctorCommand extends ShipCommand {
         final more = oldUses.length > 5 ? ' e mais ${oldUses.length - 5}' : '';
         final msg = 'appUpdateTexts.xxx em $shown$more: desde a 0.3.0 os '
             'textos são uma função';
-        const fix = 'troque por appUpdateTexts(context).xxx (importe o '
-            'ajustes.dart)';
+        final fix = 'troque por appUpdateTexts(context).xxx (importe o '
+            '${names.settingsFile})';
         // Com o app_update.dart novo isso não compila; com o antigo, ainda
         // compila, mas quebra no próximo "add updater".
         newCore ? error(msg, fix) : warning(msg, fix);
@@ -328,9 +356,31 @@ class DoctorCommand extends ShipCommand {
           warning(
               '$uiPath está no modo $mode, mas updater.ui é ${c.ui}',
               'ship add updater grava o exemplo do modo ${c.ui} ao lado; '
-                  'docs/13-interface-personalizada.md');
+                  '${kitDocsUrl(c.kitGit, c.kitRef)}/'
+                  '13-interface-personalizada.md');
         } else {
           ok('aparência da atualização: modo ${c.ui}');
+        }
+        // No custom a aparência é do projeto: o que ainda vem do kit pode
+        // mudar sozinho ao atualizar o kit.
+        if (mode == 'custom') {
+          final code = [
+            for (final line in ui.split('\n'))
+              if (!line.trimLeft().startsWith('//')) line
+          ].join('\n');
+          final uses = [
+            for (final MapEntry(:key, :value) in customKitLookUses.entries)
+              if (code.contains(key)) value
+          ];
+          if (uses.isNotEmpty) {
+            warning(
+                'modo custom com aparência que ainda vem do kit '
+                    '(${uses.join('; ')}): pode mudar ao atualizar o kit',
+                'use ícones, cores e pulsar do próprio $updateUiFile, como '
+                    'no modelo custom da 0.5.0 '
+                    '(${kitDocsUrl(c.kitGit, c.kitRef)}/'
+                    '13-interface-personalizada.md)');
+          }
         }
       }
       final dir = Directory(path(c.updaterDir));

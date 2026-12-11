@@ -51,7 +51,13 @@ class UpdateTexts {
   final String Function(int seconds) countdown;
   final String Function(int percent) downloadingPercent;
   final String Function(String version) whatsNewTitle;
+  /// Texto da versão no rodapé. Recebe a versão já no formato de
+  /// [formatVersion] (padrão `1.0.0+8`, o mesmo do modal).
   final String Function(String version) versionLabel;
+
+  /// Formato da versão, o mesmo no modal e no rodapé. `null` = versão+build
+  /// (ex.: `1.0.0+8`). Sem o build: `versionFormat: (v, _) => v`.
+  final String Function(String version, int build)? versionFormat;
 
   /// Uma etapa antes de instalar ([UpdateStep]) falhou.
   final String Function(String step) stepFailed;
@@ -105,6 +111,7 @@ class UpdateTexts {
     required this.downloadingPercent,
     required this.whatsNewTitle,
     required this.versionLabel,
+    this.versionFormat,
     required this.stepFailed,
     required this.lowBattery,
     required this.metered,
@@ -225,6 +232,8 @@ class UpdateTexts {
     String? subtitle,
     String? postponeExpiredSubtitle,
     String? whatsNewSubtitle,
+    String Function(String version)? versionLabel,
+    String Function(String version, int build)? versionFormat,
     String? Function(UpdateBlocker blocker)? custom,
   }) =>
       UpdateTexts(
@@ -266,7 +275,8 @@ class UpdateTexts {
         countdown: countdown,
         downloadingPercent: downloadingPercent,
         whatsNewTitle: whatsNewTitle,
-        versionLabel: versionLabel,
+        versionLabel: versionLabel ?? this.versionLabel,
+        versionFormat: versionFormat ?? this.versionFormat,
         stepFailed: stepFailed,
         lowBattery: lowBattery,
         metered: metered,
@@ -274,6 +284,10 @@ class UpdateTexts {
         releaseCheck: releaseCheck,
         custom: custom ?? this.custom,
       );
+
+  /// A versão no formato de [versionFormat] (padrão `1.0.0+8`).
+  String formatVersion(String version, int build) =>
+      versionFormat?.call(version, build) ?? '$version+$build';
 
   /// Texto de um motivo (do kit ou do app).
   String blockerMessage(UpdateBlocker b) {

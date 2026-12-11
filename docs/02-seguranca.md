@@ -117,6 +117,10 @@ alguém enfraquecer o workflow, o CI do kit falha.
   `${{ }}` dentro de `run`, que permitiria injeção de comando).
 - Permissões mínimas (`contents: read`).
 - O build distribuído nunca usa o modo de ensaio local (`UPDATE_REHEARSAL_URL`).
+  O `ship manifest --base-url` e o `UPDATE_REHEARSAL_VERSION` só aceitam
+  endereço local (`127.0.0.1`/`localhost`), e o `ship sign --key-file` é só
+  para a chave de teste do ensaio: no pipeline a chave entra apenas pelo
+  secret `UPDATE_SIGNING_KEY`.
 - O workflow gerado passa os secrets um a um (nunca `secrets: inherit`).
 
 ## Precauções do dia a dia

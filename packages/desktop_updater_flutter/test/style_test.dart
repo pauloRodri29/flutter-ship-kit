@@ -161,7 +161,7 @@ void main() {
         ),
         const UpdateFooter(),
       );
-      expect(styleOf(tester, t.versionLabel('1.0.0')), version);
+      expect(styleOf(tester, t.versionLabel('1.0.0+8')), version);
       expect(styleOf(tester, t.checkUpdate),
           link.copyWith(color: muted, decoration: TextDecoration.underline));
       expect(find.byIcon(Icons.sync), findsOneWidget);

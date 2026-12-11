@@ -6,13 +6,24 @@ O `ship add updater` gera, em `lib/app_update/`:
 |---|---|---|
 | `app_update.dart` | **gerado**: substituído a cada `add updater`, não edite | liga tudo: controlador, `startAppUpdate()`, `appUpdateBuilder` |
 | arquivo da gerência de estado | **gerado** | ponte para provider, getx, bloc ou mobx (seção 6) |
-| `criterios.dart` | **seu**: criado uma vez | critérios de aceite e etapas (seção 2) |
-| `ajustes.dart` | **seu**: criado uma vez | textos, dados do aparelho e armazenamento (seção 4) |
+| `criteria.dart` | **seu**: criado uma vez | critérios de aceite e etapas (seção 2) |
+| `settings.dart` | **seu**: criado uma vez | textos, dados do aparelho e armazenamento (seção 4) |
 | `update_ui.dart` | **seu**: criado uma vez | aparência (seção 5) |
 
 Tudo o que é do seu projeto fica nos três arquivos seus; o `app_update.dart`
 só lê deles. **O ship não edita seu `main.dart`**: ao final, imprime o
 trecho exato. Este guia explica cada parte.
+
+> **Nomes de arquivo e de código.** Desde a 0.5.0 o kit gera em inglês:
+> `settings.dart`, `criteria.dart`, `acceptanceCriteria`, `stages` e a marca
+> `// ship:new-criteria`; os comentários continuam em português. Projetos de
+> até a 0.4.0 têm `ajustes.dart`, `criterios.dart`, `criteriosDeAceite`,
+> `etapas` e `// ship:novos-criterios`, e continuam funcionando: o `add
+> updater` lê os nomes que o projeto tem (arquivo e símbolos declarados) e
+> gera o `app_update.dart` com eles. Para passar aos nomes novos, renomeie os
+> arquivos e os símbolos e rode `ship add updater`. Vale também para quem
+> renomeou à mão: o `doctor` avisa se o `app_update.dart` não usa os nomes do
+> projeto.
 
 ## 1. O mínimo (3 linhas)
 
@@ -43,24 +54,24 @@ builder: (context, child) => appUpdateBuilder(context, MeuBuilder(child: child))
 
 | Situação | Rodapé (`UpdateFooter`) | Modal |
 |---|---|---|
-| Sem versão nova | "Verificar atualização" (clicável) + "Versão X" | — |
+| Sem versão nova | "Verificar atualização" (clicável) + "Versão X+N" (ex.: "Versão 1.0.0+8"; formato em `versionFormat`, seção 4) | — |
 | Clicou em verificar | "Verificando..." → "Você está na versão mais recente" (4 s) ou "Não foi possível verificar" | abre se achar versão nova |
 | Versão nova (`normal`) | botão **"Atualização disponível" pulsando** | abre ao clicar no botão (ou sozinho com `auto_open: true`) |
 | Baixando | "Baixando 42%" | barra de progresso |
 | Baixada | "Pronta para instalar" | "Atualizar agora" |
 | Reabriu atualizado | — | **"Novidades da versão X"** com as notas, botão "Entendi" |
-| Rodando com `flutter run` | só "Versão X" | — (atualização desligada fora do build do pipeline) |
+| Rodando com `flutter run` | só "Versão X+N" | — (atualização desligada fora do build do pipeline) |
 
 ## 2. Critérios de aceite e etapas
 
 O que precisa estar certo para instalar (fila vazia, nada rodando, banco
 fechado...) e o que fazer antes de instalar e de fechar (backup, fechar o
-banco) é de cada projeto: fica em `lib/app_update/criterios.dart`, que o ship
+banco) é de cada projeto: fica em `lib/app_update/criteria.dart`, que o ship
 cria uma vez e não sobrescreve. Guia completo, com exemplos prontos:
 [12. Critérios de aceite](12-criterios-de-aceite.md).
 
 ```dart
-final criteriosDeAceite = <UpdateCriterion>[
+final acceptanceCriteria = <UpdateCriterion>[
   UpdateCriterion(
     id: 'nada_rodando',
     label: 'Nenhuma tarefa em andamento',
@@ -70,7 +81,7 @@ final criteriosDeAceite = <UpdateCriterion>[
   ),
 ];
 
-final etapas = UpdateSteps(
+final stages = UpdateSteps(
   beforeInstall: [UpdateStep('Backup dos dados', () => banco.backup())],
   beforeExit: [UpdateStep('Fechar banco local', () => banco.close())],
 );
@@ -93,20 +104,20 @@ appUpdate.notify(CheckTrigger.taskFinished);   // ou taskPaused, login
 
 ```dart
 if (appUpdate.blocksNewWork) {
-  mostrarAviso(appUpdateTexts(context).newWorkBlocked);   // de ajustes.dart
+  mostrarAviso(appUpdateTexts(context).newWorkBlocked);   // de settings.dart
   appUpdate.openModal();
   return;
 }
 ```
 
-## 4. Textos, aparelho e armazenamento (`ajustes.dart`)
+## 4. Textos, aparelho e armazenamento (`settings.dart`)
 
-`lib/app_update/ajustes.dart` é **seu**: o ship cria uma vez, com o modelo
+`lib/app_update/settings.dart` é **seu**: o ship cria uma vez, com o modelo
 abaixo, e nunca mais toca (nem com `--force`). O `app_update.dart` gerado
 lê os três símbolos dele; mantenha os nomes e os tipos.
 
 ```dart
-// ajustes.dart, como o ship cria
+// settings.dart, como o ship cria
 UpdateTexts appUpdateTexts(BuildContext context) =>
     UpdateTexts.pt(appName: 'Meu App');
 
@@ -125,7 +136,7 @@ UpdateStorage? appUpdateStorage() => null;
 
 `UpdateTexts.pt(appName: ...)` e `UpdateTexts.en(...)` vêm prontos. Os
 textos são uma **função do `context`**: fora do modal, como na seção 3, use
-`appUpdateTexts(context).xxx` (importe o `ajustes.dart`).
+`appUpdateTexts(context).xxx` (importe o `settings.dart`).
 
 Trocar um texto do kit:
 
@@ -154,6 +165,19 @@ UpdateTexts appUpdateTexts(BuildContext context) =>
         ? UpdateTexts.pt(appName: 'Meu App')
         : UpdateTexts.en(appName: 'My App');
 ```
+
+**Formato da versão.** O modal e o rodapé mostram a versão no mesmo formato,
+`versão+build` (ex.: `1.0.0+8`). Para trocar nos dois de uma vez:
+
+```dart
+UpdateTexts.pt(appName: 'Meu App').copyWith(
+  versionFormat: (version, build) => version,         // sem o build
+  // versionLabel: (v) => 'v$v',                       // texto do rodapé
+);
+```
+
+O `versionLabel` recebe a versão já formatada. Quem desenha o rodapé
+(`custom`) também tem `version` e `build` separados no `UpdateFooterView`.
 
 Para todos os campos, veja `UpdateTexts` em
 `packages/desktop_updater_flutter/lib/src/texts.dart` (cada um com o texto pt/en).
@@ -186,7 +210,7 @@ UpdateStorage? appUpdateStorage() => MeuStorageNoHive(box: 'atualizacao');
 Na 0.2.0 os textos ficavam no `app_update.dart`, numa variável
 `appUpdateTexts`. Ao atualizar o kit e rodar `add updater`:
 
-- o `ajustes.dart` é criado com o modelo; leve para ele o que você tinha
+- o `settings.dart` é criado com o modelo; leve para ele o que você tinha
   mudado no `app_update.dart` (o aviso do `add` e o `git diff` mostram);
 - `appUpdateTexts.xxx` no código do app não compila mais: troque por
   `appUpdateTexts(context).xxx`.
@@ -255,7 +279,7 @@ o desenho na instância, que vence o do `UpdateOverlay`:
 
 **Mudar de nível depois:** troque `updater.ui` e rode `ship add updater`.
 O seu `update_ui.dart` não é tocado. O modelo novo é gravado ao lado
-(`update_ui_<modo>_exemplo.dart`) para você copiar o que quiser.
+(`update_ui_<modo>_example.dart`) para você copiar o que quiser.
 
 Áreas de toque têm 48 px (tablet) e o modal rola em telas pequenas.
 

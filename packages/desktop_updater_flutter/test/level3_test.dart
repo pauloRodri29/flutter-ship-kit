@@ -190,7 +190,7 @@ void main() {
       );
       expect(find.text('>> '), findsOneWidget);
       expect(find.byKey(const ValueKey('update-footer-check')), findsOneWidget);
-      expect(find.text(t.versionLabel('1.0.0')), findsOneWidget);
+      expect(find.text(t.versionLabel('1.0.0+8')), findsOneWidget);
     });
   });
 

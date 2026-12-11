@@ -147,12 +147,13 @@ class UpdateModalView {
           ? null
           : UpdateVersionView(
               label: t.currentVersion,
-              value: '${c.installedVersion}+${c.installedBuild}'),
+              value: t.formatVersion(c.installedVersion, c.installedBuild)),
       next: candidate == null
           ? null
           : UpdateVersionView(
               label: t.newVersion,
-              value: '${candidate.version}+${candidate.manifest.build}'),
+              value: t.formatVersion(
+                  '${candidate.version}', candidate.manifest.build)),
       releaseNotes: candidate == null
           ? null
           : UpdateReleaseNotesView.from(candidate.manifest, t),
@@ -481,26 +482,38 @@ class UpdateAcknowledgeView {
 /// Tudo o que o rodapé mostra.
 @immutable
 class UpdateFooterView {
-  /// `texts.versionLabel(installedVersion)`.
+  /// `texts.versionLabel(texts.formatVersion(version, build))`: o mesmo
+  /// formato de versão do modal.
   final String versionText;
+
+  /// Versão e build instalados, para quem monta o próprio texto.
+  final String version;
+  final int build;
   final UpdateFooterAction action;
 
-  const UpdateFooterView({required this.versionText, required this.action});
+  const UpdateFooterView({
+    required this.versionText,
+    this.version = '',
+    this.build = 0,
+    required this.action,
+  });
 
   factory UpdateFooterView.from(UpdateController c, UpdateTexts t) {
-    final versionText = t.versionLabel(c.installedVersion);
-    if (!c.enabled) {
-      return UpdateFooterView(
-          versionText: versionText, action: const UpdateFooterHidden());
-    }
+    UpdateFooterView view(UpdateFooterAction action) => UpdateFooterView(
+          versionText: t.versionLabel(
+              t.formatVersion(c.installedVersion, c.installedBuild)),
+          version: c.installedVersion,
+          build: c.installedBuild,
+          action: action,
+        );
+    if (!c.enabled) return view(const UpdateFooterHidden());
     if (c.hasUpdate) {
       final state = c.state;
       final percent = state is UpdateDownloading
           ? (state.progress.fraction * 100).floor()
           : null;
-      return UpdateFooterView(
-        versionText: versionText,
-        action: UpdateFooterAvailable(
+      return view(
+        UpdateFooterAvailable(
           label: switch (state) {
             UpdateDownloading() => t.downloadingPercent(percent!),
             UpdateReady() => t.readyToInstall,
@@ -513,9 +526,8 @@ class UpdateFooterView {
       );
     }
     final check = c.manualCheck;
-    return UpdateFooterView(
-      versionText: versionText,
-      action: UpdateFooterManualCheck(
+    return view(
+      UpdateFooterManualCheck(
         check: check,
         text: switch (check) {
           ManualCheck.idle => t.checkUpdate,
