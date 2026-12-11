@@ -82,16 +82,20 @@ class FakeController implements UpdateController {
   }
 }
 
+/// [history] vai no `history` do manifesto. A versão instalada do
+/// [FakeController] é 1.0.0: use versões entre 1.0.0 e 1.1.0 (todas puladas).
 UpdateCandidate fakeCandidate(
     {List<String> notes = const ['Nota 1'],
-    List<Map<String, String>> warnings = const []}) {
+    List<Map<String, String>> warnings = const [],
+    String urgency = 'normal',
+    List<Map<String, Object>> history = const []}) {
   final manifest = UpdateManifest.parse(utf8.encode(jsonEncode({
     'schema': 1,
     'app_id': 'com.example.demo',
     'channel': 'stable',
     'version': '1.1.0',
     'build': 9,
-    'urgency': 'normal',
+    'urgency': urgency,
     'min_supported_version': null,
     'published_at': '2026-12-08T12:00:00.000Z',
     'installers': {
@@ -103,12 +107,14 @@ UpdateCandidate fakeCandidate(
     },
     'notes': notes,
     'warnings': warnings,
+    if (history.isNotEmpty) 'history': history,
   })));
   return UpdateCandidate(
     manifest: manifest,
     architecture: 'x64',
     installer: manifest.installers['x64']!,
     belowMinimum: false,
+    skipped: manifest.history,
   );
 }
 

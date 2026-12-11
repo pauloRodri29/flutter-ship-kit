@@ -16,9 +16,14 @@
 ///     "x64": { "url": "https://...", "size": 17045574, "sha256": "..." }
 ///   },
 ///   "notes": ["..."],
-///   "warnings": [{ "level": "info", "text": "..." }]
+///   "warnings": [{ "level": "info", "text": "..." }],
+///   "history": [
+///     { "version": "1.0.0", "urgency": "normal", "notes": ["..."], "warnings": [] }
+///   ]
 /// }
 /// ```
+/// `history` (opcional, só exibição): versões anteriores do canal, da mais
+/// nova para a mais antiga, vindas do release-notes/ (ver [buildHistory]).
 /// A assinatura (version.json.sig) é Ed25519, em base64, sobre os BYTES
 /// exatos do version.json. O app verifica antes de fazer o parse.
 library;
@@ -103,6 +108,68 @@ List<String> validateNotes(Map<String, dynamic> notes, Version version) {
   return errors;
 }
 
+/// Quantas versões anteriores vão no `history` quando o ship.yaml não diz.
+const int defaultNotesHistory = 10;
+
+/// Teto do version.json com histórico. O app recusa acima de 256 KB
+/// (`ManifestFetcher.maxBytes`); a folga cobre notas grandes da versão nova.
+const int historyMaxManifestBytes = 192 * 1024;
+
+/// Histórico montado para o manifesto e os avisos para mostrar no terminal.
+class NotesHistory {
+  /// Da versão mais nova para a mais antiga: `{version, urgency, notes,
+  /// warnings}`.
+  final List<Map<String, dynamic>> entries;
+  final List<String> warnings;
+  const NotesHistory(this.entries, this.warnings);
+}
+
+/// Monta o `history`: versões anteriores a [version], da mais nova para a
+/// mais antiga, até [limit] entradas válidas.
+///
+/// [notes]: versão → conteúdo do release-notes/X.Y.Z.json (`null` quando o
+/// JSON não pôde ser lido). [published]: versões que têm tag `vX.Y.Z` (só
+/// elas foram lançadas); `null` quando não há tags e todas as notas contam.
+///
+/// O histórico é só exibição: nota antiga inválida fica de fora com aviso e
+/// nunca impede a release.
+NotesHistory buildHistory({
+  required Version version,
+  required Map<Version, Object?> notes,
+  Set<Version>? published,
+  int limit = defaultNotesHistory,
+  String notesDir = 'release-notes',
+}) {
+  final entries = <Map<String, dynamic>>[];
+  final warnings = <String>[];
+  if (limit <= 0) return NotesHistory(entries, warnings);
+
+  final previous = notes.keys
+      .where((v) => v < version && (published?.contains(v) ?? true))
+      .toList()
+    ..sort((a, b) => b.compareTo(a));
+  for (final v in previous) {
+    if (entries.length >= limit) break;
+    final file = '$notesDir/$v.json';
+    final content = notes[v];
+    final errors = content is Map<String, dynamic>
+        ? validateNotes(content, v)
+        : const ['JSON ilegível'];
+    if (errors.isNotEmpty) {
+      warnings.add('$file fora do histórico: ${errors.join('; ')}');
+      continue;
+    }
+    final n = content as Map<String, dynamic>;
+    entries.add({
+      'version': '$v',
+      'urgency': n['urgency'],
+      'notes': n['notes'],
+      'warnings': n['warnings'] ?? const [],
+    });
+  }
+  return NotesHistory(entries, warnings);
+}
+
 /// Monta o manifesto. [installers]: arquitetura → {url, size, sha256}.
 Map<String, dynamic> buildManifest({
   required String appId,
@@ -112,6 +179,9 @@ Map<String, dynamic> buildManifest({
   required Map<String, dynamic> notes,
   required Map<String, Map<String, dynamic>> installers,
   DateTime? publishedAt,
+  bool allowLoopbackHttp = false,
+  List<Map<String, dynamic>> history = const [],
+  void Function(String warning)? onWarning,
 }) {
   final errors = validateNotes(notes, version);
   if (errors.isNotEmpty) throw ReleaseException(errors.join('\n'));
@@ -122,8 +192,13 @@ Map<String, dynamic> buildManifest({
       throw ReleaseException('arquitetura desconhecida: $arch');
     }
     final url = inst['url'];
-    if (url is! String || !url.startsWith('https://')) {
-      throw ReleaseException('$arch: url precisa ser https');
+    final ok = url is String &&
+        (url.startsWith('https://') ||
+            (allowLoopbackHttp && isLoopbackHttpUrl(url)));
+    if (!ok) {
+      throw ReleaseException(allowLoopbackHttp
+          ? '$arch: url precisa ser https ou http local (127.0.0.1/localhost)'
+          : '$arch: url precisa ser https');
     }
     if (inst['size'] is! int || (inst['size'] as int) <= 0) {
       throw ReleaseException('$arch: size inválido');
@@ -134,7 +209,7 @@ Map<String, dynamic> buildManifest({
     }
   }
 
-  return {
+  final manifest = <String, dynamic>{
     'schema': manifestSchema,
     'app_id': appId,
     'channel': channel,
@@ -147,7 +222,52 @@ Map<String, dynamic> buildManifest({
     'installers': installers,
     'notes': notes['notes'],
     'warnings': notes['warnings'] ?? const [],
+    // Campo opcional: sem histórico o manifesto fica igual ao da 0.4.0.
+    if (history.isNotEmpty) 'history': [...history],
   };
+
+  // O app recusa manifesto grande: corta as versões mais antigas.
+  final kept = manifest['history'] as List<Map<String, dynamic>>?;
+  var cut = 0;
+  while (kept != null &&
+      kept.isNotEmpty &&
+      encodeManifest(manifest).length > historyMaxManifestBytes) {
+    kept.removeLast();
+    cut++;
+  }
+  if (kept != null && kept.isEmpty) manifest.remove('history');
+  if (cut > 0) {
+    onWarning?.call('histórico cortado em $cut versão(ões) mais antiga(s): o '
+        'version.json passaria de ${historyMaxManifestBytes ~/ 1024} KB');
+  }
+  return manifest;
+}
+
+/// `http://127.0.0.1[:porta]/...` ou `http://localhost[:porta]/...`, a mesma
+/// regra do app para o ensaio (`UPDATE_REHEARSAL_URL`).
+bool isLoopbackHttpUrl(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.scheme == 'http' &&
+      (uri.host == '127.0.0.1' || uri.host == 'localhost') &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment;
+}
+
+/// A chave privada (seed base64) de um arquivo: só a chave, ou o `.txt` do
+/// `ship keygen` (a linha depois de "PRIVADA"). `null` se não achar.
+String? privateKeyFromFile(String content) {
+  final lines = content
+      .split(RegExp(r'\r?\n'))
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
+  if (lines.length == 1) return lines.single;
+  for (var i = 0; i < lines.length - 1; i++) {
+    if (lines[i].startsWith('PRIVADA')) return lines[i + 1];
+  }
+  return null;
 }
 
 /// Bytes que vão para o version.json (e que são assinados).

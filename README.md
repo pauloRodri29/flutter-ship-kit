@@ -37,16 +37,16 @@ Pré-requisitos e detalhes: [docs/01-instalacao.md](docs/01-instalacao.md).
 
 ```powershell
 # 1. Instalar o CLI (uma vez por máquina)
-dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.4.0
+dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.5.0
 
 # 2. Na raiz do projeto Flutter (com a pasta windows/)
 ship init                 # cria o ship.yaml (pergunta o que não detectar)
 ship add release          # kit no pubspec (git, tag do kit.ref), instalador (+ installer/setup.extra.iss, seus extras),
                           # script de build, notas, chaves (o workflow sai no 2º add release)
 ship add updater          # integração no app (gerência de estado do ship.yaml)
-                          # + lib/app_update/criterios.dart (seus critérios de aceite)
+                          # + lib/app_update/criteria.dart (seus critérios de aceite)
                           # + lib/app_update/update_ui.dart (sua aparência)
-                          # + lib/app_update/ajustes.dart (seus textos, aparelho, armazenamento)
+                          # + lib/app_update/settings.dart (seus textos, aparelho, armazenamento)
 flutter pub get
 dart run ship:ship add release  # de novo: workflow preso ao commit do kit no pubspec.lock
 dart run ship:ship keygen # par de chaves: pública no projeto, privada no secret

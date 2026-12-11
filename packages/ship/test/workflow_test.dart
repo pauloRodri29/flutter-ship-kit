@@ -22,6 +22,7 @@ void main() {
     'kit_ref': 'v0.3.0',
     'flutter_version': '3.41.4',
     'default_branch': 'main',
+    'kit_docs': 'https://github.com/dono/flutter-ship-kit/blob/v0.3.0/docs',
   });
   final caller = loadYaml(callerText) as YamlMap;
   final jobs = reusable['jobs'] as YamlMap;

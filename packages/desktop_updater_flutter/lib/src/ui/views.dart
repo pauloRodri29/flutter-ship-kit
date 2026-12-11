@@ -147,15 +147,17 @@ class UpdateModalView {
           ? null
           : UpdateVersionView(
               label: t.currentVersion,
-              value: '${c.installedVersion}+${c.installedBuild}'),
+              value: t.formatVersion(c.installedVersion, c.installedBuild)),
       next: candidate == null
           ? null
           : UpdateVersionView(
               label: t.newVersion,
-              value: '${candidate.version}+${candidate.manifest.build}'),
+              value: t.formatVersion(
+                  '${candidate.version}', candidate.manifest.build)),
       releaseNotes: candidate == null
           ? null
-          : UpdateReleaseNotesView.from(candidate.manifest, t),
+          : UpdateReleaseNotesView.fromCandidate(candidate, t,
+              installedVersion: c.installedVersion),
       status: UpdateStatusView.from(c, t),
       checklist: state is HasBlockers && state.blockers.isNotEmpty
           ? UpdateChecklistView.from(c, t, state.blockers)
@@ -211,11 +213,14 @@ class UpdateModalView {
   }
 }
 
-/// Notas e avisos da versão nova.
+/// Notas e avisos da versão nova e, quando o usuário pulou versões, das
+/// anteriores (só exibição: o que se instala é sempre a versão nova).
 @immutable
 class UpdateReleaseNotesView {
   /// `texts.releaseNotes`.
   final String title;
+
+  /// Notas da versão nova (o mesmo que `versions.first.notes`).
   final List<String> notes;
 
   /// Mostrado quando [notes] está vazia (`texts.noReleaseNotes`).
@@ -224,8 +229,23 @@ class UpdateReleaseNotesView {
   /// `texts.warnings`.
   final String warningsTitle;
 
-  /// Tom e ícone já resolvidos pelo nível do aviso.
+  /// Avisos da versão nova. Tom e ícone já resolvidos pelo nível do aviso.
   final List<UpdateLineView> warnings;
+
+  /// A versão nova primeiro, depois as puladas, da mais nova para a mais
+  /// antiga. Sempre tem pelo menos a nova. Use para montar o histórico do
+  /// seu jeito (lista, card expansível, outro modal...).
+  final List<UpdateVersionNotesView> versions;
+
+  /// `texts.previousVersionsTitle(n)`; `null` sem versões puladas.
+  final String? previousTitle;
+
+  /// `texts.changesSince(instalada)`; `null` sem versões puladas.
+  final String? changesSince;
+
+  /// Por que a urgência é maior que a da versão nova ("Inclui uma correção
+  /// crítica da versão 1.1.0"); `null` quando vale a da versão nova.
+  final UpdateLineView? urgencyNotice;
 
   const UpdateReleaseNotesView({
     required this.title,
@@ -233,29 +253,141 @@ class UpdateReleaseNotesView {
     required this.emptyText,
     required this.warningsTitle,
     required this.warnings,
+    this.versions = const [],
+    this.previousTitle,
+    this.changesSince,
+    this.urgencyNotice,
   });
 
-  factory UpdateReleaseNotesView.from(UpdateManifest m, UpdateTexts t) =>
-      UpdateReleaseNotesView(
-        title: t.releaseNotes,
-        notes: List.unmodifiable(m.notes),
-        emptyText: t.noReleaseNotes,
-        warningsTitle: t.warnings,
-        warnings: List.unmodifiable([
-          for (final w in m.warnings)
-            UpdateLineView(
-              text: w.text,
-              tone: w.level == WarningLevel.info
-                  ? UpdateTone.info
-                  : UpdateTone.warning,
-              icon: switch (w.level) {
-                WarningLevel.info => UpdateIconKind.info,
-                WarningLevel.actionRequired => UpdateIconKind.warning,
-                WarningLevel.check => UpdateIconKind.check,
-              },
+  /// As versões puladas (sem a nova).
+  Iterable<UpdateVersionNotesView> get previous => versions.skip(1);
+
+  /// Notas de [m]. Com [skipped] (de `UpdateCandidate.skipped`), monta
+  /// também o histórico; [installedVersion] entra no [changesSince].
+  factory UpdateReleaseNotesView.from(
+    UpdateManifest m,
+    UpdateTexts t, {
+    List<ReleaseHistoryEntry> skipped = const [],
+    ReleaseHistoryEntry? urgencyRaisedBy,
+    String? installedVersion,
+  }) {
+    final latest = UpdateVersionNotesView(
+      version: '${m.version}',
+      title: t.versionNotesTitle('${m.version}'),
+      notes: List.unmodifiable(m.notes),
+      warnings: List.unmodifiable(m.warnings.map(_warningLine)),
+      urgency: m.urgency,
+      urgencyLabel: t.urgencyLabel(m.urgency),
+      tone: _urgencyTone(m.urgency),
+      isNew: true,
+    );
+    final raised = urgencyRaisedBy;
+    return UpdateReleaseNotesView(
+      title: t.releaseNotes,
+      notes: latest.notes,
+      emptyText: t.noReleaseNotes,
+      warningsTitle: t.warnings,
+      warnings: latest.warnings,
+      versions: List.unmodifiable([
+        latest,
+        for (final e in skipped)
+          UpdateVersionNotesView(
+            version: '${e.version}',
+            title: t.versionNotesTitle('${e.version}'),
+            notes: List.unmodifiable(e.notes),
+            warnings: List.unmodifiable(
+                e.warnings.map((w) => _warningLine(w, readOnly: true))),
+            urgency: e.urgency,
+            urgencyLabel: t.urgencyLabel(e.urgency),
+            tone: _urgencyTone(e.urgency),
+            isNew: false,
+          ),
+      ]),
+      previousTitle:
+          skipped.isEmpty ? null : t.previousVersionsTitle(skipped.length),
+      changesSince: skipped.isEmpty || installedVersion == null
+          ? null
+          : t.changesSince(installedVersion),
+      urgencyNotice: raised == null
+          ? null
+          : UpdateLineView(
+              text: t.urgencyRaisedBy(raised.urgency, '${raised.version}'),
+              tone: _urgencyTone(raised.urgency),
+              icon: UpdateIconKind.warning,
             ),
-        ]),
+    );
+  }
+
+  /// Notas da versão do [candidate], com as versões puladas.
+  factory UpdateReleaseNotesView.fromCandidate(
+          UpdateCandidate candidate, UpdateTexts t,
+          {String? installedVersion}) =>
+      UpdateReleaseNotesView.from(
+        candidate.manifest,
+        t,
+        skipped: candidate.skipped,
+        urgencyRaisedBy: candidate.urgencyRaisedBy,
+        installedVersion: installedVersion,
       );
+
+  /// Nas versões puladas o aviso é só leitura: `check` vira `warning`
+  /// (quem pede "Estou ciente" é só a versão nova).
+  static UpdateLineView _warningLine(ReleaseWarning w,
+          {bool readOnly = false}) =>
+      UpdateLineView(
+        text: w.text,
+        tone:
+            w.level == WarningLevel.info ? UpdateTone.info : UpdateTone.warning,
+        icon: switch (w.level) {
+          WarningLevel.info => UpdateIconKind.info,
+          WarningLevel.actionRequired => UpdateIconKind.warning,
+          WarningLevel.check =>
+            readOnly ? UpdateIconKind.warning : UpdateIconKind.check,
+        },
+      );
+
+  static UpdateTone _urgencyTone(UpdateUrgency u) => switch (u) {
+        UpdateUrgency.critical => UpdateTone.danger,
+        UpdateUrgency.urgent => UpdateTone.warning,
+        UpdateUrgency.normal => UpdateTone.neutral,
+      };
+}
+
+/// Uma versão nas notas: a nova (a que será instalada) ou uma pulada.
+@immutable
+class UpdateVersionNotesView {
+  /// `X.Y.Z`.
+  final String version;
+
+  /// `texts.versionNotesTitle(version)`.
+  final String title;
+  final List<String> notes;
+
+  /// Nas versões puladas é só leitura: `check` aparece como `warning`.
+  final List<UpdateLineView> warnings;
+
+  /// `null` no "Novidades" (o que fica salvo são só as notas).
+  final UpdateUrgency? urgency;
+
+  /// `texts.urgencyLabel(urgency)`; `null` em `normal`.
+  final String? urgencyLabel;
+
+  /// `critical` → danger, `urgent` → warning, `normal` → neutral.
+  final UpdateTone tone;
+
+  /// É a versão que será (ou foi) instalada: a primeira da lista.
+  final bool isNew;
+
+  const UpdateVersionNotesView({
+    required this.version,
+    required this.title,
+    required this.notes,
+    this.warnings = const [],
+    this.urgency,
+    this.urgencyLabel,
+    this.tone = UpdateTone.neutral,
+    required this.isNew,
+  });
 }
 
 /// Status do modal. Selado: faça um `switch` exaustivo, sem caso genérico,
@@ -481,26 +613,38 @@ class UpdateAcknowledgeView {
 /// Tudo o que o rodapé mostra.
 @immutable
 class UpdateFooterView {
-  /// `texts.versionLabel(installedVersion)`.
+  /// `texts.versionLabel(texts.formatVersion(version, build))`: o mesmo
+  /// formato de versão do modal.
   final String versionText;
+
+  /// Versão e build instalados, para quem monta o próprio texto.
+  final String version;
+  final int build;
   final UpdateFooterAction action;
 
-  const UpdateFooterView({required this.versionText, required this.action});
+  const UpdateFooterView({
+    required this.versionText,
+    this.version = '',
+    this.build = 0,
+    required this.action,
+  });
 
   factory UpdateFooterView.from(UpdateController c, UpdateTexts t) {
-    final versionText = t.versionLabel(c.installedVersion);
-    if (!c.enabled) {
-      return UpdateFooterView(
-          versionText: versionText, action: const UpdateFooterHidden());
-    }
+    UpdateFooterView view(UpdateFooterAction action) => UpdateFooterView(
+          versionText: t.versionLabel(
+              t.formatVersion(c.installedVersion, c.installedBuild)),
+          version: c.installedVersion,
+          build: c.installedBuild,
+          action: action,
+        );
+    if (!c.enabled) return view(const UpdateFooterHidden());
     if (c.hasUpdate) {
       final state = c.state;
       final percent = state is UpdateDownloading
           ? (state.progress.fraction * 100).floor()
           : null;
-      return UpdateFooterView(
-        versionText: versionText,
-        action: UpdateFooterAvailable(
+      return view(
+        UpdateFooterAvailable(
           label: switch (state) {
             UpdateDownloading() => t.downloadingPercent(percent!),
             UpdateReady() => t.readyToInstall,
@@ -513,9 +657,8 @@ class UpdateFooterView {
       );
     }
     final check = c.manualCheck;
-    return UpdateFooterView(
-      versionText: versionText,
-      action: UpdateFooterManualCheck(
+    return view(
+      UpdateFooterManualCheck(
         check: check,
         text: switch (check) {
           ManualCheck.idle => t.checkUpdate,
@@ -596,7 +739,19 @@ class WhatsNewView {
   final String title;
   final String subtitle;
   final String version;
+
+  /// Notas da versão instalada (o mesmo que `versions.first.notes`).
   final List<String> notes;
+
+  /// A versão instalada primeiro, depois as que foram puladas para chegar
+  /// nela, da mais nova para a mais antiga.
+  final List<UpdateVersionNotesView> versions;
+
+  /// `texts.previousVersionsTitle(n)`; `null` sem versões puladas.
+  final String? previousTitle;
+
+  /// `texts.changesSince(anterior)`; `null` sem versões puladas.
+  final String? changesSince;
 
   /// `texts.gotIt`.
   final UpdateAction close;
@@ -606,15 +761,43 @@ class WhatsNewView {
     required this.subtitle,
     required this.version,
     required this.notes,
+    this.versions = const [],
+    this.previousTitle,
+    this.changesSince,
     required this.close,
   });
 
-  factory WhatsNewView.from(WhatsNew w, UpdateTexts t, VoidCallback onClose) =>
-      WhatsNewView(
-        title: t.whatsNewTitle(w.version),
-        subtitle: t.whatsNewSubtitle,
-        version: w.version,
-        notes: List.unmodifiable(w.notes),
-        close: UpdateAction(label: t.gotIt, onTap: onClose),
-      );
+  /// As versões puladas (sem a instalada).
+  Iterable<UpdateVersionNotesView> get previous => versions.skip(1);
+
+  factory WhatsNewView.from(WhatsNew w, UpdateTexts t, VoidCallback onClose) {
+    final previous = w.previousVersion;
+    return WhatsNewView(
+      title: t.whatsNewTitle(w.version),
+      subtitle: t.whatsNewSubtitle,
+      version: w.version,
+      notes: List.unmodifiable(w.notes),
+      versions: List.unmodifiable([
+        UpdateVersionNotesView(
+          version: w.version,
+          title: t.versionNotesTitle(w.version),
+          notes: List.unmodifiable(w.notes),
+          isNew: true,
+        ),
+        for (final e in w.history)
+          UpdateVersionNotesView(
+            version: e.version,
+            title: t.versionNotesTitle(e.version),
+            notes: List.unmodifiable(e.notes),
+            isNew: false,
+          ),
+      ]),
+      previousTitle:
+          w.history.isEmpty ? null : t.previousVersionsTitle(w.history.length),
+      changesSince: w.history.isEmpty || previous == null
+          ? null
+          : t.changesSince(previous),
+      close: UpdateAction(label: t.gotIt, onTap: onClose),
+    );
+  }
 }

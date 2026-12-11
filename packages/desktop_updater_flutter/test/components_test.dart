@@ -220,7 +220,7 @@ void main() {
         ),
         const UpdateFooter(),
       );
-      expect(find.text('[${t.versionLabel('1.0.0')}]'), findsOneWidget);
+      expect(find.text('[${t.versionLabel('1.0.0+8')}]'), findsOneWidget);
       await tester.tap(find.text('-> ${t.checkUpdate}'));
       expect(c.calls, ['check']);
       // As Keys ficam no padrão, que foi substituído.
@@ -235,7 +235,7 @@ void main() {
         UpdateComponents(footerVersion: (context, text, _) => Text('[$text]')),
         const UpdateFooter(),
       );
-      expect(find.text('[${t.versionLabel('1.0.0')}]'), findsOneWidget);
+      expect(find.text('[${t.versionLabel('1.0.0+8')}]'), findsOneWidget);
     });
 
     testWidgets('botão de atualização próprio com UpdatePulse', (tester) async {

@@ -49,7 +49,7 @@ O ship cria `lib/app_update/update_ui.dart` com o modelo do nível:
 |---|---|---|
 | `default` | `appUpdateStyle(context)` com todos os tokens, comentados | `style:` |
 | `components` | o estilo + `appUpdateComponents` com cada peça em exemplo comentado | `style:`, `components:` |
-| `custom` | o estilo + `buildUpdateModal`, `buildWhatsNew` e `buildUpdateFooter` completos, reproduzindo o padrão, com marcas `// TROQUE:` | `style:`, `modalBuilder:`, `whatsNewBuilder:`, `footerBuilder:` |
+| `custom` | `appUpdateStyle` só com a `barrier` + `buildUpdateModal`, `buildWhatsNew` e `buildUpdateFooter` completos, com a aparência toda no arquivo (cores e textos do `Theme`, ícones, tons, medidas e pulsar próprios), reproduzindo o padrão, com marcas `// TROQUE:` ([seção 5](#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) | `style:`, `modalBuilder:`, `whatsNewBuilder:`, `footerBuilder:` |
 
 O `update_ui.dart` é **seu**: o ship cria uma vez e nunca sobrescreve. A
 primeira linha (`// ship:ui=<modo>`) diz o modo. O
@@ -58,11 +58,14 @@ primeira linha (`// ship:ui=<modo>`) diz o modo. O
 O `appUpdateStyle` recebe o `context` do `MaterialApp.builder`, então
 enxerga o tema do app (inclusive uma `ThemeExtension` sua).
 
+No modelo, os nomes no código são em inglês e os comentários em português.
+Os comentários apontam para esta doc no GitHub, na tag do `kit.ref`.
+
 ### Mudar de nível depois
 
 1. Troque `updater.ui` e rode `dart run ship:ship add updater`.
 2. O seu `update_ui.dart` **não** é tocado. O modelo novo é gravado ao lado,
-   em `update_ui_<modo>_exemplo.dart`, e o aviso lista o que o
+   em `update_ui_<modo>_example.dart`, e o aviso lista o que o
    `update_ui.dart` precisa ter para o `app_update.dart` do modo novo
    compilar.
 3. Copie do exemplo o que quiser, troque a primeira linha para
@@ -71,7 +74,7 @@ enxerga o tema do app (inclusive uma `ThemeExtension` sua).
 
 O `app_update.dart` é **gerado**: o `add updater` o substitui sempre, já com
 os argumentos do modo novo. Não o edite: o que é seu fica em
-`update_ui.dart`, `criterios.dart` e `ajustes.dart` (textos, aparelho e
+`update_ui.dart`, `criteria.dart` e `settings.dart` (textos, aparelho e
 armazenamento).
 
 ## 3. Nível 1: tokens
@@ -121,7 +124,7 @@ UpdateStyle appUpdateStyle(BuildContext context) {
 | `versionValueStyle` | `titleMedium` | número das versões |
 | `countdownStyle` | `titleSmall` + `warning` | contagem regressiva |
 | `buttonTextStyle` | `labelLarge` | texto dos botões do modal (a cor vem do botão) |
-| `footerVersionStyle` | `bodySmall` + `muted` | "Versão X" no rodapé |
+| `footerVersionStyle` | `bodySmall` + `muted` | "Versão X+N" no rodapé |
 | `footerButtonStyle` | `labelLarge` negrito + `onAccent` | botão "Atualização disponível" |
 | `footerLinkStyle` | `bodySmall` | "Verificar atualização" e o resultado (a cor vem do tom) |
 
@@ -191,7 +194,7 @@ final appUpdateComponents = UpdateComponents(
 | `restartNotice` | `String` | "O app vai reiniciar..." |
 | `actions` | `(UpdateAction?, UpdateAction?)` | os botões do modal (principal, secundário) |
 | `whatsNewHeader` | `WhatsNewView` | ícone, título e subtítulo do "Novidades" |
-| `footerVersion` | `String` | "Versão X" no rodapé (também com a atualização desligada) |
+| `footerVersion` | `String` | "Versão X+N" no rodapé (também com a atualização desligada; formato em `UpdateTexts.versionFormat`) |
 | `footerUpdateButton` | `UpdateFooterAvailable` | botão "Atualização disponível" |
 | `footerManualCheck` | `UpdateFooterManualCheck` | "Verificar atualização" e o resultado |
 
@@ -287,6 +290,36 @@ classes seladas: trate cada caso, sem `_ =>` nem `default`. Se uma versão
 nova do kit acrescentar um caso, o compilador aponta o que falta tratar (o
 `CHANGELOG.md` diz qual).
 
+### O que é do kit e o que é do projeto no `custom`
+
+No `custom`, o kit decide **o que** mostrar e **quando**; a **aparência** é
+toda do projeto. Assim, atualizar o kit não muda o visual de quem já gerou o
+`update_ui.dart`.
+
+| O quê | Fica com | Por quê |
+|---|---|---|
+| Barreira atrás do modal (não fecha com clique) | **kit** | impede contornar o modal obrigatório; é comportamento. A cor vem de `appUpdateStyle` (`barrier:`), escrita no próprio arquivo |
+| Conteúdo das visões (versão formatada, linhas do checklist, textos, botões habilitados, `UpdateTone`, `UpdateIconKind`) | **kit** | é a regra da atualização; tom e tipo de ícone dizem *o que* a linha é, não *como* aparece |
+| Quando cada coisa aparece (abrir, adiar, contagem, bloqueios) | **kit** | é o motivo de existir o kit |
+| Ícones, cores de tom, textos, medidas | **projeto** | identidade visual do app |
+| Pulsar do botão do rodapé | **projeto** | duração, escala e brilho são decisão de UI/UX |
+
+O modelo `custom` (desde a 0.5.0) já segue essa divisão: lê cores e textos
+do `Theme` do app (classe `_Look`), traz `_iconOf(UpdateIconKind)`,
+`toneColor(UpdateTone)`, as medidas como constantes e um `_Pulse` próprio, e
+o `appUpdateStyle` só define a `barrier`. Os valores reproduzem o visual
+padrão do kit: troque os pontos marcados com `TROQUE:`.
+
+Um `update_ui.dart` `custom` gerado antes (até a 0.4.0) continua
+funcionando, mas pega do kit ícones (`s.icons`), cores de tom (`s.tone`),
+pulsar (`UpdatePulse`) e o estilo resolvido (`.resolve(context)`), que podem
+mudar ao atualizar o kit. O `ship doctor` avisa; para travar a aparência,
+copie as partes do modelo novo (rode `ship add updater` num projeto de teste
+com `ui: custom`, ou veja `packages/ship/lib/src/templates/update_ui.dart`).
+
+Os modos `default` e `components` continuam herdando o visual do kit: é o
+propósito deles.
+
 ## 6. Referência das visões
 
 Classes imutáveis, sem widget, com os textos já traduzidos (de
@@ -307,7 +340,7 @@ Classes imutáveis, sem widget, com os textos já traduzidos (de
 | `title`, `subtitle` | o subtítulo muda quando não dá para adiar |
 | `required` | não dá para adiar (`true` = sem botão secundário) |
 | `current`, `next` | versões; `null` sem versão nova |
-| `releaseNotes` | `UpdateReleaseNotesView`: `title`, `notes`, `emptyText`, `warningsTitle`, `warnings` (linhas com tom e ícone pelo nível do aviso) |
+| `releaseNotes` | `UpdateReleaseNotesView`: notas e avisos da versão nova e o histórico das puladas (abaixo) |
 | `status` | `UpdateStatusView` (abaixo) |
 | `checklist` | `UpdateChecklistView` ou `null` sem bloqueios: `title`, `criteria`, `engine` (motivos do aparelho: bateria, disco, rede), `acknowledge` (`null` = não precisa) |
 | `countdown` | texto pronto da contagem regressiva, ou `null` |
@@ -332,9 +365,68 @@ correção; `null` quando não há correção ou o critério não bloqueia).
 | `UpdateStatusError` | falhou | `rejected` (assinatura/manifesto inválido), `failedStep` (etapa do projeto que falhou) |
 | `UpdateStatusNone` | disponível: os botões dizem o resto (`text` vazio) | — |
 
+### Notas e histórico de versões
+
+`UpdateReleaseNotesView` (no `releaseNotes` do modal):
+
+| Campo | O que é |
+|---|---|
+| `title`, `emptyText`, `warningsTitle` | textos prontos |
+| `notes`, `warnings` | notas e avisos da **versão nova** (avisos com tom e ícone pelo nível) |
+| `versions` | a versão nova primeiro, depois as que o usuário pulou, da mais nova para a mais antiga (`UpdateVersionNotesView`) |
+| `previous` | só as puladas (`versions` sem a primeira); vazio quando não pulou nada |
+| `previousTitle` | "Versões anteriores (N)"; `null` sem puladas |
+| `changesSince` | "Mudanças desde a versão 1.0.0" (a instalada); `null` sem puladas |
+| `urgencyNotice` | linha "Inclui uma correção crítica da versão 1.1.0" quando uma pulada elevou a urgência; `null` quando vale a da nova |
+
+Cada versão (`UpdateVersionNotesView`): `version` (`X.Y.Z`), `title`
+("Versão 1.1.0"), `notes`, `warnings`, `urgency`, `urgencyLabel` ("Crítica",
+"Urgente"; `null` em `normal`), `tone` (`critical` → danger, `urgent` →
+warning) e `isNew` (é a que será instalada).
+
+O histórico é **só para ler**: o que se instala é sempre a versão nova. Por
+isso, nos avisos das puladas o `check` vem com o ícone de `warning` (o
+"Estou ciente" é só para o `check` da nova). As regras de quais versões
+entram e da urgência estão em
+[06](06-fazer-release.md#histórico-de-versões).
+
+O padrão mostra as puladas num bloco recolhido que abre ao clicar. No
+`custom`, o modelo gerado traz `_previousVersions(...)`, um `ExpansionTile`
+que você troca à vontade. Outro jeito, num modal próprio:
+
+```dart
+if (notes.previous.isNotEmpty)
+  TextButton(
+    onPressed: () => showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(notes.changesSince ?? ''),
+        content: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final v in notes.previous) ...[
+              Text(v.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              for (final n in v.notes) Text('•  $n'),
+              const SizedBox(height: 12),
+            ],
+          ]),
+        ),
+      ),
+    ),
+    child: Text(notes.previousTitle!),
+  ),
+```
+
+Textos (trocáveis no `copyWith` do `UpdateTexts`): `versionNotesTitle`,
+`previousVersionsTitle`, `changesSince`, `urgencyRaisedBy`, `urgencyLabel`.
+São opcionais no construtor: quem monta `UpdateTexts(...)` à mão recebe o
+padrão em português.
+
 ### Rodapé: `UpdateFooterView`
 
-`versionText` ("Versão X") e `action` (`UpdateFooterAction`, selada):
+`versionText` ("Versão 1.0.0+8": `texts.versionLabel` sobre
+`texts.formatVersion`, o mesmo formato do modal), `version` e `build`
+(separados, para montar o seu texto) e `action` (`UpdateFooterAction`,
+selada):
 
 | Classe | Quando | Campos |
 |---|---|---|
@@ -344,7 +436,10 @@ correção; `null` quando não há correção ou o critério não bloqueia).
 
 ### "Novidades": `WhatsNewView`
 
-`title`, `subtitle`, `version`, `notes` e `close` (`UpdateAction` que fecha).
+`title`, `subtitle`, `version`, `notes` (da versão instalada), `close`
+(`UpdateAction` que fecha) e o histórico, como nas notas do modal:
+`versions` (a instalada primeiro), `previous`, `previousTitle` e
+`changesSince`. Aqui as versões trazem só as notas (`urgency` é `null`).
 
 ### O que a visão já decide
 
@@ -360,9 +455,10 @@ seu widget:
 | texto do critério ("rótulo: motivo" só quando recusado), tom e ícone por resultado; correção só quando bloqueia, com "carregando" enquanto roda | `UpdateCriterionView` |
 | motivos do aparelho sem repetir os critérios; "Estou ciente" quando algum motivo não bloqueia | `UpdateChecklistView` |
 | rodapé: desligado, versão nova (rótulo por estado, pulso) ou verificação manual | `UpdateFooterView` |
+| histórico: quais versões foram puladas, ordem, aviso de urgência elevada, `check` das puladas só leitura | `UpdateReleaseNotesView`, `WhatsNewView` |
 
 Os textos vêm do `UpdateTexts`, montado em `appUpdateTexts(context)` no
-`ajustes.dart` ([doc 05](05-integrar-no-app.md#textos-e-tradução)):
+`settings.dart` ([doc 05](05-integrar-no-app.md#textos-e-tradução)):
 para mudar uma palavra, mude o texto, não o widget.
 
 ## 7. Testar a sua interface
@@ -405,10 +501,12 @@ Veja também [09-problemas.md](09-problemas.md).
 
 | Sintoma | Causa | Solução |
 |---|---|---|
-| Mudei `updater.ui` e nada mudou | o `update_ui.dart` é seu e não é sobrescrito | copie do `update_ui_<modo>_exemplo.dart` (seção 2) |
+| Mudei `updater.ui` e nada mudou | o `update_ui.dart` é seu e não é sobrescrito | copie do `update_ui_<modo>_example.dart` (seção 2) |
 | `Undefined name 'buildUpdateModal'` (ou `appUpdateComponents`) | `app_update.dart` no modo novo, `update_ui.dart` no antigo | passe para o `update_ui.dart` o que o aviso do `add updater` listou |
-| Uma mudança minha no `app_update.dart` sumiu | ele é gerado e o `add updater` o substitui | veja com `git diff` e leve para `update_ui.dart` (aparência) ou `ajustes.dart` (textos, aparelho, armazenamento) |
+| Uma mudança minha no `app_update.dart` sumiu | ele é gerado e o `add updater` o substitui | veja com `git diff` e leve para `update_ui.dart` (aparência) ou `settings.dart` (textos, aparelho, armazenamento) |
 | Erro num `switch` depois de atualizar o kit | caso novo numa visão selada | trate o caso (o `CHANGELOG.md` diz qual) |
 | Uma peça "sumiu" (ex.: a `criterion` não é chamada) | a peça de fora (`checklist`) foi substituída sem usar o `fallback` | use o `fallback` ou desenhe a de dentro você mesmo (seção 4) |
 | `UpdateScope não encontrado` | `Default*` ou um builder usado fora do `UpdateOverlay` | use dentro do `MaterialApp.builder` (ou envolva num `UpdateScope`) |
 | A cor de um texto não muda com o token | o seu `TextStyle` já traz cor própria, ou a cor vem do tom/botão | confira as tabelas da seção 3 (coluna "Onde") |
+| `doctor`: `modo custom com aparência que ainda vem do kit` | `update_ui.dart` `custom` de até a 0.4.0 usa `s.icons`, `.tone(`, `UpdatePulse` ou `.resolve(context)` | traga do modelo novo os ícones, cores e o pulsar próprios ([seção 5](#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)); sem isso, funciona, mas o visual pode mudar ao atualizar o kit |
+| Quero a versão sem o build (ou com outro formato) | o padrão é `1.0.0+8`, no modal e no rodapé | `UpdateTexts.copyWith(versionFormat: (v, _) => v)` ([doc 05](05-integrar-no-app.md#textos-e-tradução)) |

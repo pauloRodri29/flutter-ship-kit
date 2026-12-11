@@ -3,7 +3,7 @@ description: >-
   CLI do flutter-ship-kit: configura um projeto Flutter para release Windows
   com atualização interna (instalador, pipeline, chaves) e roda os passos da
   release (validar notas, gerar manifesto, assinar, conferir).
-version: 0.4.0
+version: 0.5.0
 publish_to: none
 
 environment:

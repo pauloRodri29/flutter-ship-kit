@@ -100,6 +100,104 @@ void main() {
     });
   });
 
+  group('histórico (versões puladas)', () {
+    Map<String, Object> entry(String version,
+            {String urgency = 'normal',
+            List<String> notes = const ['nota'],
+            List<Map<String, String>> warnings = const []}) =>
+        {
+          'version': version,
+          'urgency': urgency,
+          'notes': notes,
+          'warnings': warnings,
+        };
+
+    test('sem history: nada pulado e urgência da versão nova', () async {
+      final c = (await run(manifestBytes(version: '1.3.0')))!;
+      expect(c.manifest.history, isEmpty);
+      expect(c.skipped, isEmpty);
+      expect(c.urgency, UpdateUrgency.normal);
+      expect(c.urgencyRaisedBy, isNull);
+    });
+
+    test('pulados: só entre a instalada e a nova, da mais nova à mais antiga',
+        () async {
+      final c = (await run(manifestBytes(version: '1.3.0', extra: {
+        'history': [
+          entry('0.9.0'),
+          entry('1.0.0'),
+          entry('1.1.0'),
+          entry('1.2.0'),
+          entry('1.3.0'),
+        ],
+      })))!;
+      expect(c.manifest.history.map((e) => '${e.version}'),
+          ['1.3.0', '1.2.0', '1.1.0', '1.0.0', '0.9.0']);
+      expect(c.skipped.map((e) => '${e.version}'), ['1.2.0', '1.1.0']);
+      expect(c.installer.url.path, endsWith('App-Setup-1.3.0.exe'));
+    });
+
+    test('urgência efetiva é a maior entre a nova e as puladas', () async {
+      final c = (await run(manifestBytes(version: '1.3.0', extra: {
+        'history': [
+          entry('1.2.0', urgency: 'urgent'),
+          entry('1.1.0', urgency: 'critical'),
+          entry('0.9.0', urgency: 'critical'),
+        ],
+      })))!;
+      expect(c.manifest.urgency, UpdateUrgency.normal);
+      expect(c.urgency, UpdateUrgency.critical);
+      expect(c.urgencyRaisedBy!.version.toString(), '1.1.0');
+
+      // Já instalada a 1.1.0: a critical dela não conta mais.
+      final cfg =
+          testConfig(publicKey: keys.publicKey, currentVersion: '1.1.0');
+      final d = (await run(
+          manifestBytes(version: '1.3.0', extra: {
+            'history': [
+              entry('1.2.0', urgency: 'urgent'),
+              entry('1.1.0', urgency: 'critical'),
+            ],
+          }),
+          cfg: cfg))!;
+      expect(d.urgency, UpdateUrgency.urgent);
+      expect(d.urgencyRaisedBy!.version.toString(), '1.2.0');
+    });
+
+    test('check de versão pulada não pede confirmação', () async {
+      final c = (await run(manifestBytes(version: '1.3.0', extra: {
+        'history': [
+          entry('1.2.0', warnings: [
+            {'level': 'check', 'text': 'Confira o leitor'},
+          ]),
+        ],
+      })))!;
+      expect(c.skipped.single.warnings.single.level, WarningLevel.check);
+      expect(c.manifest.requiresAcknowledgement, isFalse);
+    });
+
+    test('entrada inválida é ignorada sem recusar o manifesto', () async {
+      final c = (await run(manifestBytes(version: '1.3.0', extra: {
+        'history': [
+          entry('1.2.0'),
+          entry('não-é-versão'),
+          entry('1.1.5', urgency: 'altíssima'),
+          {'version': '1.1.4', 'urgency': 'normal', 'notes': 'texto'},
+          entry('1.1.3', warnings: [
+            {'level': 'grave', 'text': 'x'},
+          ]),
+          'lixo',
+        ],
+      })))!;
+      expect(c.skipped.map((e) => '${e.version}'), ['1.2.0']);
+      expect(
+          (await run(manifestBytes(extra: {'history': 'lixo'})))!
+              .manifest
+              .history,
+          isEmpty);
+    });
+  });
+
   group('app, canal e versão', () {
     test('outro app_id é recusado', () async {
       expect(run(manifestBytes(appId: 'com.outro')),

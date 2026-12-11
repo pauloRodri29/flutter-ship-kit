@@ -4,6 +4,7 @@ import 'package:ship/src/commands/setup_commands.dart' show appUpdateValues;
 import 'package:ship/src/templates/render.dart';
 import 'package:ship/src/templates/update_ui.dart';
 import 'package:ship/src/templates/updater.dart';
+import 'package:ship/src/updater_names.dart';
 import 'package:test/test.dart';
 
 import 'unit_test.dart' show validYaml;
@@ -35,7 +36,7 @@ void main() {
         expect(text.split('\n').first, '// ship:ui=$mode');
         expect(updateUiModeOf(text), mode);
         expect(text, contains('UpdateStyle appUpdateStyle(BuildContext'));
-        expect(text, contains('docs/13-interface-personalizada.md'));
+        expect(text, contains('@@kit_docs@@/13-interface-personalizada.md'));
       }
       expect(updateUiModeOf('// outra coisa\n'), isNull);
       expect(updateUiModeOf('// ship:ui=custom\r\nimport'), 'custom');
@@ -70,6 +71,78 @@ void main() {
       expect(custom, contains('Widget buildUpdateFooter(BuildContext'));
       expect(custom, contains('// TROQUE:'));
       expect(custom, isNot(contains('_ =>'))); // switch sem caso genérico
+    });
+
+    test('custom: aparência toda no arquivo; do kit só a barreira', () {
+      final custom = updaterUiTemplates['custom']!;
+      final code = [
+        for (final line in custom.split('\n'))
+          if (!line.trimLeft().startsWith('//')) line
+      ].join('\n');
+      // o mesmo critério do doctor
+      for (final use in customKitLookUses.keys) {
+        expect(code, isNot(contains(use)), reason: use);
+      }
+      expect(code, contains('IconData _iconOf(UpdateIconKind kind)'));
+      expect(code, contains('Color toneColor(UpdateTone tone)'));
+      expect(code, contains('class _Pulse extends StatefulWidget'));
+      expect(code, contains('UpdateStyle(barrier: Color(0x99000000))'));
+      // default e components continuam com os tokens do kit
+      expect(updaterUiTemplates['default'], contains('// barrier:'));
+    });
+
+    test('nomes: inglês por padrão; os de até a 0.4.0 são lidos de volta', () {
+      final values = appUpdateValues(ShipConfig.parse(validYaml));
+      final core = render(updaterCoreTemplate, values);
+      expect(core, contains("import 'settings.dart';"));
+      expect(core, contains("import 'criteria.dart';"));
+      expect(core, contains('criteria: acceptanceCriteria,'));
+      expect(core, contains('steps: stages,'));
+      final criteria = render(updaterCriteriaTemplate, values);
+      expect(criteriaSymbolIn(criteria), 'acceptanceCriteria');
+      expect(stepsSymbolIn(criteria), 'stages');
+      expect(criteria, contains(criteriaMarker));
+
+      expect(criteriaSymbolIn('final criteriosDeAceite = <UpdateCriterion>['),
+          'criteriosDeAceite');
+      expect(criteriaSymbolIn('final List<UpdateCriterion> regras = [\n];'),
+          'regras');
+      expect(
+          stepsSymbolIn('final UpdateSteps etapas = UpdateSteps('), 'etapas');
+      expect(stepsSymbolIn('const stages = UpdateSteps();'), 'stages');
+      // recuado (dentro de exemplo ou função) não conta
+      expect(criteriaSymbolIn('  final x = <UpdateCriterion>['), isNull);
+
+      final legacy = render(updaterCoreTemplate,
+          appUpdateValues(ShipConfig.parse(validYaml), UpdaterNames.legacy));
+      // imports em ordem alfabética com qualquer nome (directives_ordering)
+      expect(
+          legacy,
+          contains(
+              "import 'ajustes.dart';\nimport 'criterios.dart';\nimport 'update_ui.dart';"));
+      expect(
+          core,
+          contains(
+              "import 'criteria.dart';\nimport 'settings.dart';\nimport 'update_ui.dart';"));
+      expect(legacy, contains('criteria: criteriosDeAceite,'));
+      expect(UpdaterNames.legacy.usesLegacy, isTrue);
+      expect(UpdaterNames.english.usesLegacy, isFalse);
+    });
+
+    test('criteriaListEnd: o "];" da lista de critérios', () {
+      const text = 'final a = <UpdateCriterion>[\n'
+          '  UpdateCriterion(id: "x"),\n'
+          '];\n'
+          'final b = [\n];\n';
+      expect(criteriaListEnd(text), text.indexOf('];'));
+      expect(criteriaListEnd('final b = [\n];'), isNull);
+    });
+
+    test('kitDocsUrl: GitHub do kit.git, senão o repositório padrão', () {
+      expect(kitDocsUrl('https://github.com/dono/kit.git', 'v1.2.3'),
+          'https://github.com/dono/kit/blob/v1.2.3/docs');
+      expect(kitDocsUrl('https://gitlab.com/dono/kit.git', 'v1.2.3'),
+          'https://github.com/pauloRodri29/flutter-ship-kit/blob/v1.2.3/docs');
     });
 
     test('app_update.dart liga o estilo e os argumentos de cada modo', () {

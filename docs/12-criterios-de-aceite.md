@@ -14,21 +14,26 @@ imprimindo, outro não precisa de nada. Isso entra como **critérios de aceite**
 
 ## 1. Onde fica
 
-`lib/app_update/criterios.dart` (pasta de `updater.dir` no `ship.yaml`):
+`lib/app_update/criteria.dart` (pasta de `updater.dir` no `ship.yaml`):
 
 - o `ship add updater` cria uma vez, com exemplos comentados;
 - **é seu**: o ship nunca sobrescreve;
 - o `ship add criterion <id>` só acrescenta um esqueleto acima da linha
-  `// ship:novos-criterios`.
+  `// ship:new-criteria`; sem a linha, antes do `];` que fecha a lista.
+
+Projetos criados até a 0.4.0 têm `criterios.dart`, `criteriosDeAceite`,
+`etapas` e a marca `// ship:novos-criterios`: continuam funcionando (o
+`app_update.dart` é gerado com os nomes que o projeto tem; ver
+[05](05-integrar-no-app.md)).
 
 O `app_update.dart` gerado já liga tudo:
 
 ```dart
 final appUpdate = UpdateController(
-  criteria: criteriosDeAceite,
-  steps: etapas,
-  device: appUpdateDevice,         // ajustes.dart (seção 5)
-  storage: appUpdateStorage(),     // ajustes.dart
+  criteria: acceptanceCriteria,
+  steps: stages,
+  device: appUpdateDevice,         // settings.dart (seção 5)
+  storage: appUpdateStorage(),     // settings.dart
 );
 ```
 
@@ -110,7 +115,7 @@ de um trabalho. `urgent` abre quando termina o download em segundo plano e
 ## 4. Etapas antes de instalar e de fechar
 
 ```dart
-final etapas = UpdateSteps(
+final stages = UpdateSteps(
   beforeInstall: [
     UpdateStep('Backup dos dados', () => backup.copiar()),
   ],
@@ -133,11 +138,11 @@ precisa estar vazia" é critério; "fechar o Hive" é etapa.
 Bateria e rede limitada não são critérios: o kit já sabe o limite certo para
 cada urgência (ex.: `normal` pede 30% de bateria e espera Wi-Fi; `critical`
 aceita 15%). Você só diz como ler, no `appUpdateDevice` do
-`lib/app_update/ajustes.dart` (arquivo seu; o `app_update.dart` gerado o
+`lib/app_update/settings.dart` (arquivo seu; o `app_update.dart` gerado o
 passa ao controlador):
 
 ```dart
-// ajustes.dart
+// settings.dart
 final UpdateDeviceInfo appUpdateDevice = UpdateDeviceInfo(
   batteryPercent: () async => Battery().batteryLevel,         // battery_plus
   charging: () async =>
@@ -230,7 +235,7 @@ Mesmo `id` em `addCriterion` substitui o anterior.
 ### Backup e fechar o banco
 
 ```dart
-final etapas = UpdateSteps(
+final stages = UpdateSteps(
   beforeInstall: [UpdateStep('Backup dos dados', () => backupHive())],
   beforeExit: [UpdateStep('Fechar banco local', () => Hive.close())],
 );

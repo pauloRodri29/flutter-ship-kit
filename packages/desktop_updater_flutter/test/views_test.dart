@@ -187,6 +187,59 @@ void main() {
         ('a', UpdateTone.warning, UpdateIconKind.warning),
         ('c', UpdateTone.warning, UpdateIconKind.check),
       ]);
+      // Sem versões puladas: só a nova, sem bloco de anteriores.
+      final notes = v.releaseNotes!;
+      expect(notes.versions.single.isNew, isTrue);
+      expect(notes.versions.single.title, t.versionNotesTitle('1.1.0'));
+      expect(notes.previous, isEmpty);
+      expect((notes.previousTitle, notes.changesSince, notes.urgencyNotice),
+          (null, null, null));
+    });
+
+    test('versões puladas: histórico, urgência e check só leitura', () {
+      c.candidate = fakeCandidate(history: [
+        {
+          'version': '1.0.5',
+          'urgency': 'urgent',
+          'notes': ['n105'],
+          'warnings': [],
+        },
+        {
+          'version': '1.0.2',
+          'urgency': 'critical',
+          'notes': ['n102'],
+          'warnings': [
+            {'level': 'check', 'text': 'confira'},
+          ],
+        },
+      ]);
+      c.state = UpdateAvailable(c.candidate!, const []);
+      final notes = modal().releaseNotes!;
+      expect([for (final v in notes.versions) (v.version, v.isNew)],
+          [('1.1.0', true), ('1.0.5', false), ('1.0.2', false)]);
+      expect(notes.previous.map((v) => v.notes.single), ['n105', 'n102']);
+      expect(notes.previousTitle, t.previousVersionsTitle(2));
+      expect(notes.changesSince, t.changesSince('1.0.0'));
+
+      final old = notes.versions.last;
+      expect((old.urgency, old.urgencyLabel, old.tone),
+          (UpdateUrgency.critical, 'Crítica', UpdateTone.danger));
+      expect(old.warnings.single.icon, UpdateIconKind.warning);
+      expect(notes.versions.first.urgencyLabel, isNull);
+
+      expect(notes.urgencyNotice!.text,
+          t.urgencyRaisedBy(UpdateUrgency.critical, '1.0.2'));
+      expect(notes.urgencyNotice!.tone, UpdateTone.danger);
+      expect(c.candidate!.urgency, UpdateUrgency.critical);
+    });
+
+    test('textos do histórico em inglês e trocáveis', () {
+      final en = UpdateTexts.en();
+      expect(en.previousVersionsTitle(2), 'Previous versions (2)');
+      expect(en.urgencyLabel(UpdateUrgency.urgent), 'Urgent');
+      final own = t.copyWith(changesSince: (v) => 'Desde $v');
+      expect(own.changesSince('1.0.0'), 'Desde 1.0.0');
+      expect(own.versionNotesTitle('2.0.0'), t.versionNotesTitle('2.0.0'));
     });
   });
 
@@ -271,8 +324,18 @@ void main() {
     test('desligado: só a versão', () {
       c.enabled = false;
       final f = footer();
-      expect(f.versionText, t.versionLabel('1.0.0'));
+      expect(f.versionText, t.versionLabel('1.0.0+8'));
+      expect((f.version, f.build), ('1.0.0', 8));
       expect(f.action, isA<UpdateFooterHidden>());
+    });
+
+    test('versionFormat vale igual para modal e rodapé', () {
+      final semBuild = t.copyWith(versionFormat: (v, _) => v);
+      c.candidate = fakeCandidate();
+      c.state = UpdateAvailable(c.candidate!, const []);
+      final m = UpdateModalView.from(c, semBuild);
+      expect((m.current!.value, m.next!.value), ('1.0.0', '1.1.0'));
+      expect(UpdateFooterView.from(c, semBuild).versionText, 'Versão 1.0.0');
     });
 
     test('disponível: rótulo por estado e pulsa com o modal fechado', () {
@@ -325,5 +388,36 @@ void main() {
     expect(v.close.label, t.gotIt);
     v.close.onTap!();
     expect(closed, 1);
+    expect(v.versions.single.notes, ['a', 'b']);
+    expect((v.previousTitle, v.changesSince), (null, null));
+  });
+
+  test('novidades com versões puladas e formato salvo antigo', () {
+    const w = WhatsNew(
+      version: '1.2.0',
+      build: 12,
+      notes: ['nova'],
+      previousVersion: '1.0.0',
+      history: [
+        WhatsNewVersion(version: '1.1.0', notes: ['pulada']),
+      ],
+    );
+    final back = WhatsNew.fromJson(w.toJson())!;
+    expect(back.previousVersion, '1.0.0');
+    expect(back.history.single.version, '1.1.0');
+
+    final v = WhatsNewView.from(back, t, () {});
+    expect(v.versions.map((e) => e.version), ['1.2.0', '1.1.0']);
+    expect(v.previous.single.notes, ['pulada']);
+    expect(v.previousTitle, t.previousVersionsTitle(1));
+    expect(v.changesSince, t.changesSince('1.0.0'));
+
+    final legacy = WhatsNew.fromJson({
+      'version': '1.1.0',
+      'build': 9,
+      'notes': ['x'],
+    })!;
+    expect(legacy.previousVersion, isNull);
+    expect(legacy.history, isEmpty);
   });
 }

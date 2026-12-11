@@ -27,6 +27,23 @@ class ReleaseWarning {
   const ReleaseWarning(this.level, this.text);
 }
 
+/// Uma versão anterior publicada no canal (campo opcional `history` do
+/// manifesto). Serve só para MOSTRAR o que mudou nas versões que o usuário
+/// pulou: o que se baixa e instala é sempre a versão do manifesto.
+class ReleaseHistoryEntry {
+  final Version version;
+  final UpdateUrgency urgency;
+  final List<String> notes;
+  final List<ReleaseWarning> warnings;
+
+  const ReleaseHistoryEntry({
+    required this.version,
+    required this.urgency,
+    required this.notes,
+    this.warnings = const [],
+  });
+}
+
 class InstallerAsset {
   final Uri url;
   final int size;
@@ -72,6 +89,10 @@ class UpdateManifest {
   final List<String> notes;
   final List<ReleaseWarning> warnings;
 
+  /// Versões anteriores do canal, da mais nova para a mais antiga (só
+  /// exibição). Vazio em manifestos sem o campo `history`.
+  final List<ReleaseHistoryEntry> history;
+
   const UpdateManifest({
     required this.schema,
     required this.appId,
@@ -85,6 +106,7 @@ class UpdateManifest {
     required this.installers,
     required this.notes,
     required this.warnings,
+    this.history = const [],
   });
 
   bool get requiresAcknowledgement =>
@@ -160,16 +182,8 @@ class UpdateManifest {
       throw const ManifestFormatException('notes precisa ser lista de textos');
     }
 
-    final warnings = <ReleaseWarning>[];
-    for (final w in (m['warnings'] as List<dynamic>?) ?? const []) {
-      final level = w is Map
-          ? WarningLevel.values.where((l) => l.wire == w['level']).firstOrNull
-          : null;
-      if (level == null || w['text'] is! String) {
-        throw ManifestFormatException('aviso inválido: $w');
-      }
-      warnings.add(ReleaseWarning(level, w['text'] as String));
-    }
+    final warnings = _warnings(m['warnings'], strict: true)!;
+    final history = _history(m['history']);
 
     return UpdateManifest(
       schema: schema,
@@ -186,7 +200,59 @@ class UpdateManifest {
       installers: installers,
       notes: notes.cast<String>(),
       warnings: warnings,
+      history: history,
     );
+  }
+
+  /// `strict`: aviso inválido recusa o manifesto. Sem `strict` (histórico),
+  /// devolve `null` e a entrada é ignorada.
+  static List<ReleaseWarning>? _warnings(Object? raw, {required bool strict}) {
+    if (raw != null && raw is! List) {
+      if (strict) throw const ManifestFormatException('warnings inválido');
+      return null;
+    }
+    final out = <ReleaseWarning>[];
+    for (final w in (raw as List<dynamic>?) ?? const []) {
+      final level = w is Map
+          ? WarningLevel.values.where((l) => l.wire == w['level']).firstOrNull
+          : null;
+      if (level == null || w['text'] is! String) {
+        if (strict) throw ManifestFormatException('aviso inválido: $w');
+        return null;
+      }
+      out.add(ReleaseWarning(level, w['text'] as String));
+    }
+    return out;
+  }
+
+  /// O histórico é só exibição: entrada inválida é ignorada em vez de
+  /// recusar o manifesto (não deixa de atualizar por causa de uma nota).
+  static List<ReleaseHistoryEntry> _history(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <ReleaseHistoryEntry>[];
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final version = _tryVersion(e['version']);
+      final urgency =
+          UpdateUrgency.values.where((u) => u.name == e['urgency']).firstOrNull;
+      final notes = e['notes'];
+      final warnings = _warnings(e['warnings'], strict: false);
+      if (version == null ||
+          urgency == null ||
+          notes is! List ||
+          notes.any((n) => n is! String) ||
+          warnings == null) {
+        continue;
+      }
+      out.add(ReleaseHistoryEntry(
+        version: version,
+        urgency: urgency,
+        notes: notes.cast<String>(),
+        warnings: warnings,
+      ));
+    }
+    out.sort((a, b) => b.version.compareTo(a.version));
+    return List.unmodifiable(out);
   }
 
   static T _req<T>(Map<String, dynamic> m, String key) {
@@ -195,6 +261,15 @@ class UpdateManifest {
       throw ManifestFormatException('campo "$key" ausente ou com tipo errado');
     }
     return value;
+  }
+
+  static Version? _tryVersion(Object? raw) {
+    if (raw is! String) return null;
+    try {
+      return Version.parse(raw);
+    } on FormatException {
+      return null;
+    }
   }
 
   static Version _version(String raw, String field) {

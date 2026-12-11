@@ -233,19 +233,19 @@ void main() {
     expect(read('pubspec.yaml'), contains('packages/desktop_updater_flutter'));
     expect(r.stdout, contains('package:demo/app_update/app_update.dart'));
     expect(read('lib/app_update/app_update.dart'),
-        contains('criteria: criteriosDeAceite'));
-    expect(read('lib/app_update/criterios.dart'),
-        contains('// ship:novos-criterios'));
-    // textos, aparelho e armazenamento: ajustes.dart (do projeto)
+        contains('criteria: acceptanceCriteria'));
+    expect(
+        read('lib/app_update/criteria.dart'), contains('// ship:new-criteria'));
+    // textos, aparelho e armazenamento: settings.dart (do projeto)
     final core = read('lib/app_update/app_update.dart');
-    expect(core, contains("import 'ajustes.dart';"));
+    expect(core, contains("import 'settings.dart';"));
     expect(core, contains('texts: appUpdateTexts(context),'));
     expect(core, contains('device: appUpdateDevice,'));
     expect(core, contains('storage: appUpdateStorage(),'));
     expect(core, isNot(contains('UpdateTexts.pt')));
-    expect(read('lib/app_update/ajustes.dart'),
+    expect(read('lib/app_update/settings.dart'),
         contains("UpdateTexts.pt(appName: 'Demo App')"));
-    expect(r.stdout, contains('lib/app_update/ajustes.dart'));
+    expect(r.stdout, contains('lib/app_update/settings.dart'));
     // aparência: modo default (ship.yaml do init já traz "ui: default")
     expect(read('ship.yaml'), contains('ui: default'));
     expect(read('lib/app_update/update_ui.dart'),
@@ -300,9 +300,9 @@ void main() {
     final dry =
         await ship(['add', 'criterion', 'impressora_livre', '--dry-run']);
     expect(dry.exitCode, 0, reason: '${dry.stdout}${dry.stderr}');
-    expect(read('lib/app_update/criterios.dart'), isNot(contains(id)));
+    expect(read('lib/app_update/criteria.dart'), isNot(contains(id)));
 
-    // o exemplo comentado (fila_vazia) não conta como repetido
+    // o exemplo comentado (queue_empty) não conta como repetido
     final r = await ship([
       'add',
       'criterion',
@@ -311,14 +311,14 @@ void main() {
       "Impressora d'etiquetas livre"
     ]);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
-    final second = await ship(['add', 'criterion', 'fila_vazia']);
+    final second = await ship(['add', 'criterion', 'queue_empty']);
     expect(second.exitCode, 0, reason: '${second.stdout}${second.stderr}');
-    final text = read('lib/app_update/criterios.dart');
+    final text = read('lib/app_update/criteria.dart');
     expect(text, contains(id));
     expect(text, contains(r"label: 'Impressora d\'etiquetas livre'"));
     expect(text.indexOf(id),
-        lessThan(text.indexOf("  UpdateCriterion(\n    id: 'fila_vazia'")));
-    expect(text.indexOf(id), lessThan(text.indexOf('// ship:novos-criterios')));
+        lessThan(text.indexOf("  UpdateCriterion(\n    id: 'queue_empty'")));
+    expect(text.indexOf(id), lessThan(text.indexOf('// ship:new-criteria')));
 
     final again = await ship(['add', 'criterion', 'impressora_livre']);
     expect(again.exitCode, 1);
@@ -327,15 +327,15 @@ void main() {
     final bad = await ship(['add', 'criterion', 'Fila-Vazia']);
     expect(bad.exitCode, 64);
 
-    // o add updater de novo não mexe no criterios.dart nem no ajustes.dart
-    const ajustesRel = 'lib/app_update/ajustes.dart';
+    // o add updater de novo não mexe no criteria.dart nem no settings.dart
+    const ajustesRel = 'lib/app_update/settings.dart';
     final ajustes = read(ajustesRel).replaceFirst(
         "UpdateTexts.pt(appName: 'Demo App')",
         "UpdateTexts.en(appName: 'Demo App')");
     File(p.join(dir.path, ajustesRel)).writeAsStringSync(ajustes);
     final upd = await ship(['add', 'updater', '--force']);
     expect(upd.exitCode, 0);
-    expect(read('lib/app_update/criterios.dart'), contains(id));
+    expect(read('lib/app_update/criteria.dart'), contains(id));
     expect(read(ajustesRel), ajustes);
     expect(upd.stdout, isNot(contains('substituído')));
   });
@@ -343,7 +343,7 @@ void main() {
   test('update_ui.dart é do projeto; troca de modo grava exemplo e avisa',
       () async {
     const uiRel = 'lib/app_update/update_ui.dart';
-    const exampleRel = 'lib/app_update/update_ui_custom_exemplo.dart';
+    const exampleRel = 'lib/app_update/update_ui_custom_example.dart';
     final ui = File(p.join(dir.path, uiRel));
     ui.writeAsStringSync('${ui.readAsStringSync()}\n// minha cor\n');
 
@@ -379,6 +379,114 @@ void main() {
     expect(exists(exampleRel), isFalse);
     expect(read('lib/app_update/app_update.dart'),
         isNot(contains('modalBuilder')));
+  });
+
+  test('arquivos gerados apontam para a doc do kit na tag do kit.ref', () {
+    const docs = 'https://github.com/dono/flutter-ship-kit/blob/v$kitVersion'
+        '/docs';
+    expect(read('lib/app_update/app_update.dart'),
+        contains('$docs/05-integrar-no-app.md'));
+    expect(read('lib/app_update/criteria.dart'),
+        contains('$docs/12-criterios-de-aceite.md'));
+    expect(read('.github/workflows/release.yml'),
+        contains('$docs/06-fazer-release.md'));
+    expect(read('installer/setup.extra.iss'),
+        contains('$docs/08-referencia-arquivos.md'));
+    expect(
+        read('release-notes/README.md'), contains('$docs/06-fazer-release.md'));
+    for (final rel in [
+      'lib/app_update/app_update.dart',
+      'lib/app_update/settings.dart',
+      'lib/app_update/criteria.dart',
+      'lib/app_update/update_ui.dart',
+      'ship.yaml',
+      '.github/workflows/release.yml',
+    ]) {
+      expect(read(rel), isNot(contains(' do kit.')), reason: rel);
+      expect(read(rel), isNot(contains('@@')), reason: rel);
+    }
+  });
+
+  test('nomes de até a 0.4.0 e renomeados à mão continuam funcionando',
+      () async {
+    const folder = 'lib/app_update';
+    File file(String name) => File(p.join(dir.path, folder, name));
+    final settings = file('settings.dart').readAsStringSync();
+    final criteria = file('criteria.dart').readAsStringSync();
+    final core = read('$folder/app_update.dart');
+
+    // Projeto da 0.4.0: ajustes.dart, criterios.dart e símbolos antigos.
+    file('settings.dart').renameSync(file('ajustes.dart').path);
+    file('criteria.dart').deleteSync();
+    file('criterios.dart').writeAsStringSync(criteria
+        .replaceFirst('final acceptanceCriteria =', 'final criteriosDeAceite =')
+        .replaceFirst('final stages =', 'final etapas =')
+        .replaceFirst('// ship:new-criteria', '// ship:novos-criterios'));
+    final legacy = await ship(['add', 'updater']);
+    expect(legacy.exitCode, 0, reason: '${legacy.stdout}${legacy.stderr}');
+    final legacyCore = read('$folder/app_update.dart');
+    expect(legacyCore, contains("import 'ajustes.dart';"));
+    expect(legacyCore, contains("import 'criterios.dart';"));
+    expect(legacyCore, contains('criteria: criteriosDeAceite,'));
+    expect(legacyCore, contains('steps: etapas,'));
+    expect(file('settings.dart').existsSync(), isFalse);
+    expect(file('criteria.dart').existsSync(), isFalse);
+    expect(legacy.stdout, contains('Nomes antigos em uso'));
+    // a marca antiga ainda vale
+    final c1 = await ship(['add', 'criterion', 'antigo']);
+    expect(c1.exitCode, 0, reason: '${c1.stdout}${c1.stderr}');
+    final legacyText = file('criterios.dart').readAsStringSync();
+    expect(legacyText.indexOf("id: 'antigo'"),
+        lessThan(legacyText.indexOf('// ship:novos-criterios')));
+    final legacyDoctor = await ship(['doctor']);
+    expect(legacyDoctor.stdout, contains('nomes de até a 0.4.0 em uso'));
+    expect(legacyDoctor.stdout, isNot(contains('não usa os nomes do projeto')));
+
+    // Renomeados à mão, sem a marca e com outro nome de etapas.
+    file('ajustes.dart').renameSync(file('settings.dart').path);
+    file('criterios.dart').deleteSync();
+    file('criteria.dart').writeAsStringSync(criteria
+        .replaceFirst('final stages =', 'final updateStages =')
+        .replaceFirst(RegExp(r'\n  // ship:new-criteria[^\n]*\n'), '\n'));
+    final renamedDoctor = await ship(['doctor']);
+    expect(renamedDoctor.stdout, contains('não usa os nomes do projeto'));
+    final renamed = await ship(['add', 'updater']);
+    expect(renamed.exitCode, 0, reason: '${renamed.stdout}${renamed.stderr}');
+    expect(read('$folder/app_update.dart'), contains('steps: updateStages,'));
+    expect(renamed.stdout, isNot(contains('Nomes antigos em uso')));
+    // sem marca: entra antes do "];" da lista
+    final c2 = await ship(['add', 'criterion', 'sem_marca']);
+    expect(c2.exitCode, 0, reason: '${c2.stdout}${c2.stderr}');
+    final text = file('criteria.dart').readAsStringSync();
+    final item = text.indexOf("id: 'sem_marca'");
+    expect(item, greaterThan(0));
+    expect(item, lessThan(text.indexOf('\n];')));
+    expect(item, greaterThan(text.indexOf('final acceptanceCriteria')));
+
+    // volta ao estado dos outros testes
+    file('settings.dart').writeAsStringSync(settings);
+    file('criteria.dart').writeAsStringSync(criteria);
+    await ship(['add', 'updater']);
+    expect(read('$folder/app_update.dart'), core);
+  });
+
+  test('doctor: custom com aparência que ainda vem do kit', () async {
+    final yaml = File(p.join(dir.path, 'ship.yaml'));
+    final ui = File(p.join(dir.path, 'lib/app_update/update_ui.dart'));
+    final savedYaml = yaml.readAsStringSync();
+    final savedUi = ui.readAsStringSync();
+    yaml.writeAsStringSync(savedYaml.replaceFirst('ui: default', 'ui: custom'));
+    ui.writeAsStringSync('// ship:ui=custom\n'
+        '// s.icons.of(x) num comentário não conta\n'
+        'Widget a(s) => Icon(s.icons.of(k), color: s.tone(t));\n');
+    final r = await ship(['doctor']);
+    expect(
+        r.stdout, contains('modo custom com aparência que ainda vem do kit'));
+    expect(r.stdout, contains('ícones do UpdateStyle'));
+    expect(r.stdout, contains('cores de tom do UpdateStyle'));
+    expect(r.stdout, isNot(contains('pulsar do kit')));
+    yaml.writeAsStringSync(savedYaml);
+    ui.writeAsStringSync(savedUi);
   });
 
   test('doctor avisa quando falta o update_ui.dart', () async {
@@ -458,7 +566,7 @@ void main() {
   test('doctor: app_update.dart antigo, ajustes.dart e appUpdateTexts.xxx',
       () async {
     const coreRel = 'lib/app_update/app_update.dart';
-    const ajustesRel = 'lib/app_update/ajustes.dart';
+    const ajustesRel = 'lib/app_update/settings.dart';
     final core = File(p.join(dir.path, coreRel));
     final ajustes = File(p.join(dir.path, ajustesRel));
     final savedCore = core.readAsStringSync();
@@ -488,7 +596,7 @@ void main() {
     // app_update.dart da 0.2.0 (sem o ajustes.dart): aviso, e o uso antigo
     // ainda compila, então também só avisa
     core.writeAsStringSync(savedCore
-        .replaceFirst("import 'ajustes.dart';\n", '')
+        .replaceFirst("import 'settings.dart';\n", '')
         .replaceFirst(
             'texts: appUpdateTexts(context),', 'texts: appUpdateTexts,'));
     final old = await ship(['doctor']);
@@ -643,6 +751,49 @@ void main() {
     expect('${pub.stdout}'.trim(), publicKey);
   });
 
+  test('ensaio: manifest --base-url local e sign --key-file', () async {
+    List<String> manifest(String baseUrl) => [
+          'manifest',
+          '--version',
+          '1.0.1',
+          '--build',
+          '2',
+          '--installer-x64',
+          'dist/DemoApp-Setup-1.0.1.exe',
+          '--base-url',
+          baseUrl,
+          '--out',
+          'dist/ensaio/version.json',
+        ];
+    final remote = await ship(manifest('https://exemplo.com'));
+    expect(remote.exitCode, 1);
+    expect(remote.stderr, contains('só aceita endereço local'));
+
+    final m = await ship(manifest('http://127.0.0.1:8787/'));
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(m.stderr, contains('ENSAIO'));
+    final json = jsonDecode(read('dist/ensaio/version.json'));
+    expect(json['installers']['x64']['url'],
+        'http://127.0.0.1:8787/download/v1.0.1/DemoApp-Setup-1.0.1.exe');
+
+    // a chave vem do .txt do keygen, sem UPDATE_SIGNING_KEY
+    final s = await ship([
+      'sign',
+      '--manifest',
+      'dist/ensaio/version.json',
+      '--key-file',
+      'chave-assinatura.local.txt',
+    ]);
+    expect(s.exitCode, 0, reason: '${s.stdout}${s.stderr}');
+    expect('${s.stdout}${s.stderr}', isNot(contains(privateKey)));
+    final v = await ship(['verify', '--manifest', 'dist/ensaio/version.json']);
+    expect(v.exitCode, 0, reason: '${v.stdout}${v.stderr}');
+
+    final missing = await ship(['sign', '--key-file', 'nao-existe.txt']);
+    expect(missing.exitCode, 1);
+    expect(missing.stderr, contains('--key-file não existe'));
+  });
+
   test('ci-check: confere e exporta; recusa com tudo listado', () async {
     final outFile = p.join(dir.path, 'gh_output.txt');
     final ok = await ship([
@@ -665,6 +816,91 @@ void main() {
     expect(bad.stderr, contains('diferente do pubspec'));
     expect(bad.stderr, contains('VARIÁVEL'));
     expect(bad.stderr, contains('faltou release-notes/1.0.2.json'));
+  });
+
+  test('manifest: histórico das versões anteriores (tags, limite, inválidas)',
+      () async {
+    void note(String version, String content) =>
+        File(p.join(dir.path, 'release-notes', '$version.json'))
+            .writeAsStringSync(content);
+    String valid(String urgency) => jsonEncode({
+          'urgency': urgency,
+          'notes': ['nota $urgency'],
+          'warnings': [
+            {'level': 'check', 'text': 'confira'},
+          ],
+        });
+    note('1.0.0', valid('critical'));
+    note('0.9.0', valid('normal'));
+    note('0.8.0', '{ quebrado');
+    note('0.7.0', valid('altíssima'));
+    note('2.0.0', valid('normal')); // preparada para depois: fica de fora
+
+    final args = [
+      'manifest',
+      '--version',
+      '1.0.1',
+      '--build',
+      '2',
+      '--installer-x64',
+      'dist/DemoApp-Setup-1.0.1.exe',
+      '--dist-repo',
+      'dono/demo-dist',
+    ];
+    List<String> versions() =>
+        ((jsonDecode(read('dist/version.json'))['history'] as List?) ??
+                const [])
+            .map((e) => '${e['version']}')
+            .toList();
+
+    // Sem tags: todas as notas anteriores válidas, com aviso.
+    var m = await ship(args);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(versions(), ['1.0.0', '0.9.0']);
+    final h = jsonDecode(read('dist/version.json'))['history'] as List;
+    expect(h.first['urgency'], 'critical');
+    expect(h.first['warnings'], hasLength(1));
+    expect(m.stderr, contains('sem tags vX.Y.Z'));
+    expect(m.stderr, contains('release-notes/0.8.0.json fora do histórico'));
+    expect(m.stderr, contains('release-notes/0.7.0.json fora do histórico'));
+
+    // Nota antiga inválida não recusa a release.
+    final ci =
+        await ship(['ci-check', '--tag', 'v1.0.1', '--dist-repo', 'd/x']);
+    expect(ci.exitCode, 0, reason: '${ci.stdout}${ci.stderr}');
+    expect(ci.stderr, contains('0.8.0.json fora do histórico'));
+
+    // Com tags: só o que foi lançado.
+    git([
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'x'
+    ]);
+    git(['tag', 'v1.0.0']);
+    m = await ship(args);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(versions(), ['1.0.0']);
+    expect(m.stderr, isNot(contains('sem tags')));
+
+    // notes_history: 0 desliga (o manifesto fica sem o campo).
+    final yaml = read('ship.yaml');
+    File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(
+        yaml.replaceFirst('notes_history: 10', 'notes_history: 0'));
+    m = await ship(args);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    expect(jsonDecode(read('dist/version.json')), isNot(contains('history')));
+
+    File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(yaml);
+    git(['tag', '-d', 'v1.0.0']);
+    for (final v in ['1.0.0', '0.9.0', '0.8.0', '0.7.0', '2.0.0']) {
+      File(p.join(dir.path, 'release-notes', '$v.json')).deleteSync();
+    }
   });
 
   test('doctor passa (com aviso para guardar a chave)', () async {

@@ -217,7 +217,7 @@ const issExtraTemplate =
     r'''; Extras do instalador do @@app_name@@. Arquivo SEU: o ship cria uma vez e
 ; não mexe mais. O setup.iss (gerado, não edite) inclui este arquivo antes da
 ; seção [Code], então tudo aqui vale como se estivesse lá.
-; Guia: docs/08-referencia-arquivos.md do kit.
+; Guia: @@kit_docs@@/08-referencia-arquivos.md
 ;
 ; Pode usar: [Files], [Icons], [Run], [Registry], [Dirs], [Tasks],
 ; [InstallDelete], [UninstallDelete]... Seções repetidas somam com as do

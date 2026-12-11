@@ -219,6 +219,14 @@ class DefaultWhatsNew extends StatelessWidget {
       for (final note in view.notes)
         _Line(UpdateLineView(
             text: note, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
+      if (view.previous.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _PreviousVersions(
+          title: view.previousTitle ?? '',
+          subtitle: view.changesSince,
+          versions: view.previous.toList(),
+        ),
+      ],
       const SizedBox(height: 24),
       _Button(view.close),
     ]);
@@ -306,21 +314,105 @@ class _ReleaseNotes extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = updateStyleOf(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (view.urgencyNotice case final notice?) ...[
+        _Line(notice),
+        const SizedBox(height: 4),
+      ],
       Text(view.title, style: s.sectionStyle),
       const SizedBox(height: 8),
       if (view.notes.isEmpty)
         Text(view.emptyText, style: s.bodyStyle.copyWith(color: s.muted)),
-      for (final note in view.notes)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text('•  $note', style: s.bodyStyle),
-        ),
+      for (final note in view.notes) _Bullet(note),
       if (view.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
         Text(view.warningsTitle, style: s.sectionStyle),
         const SizedBox(height: 8),
         for (final w in view.warnings) _Line(w),
       ],
+      if (view.previous.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _PreviousVersions(
+          title: view.previousTitle ?? '',
+          subtitle: view.changesSince,
+          versions: view.previous.toList(),
+        ),
+      ],
+    ]);
+  }
+}
+
+class _Bullet extends StatelessWidget {
+  final String text;
+  const _Bullet(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text('•  $text', style: updateStyleOf(context).bodyStyle),
+      );
+}
+
+/// "Versões anteriores (N)": fechado por padrão, abre ao clicar. Só leitura:
+/// o que se instala é sempre a versão nova.
+class _PreviousVersions extends StatefulWidget {
+  final String title;
+  final String? subtitle;
+  final List<UpdateVersionNotesView> versions;
+  const _PreviousVersions(
+      {required this.title, this.subtitle, required this.versions});
+
+  @override
+  State<_PreviousVersions> createState() => _PreviousVersionsState();
+}
+
+class _PreviousVersionsState extends State<_PreviousVersions> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = updateStyleOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _open = !_open),
+          child: Row(children: [
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(s.icons.expand, size: 20, color: s.muted),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.title, style: s.sectionStyle),
+                  if (widget.subtitle case final sub?)
+                    Text(sub, style: s.captionStyle),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      ),
+      if (_open)
+        for (final v in widget.versions) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            Text(v.title,
+                style: s.bodyStyle.copyWith(fontWeight: FontWeight.w600)),
+            if (v.urgencyLabel case final label?) ...[
+              const SizedBox(width: 8),
+              Text(label,
+                  style: s.captionStyle.copyWith(color: s.tone(v.tone))),
+            ],
+          ]),
+          const SizedBox(height: 6),
+          for (final note in v.notes) _Bullet(note),
+          for (final w in v.warnings) _Line(w),
+        ],
     ]);
   }
 }

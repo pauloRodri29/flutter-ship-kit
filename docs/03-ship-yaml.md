@@ -31,6 +31,7 @@ release:
   channel: stable
   architectures: [x64]
   notes_dir: release-notes
+  notes_history: 10
   public_keys: assets/update/public_keys.json
   dart_packages: []
   firebase_rtdb_path: ''
@@ -42,7 +43,7 @@ updater:
 
 kit:
   git: https://github.com/pauloRodri29/flutter-ship-kit.git
-  ref: v0.4.0
+  ref: v0.5.0
 ```
 
 ## Campos
@@ -82,6 +83,7 @@ depois da 1ª release.
 | `channel` | não (`stable`) | minúsculo | canal no manifesto; app e release precisam bater | ⚠️ apps de um canal ignoram releases de outro |
 | `architectures` | não (`[x64]`) | `[x64]` | arquiteturas do instalador (ARM roda o x64 por emulação) | — |
 | `notes_dir` | não (`release-notes`) | caminho relativo | pasta das notas de versão | ✅ mova os arquivos junto |
+| `notes_history` | não (`10`) | número de 0 a 50 | quantas versões anteriores entram no `history` do manifesto, para o modal mostrar o que mudou nas versões puladas; `0` desliga. Ver [06](06-fazer-release.md#histórico-de-versões) | ✅ |
 | `public_keys` | não (`assets/update/public_keys.json`) | caminho relativo | chaves públicas: asset do app e conferência no pipeline | ⚠️ mova o arquivo e rode `add release` |
 | `dart_packages` | não (`[]`) | lista de caminhos | pacotes Dart puros do projeto testados no pipeline (`dart test`) | ✅ |
 | `firebase_rtdb_path` | não (`''`) | `a/b/c` | caminho do aviso em tempo real; vazio desliga. Ver [07-firebase.md](07-firebase.md) | ✅ |
@@ -94,14 +96,14 @@ Caminhos: relativos à raiz, com `/`, sem `..` e sem espaço.
 |---|---|---|---|
 | `state` | não (`none`) | `mobx`, `getx`, `bloc`, `provider`, `none` | arquivo de integração gerado pelo `add updater` |
 | `dir` | não (`lib/app_update`) | dentro de `lib/` | onde ficam os arquivos de integração |
-| `ui` | não (`default`) | `default`, `components`, `custom` | nível de personalização da interface: modelo do `update_ui.dart` e argumentos no `app_update.dart` ([doc 13](13-interface-personalizada.md)). Mudar depois: o `update_ui.dart` (seu) não é tocado; o modelo novo vai para `update_ui_<modo>_exemplo.dart` |
+| `ui` | não (`default`) | `default`, `components`, `custom` | nível de personalização da interface: modelo do `update_ui.dart` e argumentos no `app_update.dart` ([doc 13](13-interface-personalizada.md)). Mudar depois: o `update_ui.dart` (seu) não é tocado; o modelo novo vai para `update_ui_<modo>_example.dart` |
 
 ### `kit`
 
 | Campo | Obrigatório | Formato | Efeito |
 |---|---|---|---|
 | `git` | não (padrão: `https://github.com/pauloRodri29/flutter-ship-kit.git`, o `kitDefaultGit` do `ship`) | URL `https://github.com/...` | de onde vêm os pacotes e o workflow reutilizável |
-| `ref` | não (padrão: a versão do `ship` em uso, ex.: `v0.4.0`) | tag do kit `vX.Y.Z`; branch ou commit só para testar (o `doctor` avisa) | versão do kit usada no pubspec e no `release.yml` |
+| `ref` | não (padrão: a versão do `ship` em uso, ex.: `v0.5.0`) | tag do kit `vX.Y.Z`; branch ou commit só para testar (o `doctor` avisa) | versão do kit usada no pubspec e no `release.yml` |
 
 O `ref` precisa ser uma **tag que existe** no repositório do kit: com uma que
 não existe, o `flutter pub get` falha. A `v0.1.0` nunca foi publicada. Uma

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
@@ -5,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+import '../config.dart';
 import '../kit_pin.dart';
 import '../release.dart';
 import 'base.dart';
@@ -42,6 +44,9 @@ class ManifestCommand extends ShipCommand {
       ..addOption('build', help: 'Build number (o +N do pubspec)')
       ..addOption('installer-x64', help: 'Caminho do instalador x64')
       ..addOption('dist-repo', help: 'DONO/NOME do repositório de distribuição')
+      ..addOption('base-url',
+          help: 'SÓ ENSAIO: http://127.0.0.1:<porta> (o mesmo -RehearsalUrl '
+              'do build). Troca o GitHub e dispensa o --dist-repo.')
       ..addOption('out', defaultsTo: 'dist/version.json');
   }
   @override
@@ -57,10 +62,23 @@ class ManifestCommand extends ShipCommand {
     final version = versionArg();
     final build = int.tryParse(option('build'));
     if (build == null || build < 0) fail('--build inválido');
-    final distRepo = option('dist-repo');
-    if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(distRepo)) {
-      fail('--dist-repo inválido: "$distRepo" (use DONO/NOME; no GitHub é a '
-          'VARIÁVEL UPDATE_DIST_REPO, não secret)');
+    final baseUrl = (argResults!['base-url'] as String? ?? '').trim();
+    final String releases;
+    if (baseUrl.isNotEmpty) {
+      if (!isLoopbackHttpUrl(baseUrl)) {
+        fail('--base-url só aceita endereço local (http://127.0.0.1:<porta> '
+            'ou http://localhost:<porta>): "$baseUrl"');
+      }
+      // O mesmo caminho que o app usa no ensaio: <base>/download/...
+      releases = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+      warn('manifesto de ENSAIO ($releases): nunca publique este arquivo');
+    } else {
+      final distRepo = option('dist-repo');
+      if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(distRepo)) {
+        fail('--dist-repo inválido: "$distRepo" (use DONO/NOME; no GitHub é '
+            'a VARIÁVEL UPDATE_DIST_REPO, não secret)');
+      }
+      releases = 'https://github.com/$distRepo/releases';
     }
 
     final installer = File(p.absolute(root, option('installer-x64')));
@@ -79,12 +97,14 @@ class ManifestCommand extends ShipCommand {
         notes: readNotes(path('${c.notesDir}/$version.json')),
         installers: {
           'x64': {
-            'url':
-                'https://github.com/$distRepo/releases/download/v$version/$setup',
+            'url': '$releases/download/v$version/$setup',
             'size': installer.lengthSync(),
             'sha256': digest.toString(),
           },
         },
+        allowLoopbackHttp: baseUrl.isNotEmpty,
+        history: collectHistory(this, c, version).entries,
+        onWarning: warn,
       );
       final outFile = File(p.absolute(root, argResults!['out'] as String));
       outFile.parent.createSync(recursive: true);
@@ -100,30 +120,47 @@ class ManifestCommand extends ShipCommand {
 /// `ship sign` — assina com UPDATE_SIGNING_KEY.
 class SignCommand extends ShipCommand {
   SignCommand() {
-    argParser.addOption('manifest', defaultsTo: 'dist/version.json');
+    argParser
+      ..addOption('manifest', defaultsTo: 'dist/version.json')
+      ..addOption('key-file',
+          help: 'SÓ ENSAIO: lê a chave privada deste arquivo (o .txt do '
+              '"ship keygen" ou só a chave) em vez de UPDATE_SIGNING_KEY.');
   }
   @override
   final name = 'sign';
   @override
   final description =
       'Assina o manifesto com a chave privada da variável UPDATE_SIGNING_KEY '
-      '(grava <manifesto>.sig). Recusa se a chave não for par de nenhuma '
-      'chave pública do projeto.';
+      '(ou de --key-file, no ensaio) e grava <manifesto>.sig. Recusa se a '
+      'chave não for par de nenhuma chave pública do projeto.';
 
   @override
   Future<int> run() async {
-    final key = signingKey();
+    final keyFile = argResults!['key-file'] as String?;
+    final String key;
+    if (keyFile == null || keyFile.isEmpty) {
+      key = signingKey();
+    } else {
+      final file = File(p.absolute(root, keyFile));
+      if (!file.existsSync()) fail('--key-file não existe: ${file.path}');
+      key = privateKeyFromFile(file.readAsStringSync()) ??
+          fail('não achei a chave privada em ${file.path} (use o .txt do '
+              '"ship keygen" ou um arquivo só com a chave)');
+    }
+    final source = keyFile == null || keyFile.isEmpty
+        ? 'UPDATE_SIGNING_KEY'
+        : 'a chave de $keyFile';
     final keys = readPublicKeys(path(config.publicKeys));
     final String public;
     try {
       public = await publicKeyOf(key);
     } on ReleaseException catch (e) {
-      fail('UPDATE_SIGNING_KEY inválida: ${e.message}');
+      fail('$source inválida: ${e.message}');
     } on FormatException {
-      fail('UPDATE_SIGNING_KEY não é base64 válido');
+      fail('$source não é base64 válido');
     }
     if (!keys.contains(public)) {
-      fail('a chave do UPDATE_SIGNING_KEY (pública $public) NÃO é par de '
+      fail('$source (pública $public) NÃO é par de '
           'nenhuma chave em ${config.publicKeys}. Os apps instalados '
           'rejeitariam a atualização. Corrija o secret ou o arquivo de '
           'chaves (docs/09-problemas.md, "chave não confere").');
@@ -268,6 +305,8 @@ class CiCheckCommand extends ShipCommand {
           validateNotes(readNotes(path(notesFile)), Version.parse(version))
               .map((e) => '$notesFile: $e'));
     }
+    // Notas antigas inválidas só ficam fora do histórico (avisa, não recusa).
+    collectHistory(this, c, Version.parse(version));
 
     if (errors.isNotEmpty) {
       fail('release recusada:\n${errors.map((e) => '  - $e').join('\n')}');
@@ -292,5 +331,62 @@ class CiCheckCommand extends ShipCommand {
     out('Release $version+$build OK');
     outputs.forEach((k, v) => out('  $k: $v'));
     return 0;
+  }
+}
+
+/// Lê o release-notes/ e as tags do git e monta o `history` de [version].
+/// Os avisos saem pelo [ShipCommand.warn] de [cmd]; nada aqui falha a
+/// release.
+NotesHistory collectHistory(ShipCommand cmd, ShipConfig c, Version version) {
+  if (c.notesHistory <= 0) return const NotesHistory([], []);
+  final dir = Directory(cmd.path(c.notesDir));
+  final notes = <Version, Object?>{};
+  if (dir.existsSync()) {
+    for (final f in dir.listSync().whereType<File>()) {
+      final name = p.basename(f.path);
+      final m = RegExp(r'^(\d+\.\d+\.\d+)\.json$').firstMatch(name);
+      if (m == null) continue; // _modelo.json, README.md...
+      Object? content;
+      try {
+        content = jsonDecode(f.readAsStringSync());
+      } on FormatException {
+        content = null;
+      }
+      notes[Version.parse(m[1]!)] = content;
+    }
+  }
+
+  final hasPrevious = notes.keys.any((v) => v < version);
+  final published = hasPrevious ? releasedVersions(cmd.root) : null;
+  final history = buildHistory(
+    version: version,
+    notes: notes,
+    published: published,
+    limit: c.notesHistory,
+    notesDir: c.notesDir,
+  );
+  if (hasPrevious && published == null) {
+    cmd.warn('sem tags vX.Y.Z no git: o histórico usa todas as notas '
+        'anteriores de ${c.notesDir}/ (no pipeline o checkout traz as tags)');
+  }
+  history.warnings.forEach(cmd.warn);
+  return history;
+}
+
+/// Versões com tag `vX.Y.Z` no git (as que foram lançadas), ou `null` se
+/// não houver git ou nenhuma tag.
+Set<Version>? releasedVersions(String root) {
+  try {
+    final r =
+        Process.runSync('git', ['tag', '--list', 'v*'], workingDirectory: root);
+    if (r.exitCode != 0) return null;
+    final out = <Version>{};
+    for (final line in '${r.stdout}'.split('\n')) {
+      final m = RegExp(r'^v(\d+\.\d+\.\d+)$').firstMatch(line.trim());
+      if (m != null) out.add(Version.parse(m[1]!));
+    }
+    return out.isEmpty ? null : out;
+  } on ProcessException {
+    return null;
   }
 }

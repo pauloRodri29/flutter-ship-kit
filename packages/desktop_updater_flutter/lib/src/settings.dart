@@ -53,6 +53,18 @@ class UpdateSettings {
   static const _rtdbUrl = String.fromEnvironment('UPDATE_RTDB_URL');
   static const _rtdbPath = String.fromEnvironment('UPDATE_RTDB_PATH');
   static const _rehearsalUrl = String.fromEnvironment('UPDATE_REHEARSAL_URL');
+  static const _rehearsalVersion =
+      String.fromEnvironment('UPDATE_REHEARSAL_VERSION');
+
+  /// SÓ ENSAIO LOCAL: versão instalada fingida (`X.Y.Z+N`), para o ensaio
+  /// pelo F5 (o `flutter run` não aceita `--build-name`). Vale só junto com
+  /// um [rehearsalUrl] local; fora disso (ou inválida) devolve `null`.
+  static ({String version, int build})? rehearsalVersionOf(
+      String value, String rehearsalUrl) {
+    if (value.isEmpty || !isLoopbackUrl(rehearsalUrl)) return null;
+    final m = RegExp(r'^(\d+\.\d+\.\d+)\+(\d+)$').firstMatch(value.trim());
+    return m == null ? null : (version: m[1]!, build: int.parse(m[2]!));
+  }
 
   /// Lê o build (`--dart-define`), as chaves do asset [keysAsset] e a versão
   /// instalada (package_info_plus).
@@ -72,6 +84,18 @@ class UpdateSettings {
           (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
     } catch (e) {
       log('desktop_updater_flutter: versão instalada desconhecida: $e');
+    }
+    if (_rehearsalVersion.isNotEmpty) {
+      final fake = rehearsalVersionOf(_rehearsalVersion, _rehearsalUrl);
+      if (fake == null) {
+        log('desktop_updater_flutter: UPDATE_REHEARSAL_VERSION ignorada (use '
+            'X.Y.Z+N, junto com um UPDATE_REHEARSAL_URL local)');
+      } else {
+        version = fake.version;
+        build = fake.build;
+        log('desktop_updater_flutter: ENSAIO: versão instalada fingida '
+            '$version+$build');
+      }
     }
     return UpdateSettings(
       appId: appId,

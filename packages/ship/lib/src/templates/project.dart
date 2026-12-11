@@ -2,7 +2,7 @@
 library;
 
 const shipYamlTemplate =
-    r'''# Configuração do flutter-ship-kit. Referência: docs/03-ship-yaml.md do kit.
+    r'''# Configuração do flutter-ship-kit. Referência: @@kit_docs@@/03-ship-yaml.md
 # Depois de mudar, rode: dart run ship:ship add release  (atualiza os gerados)
 ship: 1
 
@@ -32,12 +32,14 @@ release:
   channel: stable
   architectures: [x64]
   notes_dir: release-notes
+  # Versões anteriores mostradas junto com a nova no modal (0 desliga).
+  notes_history: 10
   # Chaves PÚBLICAS de assinatura (asset do app e conferência no pipeline).
   public_keys: assets/update/public_keys.json
   # Pacotes Dart puros do projeto para testar no pipeline (dart test).
   dart_packages: []
   # Aviso em tempo real pelo Firebase RTDB (vazio = desligado).
-  # Ex.: releases/@@binary@@/stable. Ver docs/07-firebase.md.
+  # Ex.: releases/@@binary@@/stable. Ver @@kit_docs@@/07-firebase.md
   firebase_rtdb_path: ''
 
 updater:
@@ -46,7 +48,7 @@ updater:
   # Pasta da integração gerada por "ship add updater".
   dir: lib/app_update
   # Aparência: default (tokens) | components (peças suas) | custom (do zero).
-  # Guia: docs/13-interface-personalizada.md do kit.
+  # Guia: @@kit_docs@@/13-interface-personalizada.md
   ui: default
 
 kit:
@@ -58,12 +60,12 @@ const callerWorkflowTemplate =
     r'''# Release Windows com atualização interna (flutter-ship-kit).
 # Gerado por "ship add release": os valores vêm do ship.yaml.
 #
-# Para publicar (docs/06-fazer-release.md do kit):
+# Para publicar (@@kit_docs@@/06-fazer-release.md):
 #   1. dart run ship:ship prepare X.Y.Z   (versão + notas)
 #   2. commit + push na @@default_branch@@
 #   3. git tag vX.Y.Z && git push origin vX.Y.Z
 #
-# Configuração no GitHub (uma vez): docs/04-github.md do kit.
+# Configuração no GitHub (uma vez): @@kit_docs@@/04-github.md
 name: Release
 
 on:
@@ -121,8 +123,11 @@ recusa a tag se o arquivo faltar ou estiver inválido; confira antes com
 | `notes` | sim | lista de textos | aparece no modal e no "Novidades" depois de atualizar |
 | `warnings` | não | `[{"level": "info" \| "action_required" \| "check", "text": "..."}]` | `check` exige "Estou ciente" antes de instalar |
 
+Mantenha os arquivos antigos no git: quem pula versões vê as notas delas no
+modal (até `release.notes_history` versões com tag, no ship.yaml).
+
 Dicas: escreva para o usuário final (não para o dev), frases curtas, uma
-mudança por linha. Detalhes: docs/06-fazer-release.md do kit.
+mudança por linha. Detalhes: @@kit_docs@@/06-fazer-release.md
 ''';
 
 const publicKeysTemplate = '''{

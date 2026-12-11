@@ -1,5 +1,8 @@
 /// `update_ui.dart`: a aparência da atualização no projeto
 /// (docs/13-interface-personalizada.md). Um modelo por `updater.ui`.
+///
+/// Os modelos têm o marcador `@@kit_docs@@` (pasta `docs` do kit no GitHub,
+/// na tag do `kit.ref`): grave com `render(..., {'kit_docs': ...})`.
 library;
 
 /// Nome do arquivo do projeto, dentro de `updater.dir`.
@@ -8,10 +11,21 @@ const updateUiFile = 'update_ui.dart';
 /// Exemplo gravado ao lado quando o modo muda e o arquivo do projeto já
 /// existe. Com `_` e não `.` no nome: o lint `file_names` (padrão nos
 /// projetos Flutter) recusa ponto no nome de arquivo Dart.
-String updateUiExampleFile(String mode) => 'update_ui_${mode}_exemplo.dart';
+String updateUiExampleFile(String mode) => 'update_ui_${mode}_example.dart';
 
-/// Reconhece os exemplos que sobraram (para o `doctor`).
-final updateUiExamplePattern = RegExp(r'^update_ui_\w+_exemplo\.dart$');
+/// Reconhece os exemplos que sobraram (para o `doctor`), inclusive com o
+/// nome de até a 0.4.0 (`_exemplo`).
+final updateUiExamplePattern =
+    RegExp(r'^update_ui_\w+_(?:example|exemplo)\.dart$');
+
+/// No modo custom, usos que fazem parte da aparência vir do kit
+/// (padrões que podem mudar ao atualizar o kit). Para o `doctor`.
+const customKitLookUses = {
+  '.icons.': 'ícones do UpdateStyle',
+  '.tone(': 'cores de tom do UpdateStyle',
+  'UpdatePulse(': 'pulsar do kit (UpdatePulse)',
+  '.resolve(context)': 'estilo resolvido do kit (textos, medidas, cores)',
+};
 
 /// Marca da primeira linha: `// ship:ui=<modo>`.
 String updateUiMarker(String mode) => '// ship:ui=$mode';
@@ -51,7 +65,7 @@ const _header = r'''
 // Arquivo SEU: o ship cria uma vez e não mexe mais (nem com --force). A 1ª
 // linha diz o modo; o "ship doctor" avisa se ela difere de updater.ui.
 //
-// Três níveis (docs/13-interface-personalizada.md do kit):
+// Três níveis (@@kit_docs@@/13-interface-personalizada.md):
 //   default    — tokens: cores, textos, medidas e ícones (UpdateStyle);
 //   components — troca peças (botão, linha, moldura...) por widgets seus;
 //   custom     — desenha modal, rodapé e "Novidades" do zero.
@@ -115,14 +129,26 @@ UpdateStyle appUpdateStyle(BuildContext context) {
 
 /// Modelos de `update_ui.dart`, por modo. Cada um começa com a marca.
 final updaterUiTemplates = {
-  for (final (mode, extra) in [
-    ('default', ''),
-    ('components', _components),
-    ('custom', _custom),
+  for (final (mode, style, extra) in [
+    ('default', _style, ''),
+    ('components', _style, _components),
+    ('custom', _customStyle, _custom),
   ])
     // (o ''' engole a 1ª quebra de linha de cada trecho: vão aqui)
-    mode: '${updateUiMarker(mode)}\n$_header\n$_style$extra',
+    mode: '${updateUiMarker(mode)}\n$_header\n$style$extra',
 };
+
+/// No custom, o estilo só leva a barreira: o resto da aparência é do
+/// arquivo do projeto, e não muda quando o kit muda um padrão.
+const _customStyle = r'''
+/// No modo custom, só a barreira (o fundo escuro atrás do modal, que não
+/// fecha com clique) vem do estilo: ela é do kit porque garante que o modal
+/// obrigatório não seja contornado. O resto da aparência está neste arquivo.
+UpdateStyle appUpdateStyle(BuildContext context) {
+  // TROQUE: a cor da barreira.
+  return const UpdateStyle(barrier: Color(0x99000000));
+}
+''';
 
 const _components = r'''
 
@@ -169,99 +195,202 @@ final appUpdateComponents = UpdateComponents(
 const _custom = r'''
 
 // Modal, "Novidades" e rodapé do zero, só com widgets básicos do Flutter
-// sobre as visões do kit. Reproduz o visual padrão: troque os pontos
-// marcados com "TROQUE:" pelos widgets do seu sistema de design.
-// Os `switch` são exaustivos e sem caso genérico: se o kit ganhar um status
-// novo, o compilador aponta aqui o que falta tratar.
+// sobre as visões do kit. A APARÊNCIA É TODA DESTE ARQUIVO: cores, ícones,
+// textos, medidas e o pulsar do rodapé. Atualizar o kit não muda nada daqui.
+// Do kit vêm só o conteúdo (as visões: textos, tom, tipo de ícone, botões
+// habilitados), quando mostrar e a barreira atrás do modal.
+// Os valores reproduzem o visual padrão do kit: troque os pontos marcados
+// com "TROQUE:" pelos do seu sistema de design.
+// Os `switch` são exaustivos e sem caso genérico: se o kit ganhar um status,
+// tom ou tipo de ícone novo, o compilador aponta aqui o que falta tratar.
 
-ResolvedUpdateStyle _estilo(BuildContext context) =>
-    UpdateScope.of(context).style.resolve(context);
+// TROQUE: medidas.
+const _radius = 16.0;
+const _maxWidth = 640.0;
+const _maxHeight = 720.0;
+const _padding = EdgeInsets.all(32);
+const _gap = 20.0;
+const _buttonHeight = 48.0;
+const _footerButtonRadius = 24.0;
+
+// TROQUE: cores fixas dos tons (as demais vêm do Theme do app, em _Look).
+const _success = Color(0xFF2E7D32);
+const _warning = Color(0xFFEF6C00);
+const _danger = Color(0xFFC62828);
+
+/// TROQUE: o ícone de cada tipo de linha.
+IconData _iconOf(UpdateIconKind kind) => switch (kind) {
+      UpdateIconKind.pass => Icons.check_circle_outline,
+      UpdateIconKind.fail => Icons.cancel_outlined,
+      UpdateIconKind.acknowledge => Icons.info_outline,
+      UpdateIconKind.blocked => Icons.block,
+      UpdateIconKind.info => Icons.info_outline,
+      UpdateIconKind.warning => Icons.warning_amber_rounded,
+      UpdateIconKind.check => Icons.fact_check_outlined,
+      UpdateIconKind.error => Icons.error_outline,
+      UpdateIconKind.downloaded => Icons.download_done,
+    };
+
+/// Cores e textos, lidos do Theme do app (não do kit).
+/// TROQUE: pelos do seu sistema de design.
+class _Look {
+  final Color accent;
+  final Color muted;
+  final Color surface;
+  final Color border;
+  final Color panel;
+  final TextStyle title;
+  final TextStyle subtitle;
+  final TextStyle section;
+  final TextStyle body;
+  final TextStyle caption;
+  final TextStyle versionValue;
+  final TextStyle countdown;
+  final TextStyle footerVersion;
+  final TextStyle footerLink;
+
+  const _Look._({
+    required this.accent,
+    required this.muted,
+    required this.surface,
+    required this.border,
+    required this.panel,
+    required this.title,
+    required this.subtitle,
+    required this.section,
+    required this.body,
+    required this.caption,
+    required this.versionValue,
+    required this.countdown,
+    required this.footerVersion,
+    required this.footerLink,
+  });
+
+  factory _Look.of(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final muted = theme.hintColor;
+    const none = TextStyle();
+    return _Look._(
+      accent: theme.colorScheme.primary,
+      muted: muted,
+      surface: theme.colorScheme.surface,
+      border: theme.dividerColor,
+      panel: theme.colorScheme.surfaceContainerHighest,
+      title: text.headlineSmall ?? none,
+      subtitle: text.bodyMedium ?? none,
+      section: text.titleSmall ?? none,
+      body: text.bodyMedium ?? none,
+      caption: (text.bodySmall ?? none).copyWith(color: muted),
+      versionValue: text.titleMedium ?? none,
+      countdown: (text.titleSmall ?? none).copyWith(color: _warning),
+      footerVersion: (text.bodySmall ?? none).copyWith(color: muted),
+      footerLink: text.bodySmall ?? none,
+    );
+  }
+
+  /// TROQUE: a cor de cada tom.
+  Color toneColor(UpdateTone tone) => switch (tone) {
+        UpdateTone.neutral => muted,
+        UpdateTone.info => accent,
+        UpdateTone.success => _success,
+        UpdateTone.warning => _warning,
+        UpdateTone.danger => _danger,
+      };
+}
 
 /// O modal de atualização. A barreira escura atrás é do kit; a posição na
 /// tela é sua.
 Widget buildUpdateModal(BuildContext context, UpdateModalView v) {
-  final s = _estilo(context);
-  final (atual, nova) = (v.current, v.next);
-  return _cartao(s, [
+  final look = _Look.of(context);
+  final (current, next) = (v.current, v.next);
+  return _card(look, [
     // TROQUE: os seus textos.
-    Text(v.title, style: s.titleStyle),
+    Text(v.title, style: look.title),
     const SizedBox(height: 8),
-    Text(v.subtitle, style: s.subtitleStyle),
-    if (atual != null && nova != null) ...[
-      SizedBox(height: s.gap),
+    Text(v.subtitle, style: look.subtitle),
+    if (current != null && next != null) ...[
+      const SizedBox(height: _gap),
       Row(children: [
-        Expanded(child: _versao(s, atual)),
-        Expanded(child: _versao(s, nova)),
+        Expanded(child: _version(look, current)),
+        Expanded(child: _version(look, next)),
       ]),
     ],
-    if (v.releaseNotes case final notas?) ...[
-      SizedBox(height: s.gap),
-      Text(notas.title, style: s.sectionStyle),
+    if (v.releaseNotes case final notes?) ...[
+      const SizedBox(height: _gap),
+      // Uma versão pulada era mais urgente que a nova.
+      if (notes.urgencyNotice case final notice?) _line(look, notice),
+      Text(notes.title, style: look.section),
       const SizedBox(height: 8),
-      if (notas.notes.isEmpty)
-        Text(notas.emptyText, style: s.bodyStyle.copyWith(color: s.muted)),
-      for (final nota in notas.notes) Text('•  $nota', style: s.bodyStyle),
-      if (notas.warnings.isNotEmpty) ...[
+      if (notes.notes.isEmpty)
+        Text(notes.emptyText, style: look.body.copyWith(color: look.muted)),
+      for (final note in notes.notes) Text('•  $note', style: look.body),
+      if (notes.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
-        Text(notas.warningsTitle, style: s.sectionStyle),
+        Text(notes.warningsTitle, style: look.section),
         const SizedBox(height: 8),
-        for (final aviso in notas.warnings) _linha(s, aviso),
+        for (final warning in notes.warnings) _line(look, warning),
       ],
+      _previousVersions(
+          look, notes.previousTitle, notes.changesSince, notes.previous),
     ],
-    SizedBox(height: s.gap),
-    _status(s, v.status),
-    if (v.checklist case final lista?) ...[
-      SizedBox(height: s.gap),
-      _checklist(s, lista),
+    const SizedBox(height: _gap),
+    _status(look, v.status),
+    if (v.checklist case final checklist?) ...[
+      const SizedBox(height: _gap),
+      _checklist(look, checklist),
     ],
-    if (v.countdown case final contagem?) ...[
+    if (v.countdown case final countdown?) ...[
       const SizedBox(height: 16),
-      Text(contagem, style: s.countdownStyle),
+      Text(countdown, style: look.countdown),
     ],
     const SizedBox(height: 16),
-    Text(v.restartNotice, style: s.captionStyle),
+    Text(v.restartNotice, style: look.caption),
     const SizedBox(height: 24),
-    if (v.primary case final principal?) _botao(s, principal),
+    if (v.primary case final primary?) _button(look, primary),
     if (v.primary != null && v.secondary != null) const SizedBox(height: 12),
-    if (v.secondary case final secundario?) _botao(s, secundario),
+    if (v.secondary case final secondary?) _button(look, secondary),
   ]);
 }
 
 /// "Novidades da versão X", logo depois de atualizar.
 Widget buildWhatsNew(BuildContext context, WhatsNewView v) {
-  final s = _estilo(context);
-  return _cartao(s, [
-    Icon(s.icons.whatsNew, size: 40, color: s.accent),
+  final look = _Look.of(context);
+  return _card(look, [
+    // TROQUE: o ícone do topo.
+    Icon(Icons.celebration_outlined, size: 40, color: look.accent),
     const SizedBox(height: 12),
-    Text(v.title, style: s.titleStyle),
+    Text(v.title, style: look.title),
     const SizedBox(height: 8),
-    Text(v.subtitle, style: s.subtitleStyle),
-    SizedBox(height: s.gap),
-    for (final nota in v.notes)
-      _linha(
-          s,
+    Text(v.subtitle, style: look.subtitle),
+    const SizedBox(height: _gap),
+    for (final note in v.notes)
+      _line(
+          look,
           UpdateLineView(
-              text: nota, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
+              text: note, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
+    _previousVersions(look, v.previousTitle, v.changesSince, v.previous),
     const SizedBox(height: 24),
-    _botao(s, v.close),
+    _button(look, v.close),
   ]);
 }
 
 /// Versão instalada + "Atualização disponível" / "Verificar atualização".
 Widget buildUpdateFooter(BuildContext context, UpdateFooterView v,
     {required bool showVersion}) {
-  final s = _estilo(context);
-  final versao = Text(v.versionText, style: s.footerVersionStyle);
-  final Widget acao = switch (v.action) {
+  final look = _Look.of(context);
+  final version = Text(v.versionText, style: look.footerVersion);
+  final Widget action = switch (v.action) {
     // Atualização desligada (ex.: flutter run sem --dart-define).
     UpdateFooterHidden() => const SizedBox.shrink(),
     UpdateFooterAvailable(:final label, :final pulsing, :final onTap) =>
-      UpdatePulse(
-        active: pulsing,
+      _Pulse(
+        active: pulsing, // pulsa até o usuário abrir o modal
+        glow: look.accent,
         // TROQUE: o botão de destaque do seu sistema de design.
         child: FilledButton.icon(
           onPressed: onTap,
-          icon: Icon(s.icons.footerUpdate, size: 18),
+          icon: const Icon(Icons.system_update_alt, size: 18),
           label: Text(label),
         ),
       ),
@@ -269,42 +398,42 @@ Widget buildUpdateFooter(BuildContext context, UpdateFooterView v,
       // TROQUE: o link/botão discreto do seu sistema de design.
       TextButton.icon(
         onPressed: onCheck, // null enquanto verifica ou mostra o resultado
-        icon: Icon(s.icons.refresh, size: 16, color: s.tone(tone)),
+        icon: Icon(Icons.refresh, size: 16, color: look.toneColor(tone)),
         label: Text(text,
-            style: s.footerLinkStyle.copyWith(color: s.tone(tone))),
+            style: look.footerLink.copyWith(color: look.toneColor(tone))),
       ),
   };
   return Row(mainAxisSize: MainAxisSize.min, children: [
-    acao,
-    if (showVersion) ...[const SizedBox(width: 12), versao],
+    action,
+    if (showVersion) ...[const SizedBox(width: 12), version],
   ]);
 }
 
 /// TROQUE: o cartão (modal) do seu sistema de design.
-Widget _cartao(ResolvedUpdateStyle s, List<Widget> filhos) => Center(
+Widget _card(_Look look, List<Widget> children) => Center(
       child: Container(
         constraints:
-            BoxConstraints(maxWidth: s.maxWidth, maxHeight: s.maxHeight),
+            const BoxConstraints(maxWidth: _maxWidth, maxHeight: _maxHeight),
         margin: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: s.surface,
-          borderRadius: BorderRadius.circular(s.radius),
-          border: Border.all(color: s.border),
+          color: look.surface,
+          borderRadius: BorderRadius.circular(_radius),
+          border: Border.all(color: look.border),
         ),
         child: SingleChildScrollView(
-          padding: s.padding,
+          padding: _padding,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: filhos,
+            children: children,
           ),
         ),
       ),
     );
 
 /// TROQUE: o botão do seu sistema de design. `onTap == null` = desabilitado.
-Widget _botao(ResolvedUpdateStyle s, UpdateAction a) {
-  final filho = Row(mainAxisSize: MainAxisSize.min, children: [
+Widget _button(_Look look, UpdateAction a) {
+  final child = Row(mainAxisSize: MainAxisSize.min, children: [
     if (a.loading) ...[
       const SizedBox(
           width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -312,38 +441,73 @@ Widget _botao(ResolvedUpdateStyle s, UpdateAction a) {
     ],
     Flexible(child: Text(a.label, textAlign: TextAlign.center)),
   ]);
-  final tamanho = Size.fromHeight(s.buttonHeight);
+  const size = Size.fromHeight(_buttonHeight);
   return a.primary
       ? FilledButton(
           onPressed: a.onTap,
           style: FilledButton.styleFrom(
-              minimumSize: tamanho, backgroundColor: s.accent),
-          child: filho)
+              minimumSize: size, backgroundColor: look.accent),
+          child: child)
       : OutlinedButton(
           onPressed: a.onTap,
-          style: OutlinedButton.styleFrom(minimumSize: tamanho),
-          child: filho);
+          style: OutlinedButton.styleFrom(minimumSize: size),
+          child: child);
+}
+
+/// TROQUE: as versões que o usuário pulou, num card que abre ao clicar.
+/// Só exibição: o que se instala é sempre a versão nova. Os dados estão em
+/// `versions` (a nova primeiro): dá para mostrar em lista, num modal
+/// próprio, como preferir.
+Widget _previousVersions(_Look look, String? title, String? subtitle,
+    Iterable<UpdateVersionNotesView> versions) {
+  if (versions.isEmpty) return const SizedBox.shrink();
+  return ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 8),
+    shape: const Border(),
+    collapsedShape: const Border(),
+    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+    title: Text(title ?? '', style: look.section),
+    subtitle: subtitle == null ? null : Text(subtitle, style: look.caption),
+    children: [
+      for (final version in versions) ...[
+        const SizedBox(height: 8),
+        Row(children: [
+          Text(version.title,
+              style: look.body.copyWith(fontWeight: FontWeight.w600)),
+          if (version.urgencyLabel case final label?) ...[
+            const SizedBox(width: 8),
+            Text(label,
+                style: look.caption
+                    .copyWith(color: look.toneColor(version.tone))),
+          ],
+        ]),
+        const SizedBox(height: 4),
+        for (final note in version.notes) Text('•  $note', style: look.body),
+        for (final warning in version.warnings) _line(look, warning),
+      ],
+    ],
+  );
 }
 
 /// TROQUE: a linha com ícone (avisos, critérios, motivos, status).
-Widget _linha(ResolvedUpdateStyle s, UpdateLineView l) => Padding(
+Widget _line(_Look look, UpdateLineView l) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(s.icons.of(l.icon), size: 20, color: s.tone(l.tone)),
+        Icon(_iconOf(l.icon), size: 20, color: look.toneColor(l.tone)),
         const SizedBox(width: 10),
-        Expanded(child: Text(l.text, style: s.bodyStyle)),
+        Expanded(child: Text(l.text, style: look.body)),
       ]),
     );
 
-Widget _versao(ResolvedUpdateStyle s, UpdateVersionView v) =>
+Widget _version(_Look look, UpdateVersionView v) =>
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(v.label, style: s.captionStyle),
+      Text(v.label, style: look.caption),
       const SizedBox(height: 4),
-      Text(v.value, style: s.versionValueStyle),
+      Text(v.value, style: look.versionValue),
     ]);
 
-Widget _status(ResolvedUpdateStyle s, UpdateStatusView status) =>
-    switch (status) {
+Widget _status(_Look look, UpdateStatusView status) => switch (status) {
       UpdateStatusChecking(:final text) ||
       UpdateStatusInstalling(:final text) =>
         Row(children: [
@@ -351,30 +515,31 @@ Widget _status(ResolvedUpdateStyle s, UpdateStatusView status) =>
           SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: s.accent),
+            child:
+                CircularProgressIndicator(strokeWidth: 2.5, color: look.accent),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: s.bodyStyle)),
+          Expanded(child: Text(text, style: look.body)),
         ]),
       UpdateStatusDownloading(:final text, :final fraction) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(text, style: s.bodyStyle),
+          Text(text, style: look.body),
           const SizedBox(height: 8),
           // TROQUE: a sua barra de progresso.
-          LinearProgressIndicator(value: fraction, color: s.accent),
+          LinearProgressIndicator(value: fraction, color: look.accent),
         ]),
-      UpdateStatusUpToDate(:final text) => _linha(
-          s,
+      UpdateStatusUpToDate(:final text) => _line(
+          look,
           UpdateLineView(
               text: text, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
-      UpdateStatusReady(:final text) => _linha(
-          s,
+      UpdateStatusReady(:final text) => _line(
+          look,
           UpdateLineView(
               text: text,
               tone: UpdateTone.success,
               icon: UpdateIconKind.downloaded)),
-      UpdateStatusError(:final text) => _linha(
-          s,
+      UpdateStatusError(:final text) => _line(
+          look,
           UpdateLineView(
               text: text, tone: UpdateTone.danger, icon: UpdateIconKind.error)),
       // Disponível: os botões dizem o resto.
@@ -383,35 +548,105 @@ Widget _status(ResolvedUpdateStyle s, UpdateStatusView status) =>
 
 /// "Antes de atualizar": critérios do projeto, motivos do aparelho e
 /// "Estou ciente".
-Widget _checklist(ResolvedUpdateStyle s, UpdateChecklistView lista) {
-  final ciencia = lista.acknowledge;
+Widget _checklist(_Look look, UpdateChecklistView checklist) {
+  final acknowledge = checklist.acknowledge;
   return Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: s.panel,
-      borderRadius: BorderRadius.circular(s.radius / 2),
+      color: look.panel,
+      borderRadius: BorderRadius.circular(_radius / 2),
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(lista.title, style: s.sectionStyle),
+      Text(checklist.title, style: look.section),
       const SizedBox(height: 10),
-      for (final criterio in lista.criteria) ...[
-        _linha(s, criterio.line),
-        if (criterio.fix case final correcao?) ...[
-          _botao(s, correcao),
+      for (final criterion in checklist.criteria) ...[
+        _line(look, criterion.line),
+        if (criterion.fix case final fix?) ...[
+          _button(look, fix),
           const SizedBox(height: 8),
         ],
       ],
-      for (final motivo in lista.engine) _linha(s, motivo),
-      if (ciencia != null)
+      for (final reason in checklist.engine) _line(look, reason),
+      if (acknowledge != null)
         // TROQUE: a sua caixa de marcar.
         CheckboxListTile(
-          value: ciencia.value,
-          onChanged: (marcado) => ciencia.onChanged(marcado ?? false),
-          title: Text(ciencia.text, style: s.bodyStyle),
+          value: acknowledge.value,
+          onChanged: (checked) => acknowledge.onChanged(checked ?? false),
+          title: Text(acknowledge.text, style: look.body),
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
     ]),
   );
+}
+
+/// Pulsar do botão do rodapé enquanto o modal está fechado.
+/// TROQUE: duração, escala e brilho.
+class _Pulse extends StatefulWidget {
+  final bool active;
+  final Color glow;
+  final Widget child;
+  const _Pulse({required this.active, required this.glow, required this.child});
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 750));
+
+  @override
+  void initState() {
+    super.initState();
+    _apply();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Pulse oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) _apply();
+  }
+
+  void _apply() {
+    if (widget.active) {
+      _controller.repeat(reverse: true);
+    } else {
+      _controller
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final t = Curves.easeInOut.transform(_controller.value);
+          return Transform.scale(
+            scale: 1 + 0.06 * t,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(_footerButtonRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.glow.withValues(alpha: 0.45 * t),
+                    blurRadius: 6 + 10 * t,
+                    spreadRadius: 1 + 3 * t,
+                  ),
+                ],
+              ),
+              child: child,
+            ),
+          );
+        },
+      );
 }
 ''';

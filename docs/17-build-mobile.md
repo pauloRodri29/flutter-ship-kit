@@ -17,7 +17,7 @@ projeto só mobile. Lê só o `pubspec.yaml`.
 Num projeto só mobile, que não tem o kit no pubspec:
 
 ```powershell
-dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.4.0
+dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.5.0
 ship build
 ```
 
@@ -70,7 +70,7 @@ Sem perguntas (script):
 ship build apk --yes --type patch --name "Transfer" --reason "Cores novas" --change "Tema" --change "Bordas" --commit
 ```
 
-Todas as opções: [11, build](11-referencia-cli.md#build).
+Todas as opções: [11, build](11-referencia-cli.md#build-apkappbundleipa).
 
 ## Que número subir
 
