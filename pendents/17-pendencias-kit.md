@@ -17,6 +17,7 @@
 | 7 | [Modos de interface: o que falta](#7-modos-de-interface-o-que-falta) | Baixa | Pontos de melhoria nos três modos | 🟡 0.5.0 em parte (ver o item) |
 | 8 | [Outros pontos conhecidos](#8-outros-pontos-conhecidos) | Baixa | Rede limitada, Android, teste instável | 🟡 teste instável resolvido na 0.4.0; o resto aberto |
 | 9 | [Modo `custom`: o que é do kit e o que deveria ser do projeto](#9-modo-custom-o-que-é-do-kit-e-o-que-deveria-ser-do-projeto) | Média | Ícones, tons e pulsar ainda vêm do kit no `custom` e podem mudar ao atualizar o kit | ✅ 0.5.0 (validado; ver respostas no item) |
+| 10 | [Atualização interna no Android (APK)](18-atualizacao-android.md) | Média | O app Android só recebe versão nova por `.apk` manual | Aberta (plano para a 0.6.0) |
 
 > **0.5.0 lançada em 2026-12-11** (tag `v0.5.0`), validada no app de teste
 > (releases 0.0.7 a 0.0.9). No AmorimPCP: `kit.ref: v0.5.0` no `ship.yaml` e
