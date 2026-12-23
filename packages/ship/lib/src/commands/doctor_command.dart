@@ -505,6 +505,25 @@ class DoctorCommand extends ShipCommand {
     } else {
       ok('Android: HTTP do ensaio só no debug');
     }
+    final props = _read('android/key.properties');
+    if (props != null) {
+      final store = RegExp(r'^\s*storeFile\s*[=:]\s*(.+?)\s*$', multiLine: true)
+          .firstMatch(props)?[1];
+      if (store == null) {
+        error('android/key.properties sem storeFile', guide);
+      } else {
+        final file =
+            p.isAbsolute(store) ? store : p.join(root, 'android', 'app', store);
+        if (!File(file).existsSync()) {
+          error(
+              'android/key.properties aponta para $store, que não existe: '
+                  'o release sai com a chave de debug ou falha',
+              'confira o caminho da chave ($guide)');
+        } else {
+          ok('Android: key.properties aponta para uma chave que existe');
+        }
+      }
+    }
     final keys = _git(
         ['ls-files', '--', 'android/key.properties', '*.jks', '*.keystore']);
     if (keys != null && keys.trim().isNotEmpty) {

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../release.dart';
+import '../terminal.dart';
 import 'base.dart';
 
 /// `ship keygen` — novo par de chaves de assinatura.
@@ -96,21 +97,16 @@ ${pair.privateKey}
     // Só copia se der para esperar o Enter e limpar depois: sem terminal de
     // verdade (script, CI, entrada de NUL no Windows) a privada ficaria na
     // área de transferência.
-    final copied = (argResults!['clipboard'] as bool) && _interactive()
-        ? await _copy(pair.privateKey)
+    final copied = (argResults!['clipboard'] as bool) && isInteractive()
+        ? await copyToClipboard(pair.privateKey)
         : false;
     if (copied) {
       out('');
       out('A chave PRIVADA está na área de transferência.');
       out('Cole em GitHub > Settings > Secrets and variables > Actions > '
           'Repository secrets > UPDATE_SIGNING_KEY (crie ou "Update").');
-      stdout.write('Tecle Enter depois de salvar o secret... ');
-      try {
-        stdin.readLineSync();
-      } on StdinException {
-        out('');
-      }
-      await _copy('');
+      waitEnter('Tecle Enter depois de salvar o secret... ');
+      await copyToClipboard('');
       out('Área de transferência limpa.');
     } else {
       out('Copie a PRIVADA do arquivo acima para o secret UPDATE_SIGNING_KEY.');
@@ -146,46 +142,5 @@ Falta:
           'Rode "ship add release" (adiciona /chave-assinatura*.txt) ou use '
           '--backup fora do projeto.');
     }
-  }
-
-  /// Terminal de verdade, onde dá para ler o Enter. No Windows, entrada
-  /// vinda de NUL diz `hasTerminal` = true, mas ler o modo de linha falha.
-  static bool _interactive() {
-    if (!stdin.hasTerminal) return false;
-    try {
-      stdin.lineMode;
-      return true;
-    } on StdinException {
-      return false;
-    }
-  }
-
-  /// Área de transferência do sistema. Texto vazio limpa.
-  static Future<bool> _copy(String text) async {
-    final candidates = Platform.isWindows
-        ? [
-            ['clip']
-          ]
-        : Platform.isMacOS
-            ? [
-                ['pbcopy']
-              ]
-            : [
-                ['wl-copy'],
-                ['xclip', '-selection', 'clipboard'],
-                ['xsel', '--clipboard', '--input'],
-              ];
-    for (final cmd in candidates) {
-      try {
-        final proc = await Process.start(cmd.first, cmd.sublist(1),
-            runInShell: Platform.isWindows);
-        proc.stdin.write(text);
-        await proc.stdin.close();
-        if (await proc.exitCode == 0) return true;
-      } on ProcessException {
-        continue;
-      }
-    }
-    return false;
   }
 }

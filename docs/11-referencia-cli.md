@@ -116,6 +116,26 @@ Novo par Ed25519.
 | terminal | só a pública |
 | Erro | lista não vazia sem `--add`/`--replace`; `--backup` dentro do projeto e não ignorado pelo git; git ausente com backup dentro do projeto |
 
+## android-keygen
+
+Chave de release do Android. Roda no computador de quem cuida das releases.
+
+| Entrada | Descrição |
+|---|---|
+| senha | digitada duas vezes, sem aparecer; sem terminal, da variável `ANDROID_KEYSTORE_PASSWORD`. Mínimo 8 caracteres, ASCII sem espaço. Vale para o `.jks` e para a chave |
+| `--keystore <arquivo.jks>` | onde criar (padrão: `chaves-android/<projeto>-release.jks` na pasta do usuário) |
+| `--alias <nome>` | padrão `release` |
+| `--dname <dono>` | padrão `CN=<app.name>` (ou o nome do pacote, sem `ship.yaml`) |
+| `--keytool <caminho>` | padrão: `JAVA_HOME`, PATH ou o Java do Android Studio |
+| `--[no-]clipboard` | copiar o `.jks` em base64 (padrão: sim, se houver terminal) |
+
+| Saída | |
+|---|---|
+| cria | o `.jks` (RSA 4096, PKCS12, validade de 10000 dias) e `android/key.properties` |
+| terminal | a impressão SHA-256 e os secrets a cadastrar; **nunca** a senha |
+| área de transferência | o `.jks` em base64; espera Enter e limpa |
+| Erro | sem a pasta `android`; `key.properties` já existe ou fora do `.gitignore`; `.jks` dentro do projeto ou de um repositório git, ou já existente; senha fraca; `keytool` não encontrado |
+
 ## doctor
 
 Confere tudo; não grava nada.

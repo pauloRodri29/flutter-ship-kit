@@ -1077,4 +1077,106 @@ android {
     expect(read('.github/workflows/release.yml'),
         contains('/.github/workflows/windows-release.yml@'));
   });
+
+  test('android-keygen: .jks fora do projeto, key.properties fora do git',
+      () async {
+    final keytool = _keytool();
+    if (keytool == null) {
+      markTestSkipped('keytool não encontrado (JAVA_HOME ou PATH)');
+      return;
+    }
+    void write(String rel, String content) => File(p.join(dir.path, rel))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(content);
+    final keys = await Directory.systemTemp.createTemp('ship_keys_');
+    addTearDown(() async {
+      await keys.delete(recursive: true);
+      final android = Directory(p.join(dir.path, 'android'));
+      if (android.existsSync()) android.deleteSync(recursive: true);
+    });
+    final jks = p.join(keys.path, 'demo-release.jks');
+    const password = 'senha-de-teste-123';
+    Future<ProcessResult> keygen(List<String> extra, {String pw = password}) =>
+        ship(['android-keygen', '--keystore', jks, ...extra],
+            env: {'ANDROID_KEYSTORE_PASSWORD': pw});
+
+    // sem a pasta android
+    var r = await keygen([]);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('não tem a pasta android'));
+
+    // key.properties precisa estar no .gitignore
+    write('android/app/build.gradle.kts', 'android {}');
+    r = await keygen([]);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('NÃO está no .gitignore'));
+    write('android/.gitignore', 'key.properties\n');
+
+    // .jks dentro do projeto, senha fraca
+    r = await ship(['android-keygen', '--keystore', 'chaves/x.jks'],
+        env: {'ANDROID_KEYSTORE_PASSWORD': password});
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('dentro do projeto'));
+    r = await keygen([], pw: 'curta');
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('8 caracteres'));
+    r = await keygen([], pw: 'com espaço 123');
+    expect(r.exitCode, 1);
+    expect(File(jks).existsSync(), isFalse);
+
+    // cria
+    r = await keygen([]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(File(jks).existsSync(), isTrue);
+    final props = read('android/key.properties');
+    expect(props, contains('storeFile=${jks.replaceAll(r'\', '/')}\n'));
+    expect(props, contains('keyAlias=release\n'));
+    expect(props, contains('storePassword=$password\n'));
+    expect('${r.stdout}${r.stderr}', isNot(contains(password)));
+    expect(r.stdout, contains('ANDROID_CERT_SHA256'));
+    expect(r.stdout, contains('seção 3.2')); // Gradle sem o key.properties
+
+    // a impressão mostrada é a do keytool
+    final list = Process.runSync(keytool, [
+      '-list',
+      '-v',
+      '-keystore',
+      jks,
+      '-alias',
+      'release',
+      '-storepass:env',
+      'PW'
+    ], environment: {
+      'PW': password
+    });
+    final sha =
+        RegExp(r'SHA256:\s*([0-9A-F:]{95})').firstMatch('${list.stdout}')![1]!;
+    expect(r.stdout, contains(sha));
+
+    // nunca troca a chave nem sobrescreve o .jks
+    r = await keygen([]);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('já existe'));
+    File(p.join(dir.path, 'android', 'key.properties')).deleteSync();
+    r = await keygen([]);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('nunca sobrescrevo'));
+  });
+}
+
+/// keytool do JAVA_HOME ou do PATH; `null` sem Java.
+String? _keytool() {
+  final exe = Platform.isWindows ? 'keytool.exe' : 'keytool';
+  final home = Platform.environment['JAVA_HOME'];
+  final dirs = [
+    if (home != null) p.join(home, 'bin'),
+    ...(Platform.environment['PATH'] ?? '')
+        .split(Platform.isWindows ? ';' : ':'),
+  ];
+  for (final d in dirs) {
+    if (d.isEmpty) continue;
+    final f = File(p.join(d, exe));
+    if (f.existsSync()) return f.path;
+  }
+  return null;
 }

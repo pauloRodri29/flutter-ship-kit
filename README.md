@@ -84,7 +84,7 @@ o que ler em cada situação e traz o glossário.
 | 15 | [Como funciona por dentro](docs/15-como-funciona.md) | Cada etapa da tag ao app reaberto: pipeline, manifesto, validação, estados, download, instalador, arquivos na máquina, rede, tempos e limites |
 | 16 | [Riscos e modelo de ameaças](docs/16-riscos.md) | O que o kit protege e o que não protege, raízes de confiança, riscos de operação e checklist antes de produção |
 | 17 | [Build mobile](docs/17-build-mobile.md) | `ship build`: APK/AAB/IPA local com versão, histórico e arquivo versionado em `release-project/`, sem publicar |
-| 18 | [Atualização no Android](docs/18-android.md) | O `.apk` na mesma release do Windows e a atualização pelo app (o usuário confirma): chave de release, Gradle, secrets, pipeline, ensaio |
+| 18 | [Atualização no Android](docs/18-android.md) | O `.apk` na mesma release do Windows e a atualização pelo app (o usuário confirma): chave de release (`ship android-keygen`), Gradle, secrets, pipeline, ensaio |
 
 ## Limites atuais
 

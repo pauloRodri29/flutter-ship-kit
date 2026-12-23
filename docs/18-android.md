@@ -49,24 +49,57 @@ estão fora do kit.
 
 ### 3.1 Criar a chave de release
 
-**A chave é criada e guardada por quem é responsável pelas releases. Nunca
-por um agente nem por uma ferramenta de terceiros.** No terminal, fora da
-pasta do projeto:
+**A chave é criada e guardada por quem é responsável pelas releases, no
+próprio computador. Nunca por um agente, nem em chat, e-mail ou pipeline.**
+Na raiz do projeto:
 
 ```powershell
-keytool -genkeypair -v -keystore C:\chaves\meu-app-release.jks `
-  -keyalg RSA -keysize 4096 -validity 10000 -alias release
+dart run ship:ship android-keygen
 ```
+
+O comando:
+
+1. pede a senha duas vezes, sem mostrar na tela (mínimo 8 caracteres, sem
+   acento nem espaço). A mesma senha vale para o `.jks` e para a chave;
+2. cria o `.jks` **fora do projeto**, em
+   `chaves-android/<projeto>-release.jks` na pasta do usuário (outro lugar:
+   `--keystore`). Recusa um caminho dentro do projeto ou de outro
+   repositório git e nunca sobrescreve um `.jks` que já existe;
+3. grava o `android/key.properties` (recusa se ele não estiver no
+   `.gitignore` ou se já existir: a chave atual é a que os aparelhos
+   aceitam);
+4. mostra a impressão **SHA-256** do certificado (variável
+   `ANDROID_CERT_SHA256`, passo 3.5);
+5. copia o `.jks` em base64 para a área de transferência, espera você colar
+   no secret `ANDROID_KEYSTORE_BASE64` e limpa;
+6. lista os secrets que faltam cadastrar.
+
+Ele usa o `keytool` do Java (o do `JAVA_HOME`, do PATH ou o do Android
+Studio; outro: `--keytool`).
 
 | Guarde | Onde |
 |---|---|
-| O `.jks` e as duas senhas | Fora do repositório, **com cópia offline**. Perder a chave significa que nenhum aparelho atualiza mais sem desinstalar o app, e desinstalar apaga os dados locais |
-| Impressão SHA-256 do certificado | Variável `ANDROID_CERT_SHA256` no GitHub (3.5). Para ver: `keytool -list -v -keystore C:\chaves\meu-app-release.jks -alias release` |
+| O `.jks` e a senha | Fora do computador também: cofre de senhas e uma cópia offline. Perder a chave significa que nenhum aparelho atualiza mais sem desinstalar o app, e desinstalar apaga os dados locais |
+| Impressão SHA-256 | Variável `ANDROID_CERT_SHA256` no GitHub (3.5). Para ver de novo: `keytool -list -v -keystore <arquivo.jks> -alias release` |
+
+<details>
+<summary>Sem o comando (keytool à mão)</summary>
+
+No terminal, fora da pasta do projeto:
+
+```powershell
+keytool -genkeypair -v -keystore C:\chaves\meu-app-release.jks `
+  -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias release
+```
+
+Depois, o `android/key.properties` do passo 3.2 e o base64 do passo 3.5.
+
+</details>
 
 ### 3.2 Gradle: chave de release com `key.properties`, debug sem ele
 
 `android/key.properties`, ignorado pelo git (o `.gitignore` do Flutter já
-ignora):
+ignora). O `android-keygen` grava este arquivo; à mão:
 
 ```properties
 storeFile=C:/chaves/meu-app-release.jks
@@ -165,10 +198,10 @@ environment (`release`), os secrets podem ficar nele:
 
 | Nome | Tipo | Valor |
 |---|---|---|
-| `ANDROID_KEYSTORE_BASE64` | secret | o `.jks` em base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\chaves\meu-app-release.jks'))` |
+| `ANDROID_KEYSTORE_BASE64` | secret | o `.jks` em base64: o `android-keygen` copia para a área de transferência. À mão: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\chaves\meu-app-release.jks'))` |
 | `ANDROID_KEYSTORE_PASSWORD` | secret | senha do `.jks` |
-| `ANDROID_KEY_ALIAS` | secret | `release` (o `-alias` do passo 3.1) |
-| `ANDROID_KEY_PASSWORD` | secret | senha da chave |
+| `ANDROID_KEY_ALIAS` | secret | `release` (o `--alias` do passo 3.1) |
+| `ANDROID_KEY_PASSWORD` | secret | senha da chave (com o `android-keygen`, a mesma do `.jks`) |
 | `ANDROID_CERT_SHA256` | **variável** | impressão SHA-256 do certificado (3.1). Opcional, mas recomendada: o pipeline recusa um `.apk` assinado com outra chave |
 
 Os segredos de sempre (`UPDATE_SIGNING_KEY`, `DIST_TOKEN`) continuam

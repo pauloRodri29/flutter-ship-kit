@@ -178,15 +178,15 @@ O gatilho continua só nas tags `vX.Y.Z`: as tags `android/...` criadas pelo `sh
 
 ## 9. Andamento (branch `release/0.6.0`)
 
-| Fase | Estado em 2026-12-19 |
+| Fase | Estado em 2026-12-23 |
 |---|---|
-| 0 | ✅ regra da Google conferida (risco 1). Falta: keystore de teste do ship-teste (criada pelo responsável) e aparelho de teste |
+| 0 | ✅ regra da Google conferida (risco 1); keystore de teste do ship-teste criada pelo responsável; emulador de teste |
 | 1. Motor | ✅ `LaunchResult`, `UpdateReady.lastAttempt`, crítica sem contagem, `.apk` baixado com a extensão certa, correção da checagem durante a instalação. Testes: app Windows ignora `android`; app Android escolhe o `.apk`; cancelar, permissão e instalar; checagem com a confirmação aberta |
-| 2. Plugin Kotlin | ✅ escrito e compilado num app de teste (`flutter build apk`); permissões mescladas conferidas. **Falta validar em aparelho** |
+| 2. Plugin Kotlin | ✅ escrito, compilado e validado no emulador (fase 6) |
 | 3. Pacote Flutter | ✅ settings (`path_provider`), launcher, controller (Permitir e retomada), views, textos e modal padrão. Testes com o canal simulado |
-| 4. CLI | ✅ `android.enabled`, `manifest --installer-android`, `ci-check`, `doctor`, `add release`, `ship build apk` com volta para debug |
-| 5. Pipeline | 🟡 `app-release.yml` escrito, com as regras no `workflow_test.dart`. **Falta rodar de verdade** (ship-teste com Android e a reassinatura pelo `apksigner`) |
-| 6. Validação | ⏳ depende do aparelho e da keystore de teste |
+| 4. CLI | ✅ `android.enabled`, `manifest --installer-android`, `ci-check`, `doctor`, `add release`, `ship build apk` com volta para debug e `android-keygen` (chave de release no computador do responsável) |
+| 5. Pipeline | ✅ rodou no ship-teste (0.0.10 a 0.0.12). Correção: a conferência do `apksigner` aceita o formato novo do build-tools (`V3.0 Signer: ...`) |
+| 6. Validação | ✅ ship-teste: instalar o `.apk` da release (0.0.10); atualização normal com Permitir, cancelar e instalar (0.0.11); crítica sem contagem e sem pedir a permissão de novo (0.0.12); sem internet; Windows 0.0.9 → 0.0.12 com a contagem e as versões anteriores |
 | 7. Docs e lançamento | 🟡 guia `docs/18-android.md`, 00, 03, 04, 11, README e CHANGELOG ("Não lançada"). Faltam 05, 06, 09, 13, 15 e o README do pacote |
 
 **Diferenças em relação ao plano (decididas na implementação):**
@@ -204,3 +204,8 @@ O gatilho continua só nas tags `vX.Y.Z`: as tags `android/...` criadas pelo `sh
   gerado no `publish`.
 - Plugin com `minSdk 21`, para não subir o mínimo do app; a permissão por
   app vale do Android 8 em diante.
+- `ship android-keygen` (não estava no plano): a chave continua sendo
+  criada só pelo responsável, no computador dele, mas por um comando do kit
+  em vez do `keytool` à mão. A senha não aparece nem vai como argumento, o
+  `.jks` fica fora de qualquer repositório e o base64 vai da área de
+  transferência direto para o secret.

@@ -32,12 +32,19 @@ Atualização interna no Android. Plano e decisões:
   `UpdateTexts` ganha `confirmInstall`, `installPermissionNeeded`,
   `allowInstall`, `installCanceled` e `reopenNotice`, todos opcionais, com
   padrão em português. **`beforeExit` não roda no Android.**
+- **`ship android-keygen`:** cria a chave de release do Android no
+  computador de quem cuida das releases. Pede a senha sem mostrar, grava o
+  `.jks` fora do projeto (nunca dentro de um repositório git nem por cima de
+  outro), grava o `android/key.properties`, mostra a impressão SHA-256 e
+  copia o `.jks` em base64 para o secret, limpando a área de transferência
+  depois.
 - **`ship`:**
   - `android.enabled` no `ship.yaml`;
   - `manifest --installer-android`;
   - `ci-check` exporta `android`/`apk` e recusa `versionCode` fixo;
   - `doctor` confere o Gradle (um só, chave de release com volta para
-    debug), o HTTP só no debug e chaves no git;
+    debug), o `key.properties` apontando para uma chave que existe, o HTTP
+    só no debug e chaves no git;
   - `add release` gera o workflow novo e a configuração de rede do ensaio;
   - `ship build apk` aceita o Gradle com volta para debug quando há
     `key.properties`.
