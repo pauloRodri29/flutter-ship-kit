@@ -256,15 +256,20 @@ jobs:
             --out "dist/$APK" "unsigned/$APK"
           "$bt/apksigner" verify --print-certs "dist/$APK" > certs.txt
           cat certs.txt
-          if [ "$(grep -c '^Signer #[0-9]* certificate DN' certs.txt)" != 1 ]; then
-            echo "o apk precisa de exatamente uma assinatura" >&2; exit 1
+          # O formato muda com a versão do build-tools ("Signer #1 certificate
+          # ..." ou "V3.0 Signer: certificate ..."): conta os certificados
+          # distintos pelo SHA-256.
+          digests=$(grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' certs.txt \
+            | awk '{print $NF}' | sort -u || true)
+          if [ "$(printf '%s\n' "$digests" | grep -c .)" != 1 ]; then
+            echo "o apk precisa de exatamente um certificado (achados: $(printf '%s ' $digests))" >&2; exit 1
           fi
           if grep -q 'CN=Android Debug' certs.txt; then
             echo "o apk ficou com a chave de debug" >&2; exit 1
           fi
           if [ -n "$CERT_SHA256" ]; then
             want=$(printf '%s' "$CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
-            got=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' certs.txt)
+            got="$digests"
             if [ "$got" != "$want" ]; then
               echo "certificado diferente do esperado (ANDROID_CERT_SHA256): $got" >&2; exit 1
             fi
