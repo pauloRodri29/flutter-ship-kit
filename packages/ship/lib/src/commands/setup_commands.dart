@@ -7,6 +7,7 @@ import 'package:pub_semver/pub_semver.dart';
 
 import '../config.dart';
 import '../kit_pin.dart';
+import '../mobile_build.dart';
 import '../patches.dart';
 import '../project.dart';
 import '../templates/project.dart';
@@ -61,13 +62,13 @@ mixin _Writes on ShipCommand {
 
   /// Aplica [patch] em [relative] (arquivo do projeto, fora do registro).
   void applyPatch(String relative, Patch Function(String) patch,
-      {bool createIfMissing = false}) {
+      {bool createIfMissing = false, String initial = ''}) {
     final file = File(path(relative));
     if (!file.existsSync() && !createIfMissing) {
       warn('$relative não existe: pulei');
       return;
     }
-    final before = file.existsSync() ? file.readAsStringSync() : '';
+    final before = file.existsSync() ? file.readAsStringSync() : initial;
     final result = patch(before);
     if (result.warning != null) warn(result.warning!);
     if (!result.changed) {
@@ -78,6 +79,7 @@ mixin _Writes on ShipCommand {
       out('  ~ alteraria   $relative');
       return;
     }
+    file.parent.createSync(recursive: true);
     file.writeAsStringSync(result.text);
     out('  ~ alterado    $relative');
   }
@@ -270,10 +272,23 @@ class AddReleaseCommand extends ShipCommand with _Writes {
     if (pin == null) {
       out('  - pulado     $releaseWorkflowPath (falta o ship no pubspec.lock)');
     } else {
+      // Com Android: o app-release.yml do kit (Windows + Android).
       w.write(
           releaseWorkflowPath,
-          render(callerWorkflowTemplate,
+          render(
+              c.androidEnabled
+                  ? callerAppWorkflowTemplate
+                  : callerWorkflowTemplate,
               {...values, 'kit_sha': pin.sha, 'kit_ref': pin.ref}));
+    }
+    final android =
+        c.androidEnabled && Directory(path('android/app')).existsSync();
+    if (c.androidEnabled && !android) {
+      warn('android.enabled sem a pasta android/app: crie com "flutter create '
+          '--platforms=android ." e rode de novo');
+    }
+    if (android) {
+      w.createOnly(androidDebugNetworkConfigPath, androidDebugNetworkConfig);
     }
     w.write('installer/setup.iss', crlf(render(issTemplate, values)),
         bom: true);
@@ -306,6 +321,15 @@ class AddReleaseCommand extends ShipCommand with _Writes {
       applyPatch('windows/CMakeLists.txt', patchCmake);
     }
     applyPatch('.gitignore', patchGitignore, createIfMissing: true);
+    if (android) {
+      applyPatch(androidDebugManifestPath, (s) {
+        final patched = patchDebugManifest(s);
+        return Patch(patched ?? s, changed: patched != null);
+      },
+          createIfMissing: true,
+          initial: '<manifest xmlns:android='
+              '"http://schemas.android.com/apk/res/android">\n</manifest>\n');
+    }
 
     warnReplaced(w);
     if (pin == null) {

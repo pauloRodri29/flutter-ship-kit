@@ -56,6 +56,10 @@ Repositório do código → **Settings** → **Secrets and variables** → **Act
 | `UPDATE_SIGNING_KEY` | a chave privada: o `ship keygen` copia para a área de transferência e espera você colar aqui |
 | `FIREBASE_SA_KEY` | só se usar o Firebase |
 
+Com `android.enabled` no `ship.yaml`: os secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` e a
+variável `ANDROID_CERT_SHA256` ([18-android.md §3.5](18-android.md#35-github)).
+
 ## 4. Permissões do Actions
 
 Repositório do código → **Settings** → **Actions** → **General**:

@@ -2,6 +2,71 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## Não lançada (próxima 0.6.0)
+
+Atualização interna no Android. Plano e decisões:
+[pendents/18](pendents/18-atualizacao-android.md); guia:
+[docs/18-android.md](docs/18-android.md).
+
+- **O app Android se atualiza pelo app.** O `.apk` sai na mesma release do
+  `.exe`, com o mesmo manifesto (chave `android` em `installers`) e as mesmas
+  notas. A instalação **não é silenciosa**: o app baixa e confere o `.apk` e
+  abre a confirmação do Android (sessão do `PackageInstaller`). Na primeira
+  vez, o modal pede a permissão "Instalar apps desconhecidos" (**Permitir**)
+  e continua sozinho quando o usuário volta. Cancelar mantém o app aberto. A
+  crítica bloqueia o app, sem contagem regressiva.
+- **Motor:** `InstallerLauncher.run` devolve um `LaunchResult` (`started`,
+  `installed`, `canceled`, `permissionRequired`). O padrão chama o `launch`
+  de antes, então os launchers existentes continuam funcionando.
+  `InstallerLauncher.requiresUserConfirmation` tira a contagem da crítica.
+  `install()` devolve o resultado e só encerra o app com `started`.
+  `UpdateReady.lastAttempt` guarda a tentativa cancelada ou sem permissão.
+  `DeviceProbe.freeDiskBytesAsync` é opcional. Correção: uma checagem que
+  termina durante a instalação não sobrescreve mais o estado.
+- **`desktop_updater_flutter` vira plugin com código Android** (Kotlin, sem
+  dependências), com `INTERNET` e `REQUEST_INSTALL_PACKAGES`. O Windows
+  continua sem código nativo. Dependência nova: `path_provider` (pasta do kit
+  no Android). Novos: `AndroidInstaller`, `AndroidInstallerLauncher`,
+  `controller.allowInstall`, `recheckInstallPermission`, `installAttempt` e
+  `installRequiresUserConfirmation`. `UpdateStatusReady.attempt` é novo, e
+  `UpdateTexts` ganha `confirmInstall`, `installPermissionNeeded`,
+  `allowInstall`, `installCanceled` e `reopenNotice`, todos opcionais, com
+  padrão em português. **`beforeExit` não roda no Android.**
+- **`ship`:**
+  - `android.enabled` no `ship.yaml`;
+  - `manifest --installer-android`;
+  - `ci-check` exporta `android`/`apk` e recusa `versionCode` fixo;
+  - `doctor` confere o Gradle (um só, chave de release com volta para
+    debug), o HTTP só no debug e chaves no git;
+  - `add release` gera o workflow novo e a configuração de rede do ensaio;
+  - `ship build apk` aceita o Gradle com volta para debug quando há
+    `key.properties`.
+- **Pipeline:** workflow reutilizável novo, `app-release.yml`, com 4 jobs:
+  - `build` (Windows) e `build_android` (sem segredos);
+  - `sign_android` (keystore, sem código do projeto);
+  - `publish` (gera o manifesto com os dois instaladores).
+
+  O `windows-release.yml` continua para quem só tem Windows.
+
+**Ação nos projetos:**
+
+- **Só Windows:** atualizar o `kit.ref` e rodar `ship add release` e
+  `ship add updater`. Nada mais muda: o workflow continua o
+  `windows-release.yml`.
+- **Com Android:** seguir o [guia](docs/18-android.md):
+  - chave de release;
+  - Gradle com volta para debug;
+  - `android.enabled: true`;
+  - `add release` e `add updater`;
+  - secrets `ANDROID_*` e a variável `ANDROID_CERT_SHA256`.
+
+  A primeira versão com a chave de release exige reinstalar em cada
+  aparelho.
+- **Interface `custom`:** compila sem mudança. Para mostrar "Permitir" e
+  "Instalação cancelada", veja [docs/18 §6](docs/18-android.md#6-no-código-do-projeto).
+- **Testes com `implements UpdateController`:** acrescentar os membros
+  novos.
+
 ## 0.5.0 — 2026-12-11
 
 Pendências encontradas ao usar o kit no AmorimPCP.

@@ -532,6 +532,14 @@ Widget _status(_Look look, UpdateStatusView status) => switch (status) {
           look,
           UpdateLineView(
               text: text, tone: UpdateTone.success, icon: UpdateIconKind.pass)),
+      // Android: instalação cancelada ou sem permissão (o texto explica e o
+      // botão principal vira "Permitir" quando falta a permissão).
+      UpdateStatusReady(:final text, attempt: _?) => _line(
+          look,
+          UpdateLineView(
+              text: text,
+              tone: UpdateTone.warning,
+              icon: UpdateIconKind.warning)),
       UpdateStatusReady(:final text) => _line(
           look,
           UpdateLineView(

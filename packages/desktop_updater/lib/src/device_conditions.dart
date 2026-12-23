@@ -30,11 +30,16 @@ class DeviceProbe {
   final Future<bool?> Function()? metered;
   final int? Function(String path) freeDiskBytes;
 
+  /// Espaço livre lido de forma assíncrona (ex.: pelo canal do Android).
+  /// Quando presente, substitui [freeDiskBytes].
+  final Future<int?> Function(String path)? freeDiskBytesAsync;
+
   const DeviceProbe({
     this.batteryPercent,
     this.charging,
     this.metered,
     this.freeDiskBytes = windowsFreeDiskBytes,
+    this.freeDiskBytesAsync,
   });
 
   Future<DeviceStatus> read(Directory dir) async {
@@ -50,7 +55,8 @@ class DeviceProbe {
     int? disk;
     try {
       await dir.create(recursive: true);
-      disk = freeDiskBytes(dir.path);
+      final async = freeDiskBytesAsync;
+      disk = async != null ? await async(dir.path) : freeDiskBytes(dir.path);
     } on Object {
       disk = null;
     }

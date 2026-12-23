@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'blocker.dart';
 import 'downloader.dart';
+import 'updater.dart';
 import 'validator.dart';
 
 /// Estados para a interface (seção 8 do plano). Cada app monta o seu modal.
@@ -53,10 +54,19 @@ final class UpdateReady extends UpdateState with HasBlockers {
   final File installer;
   @override
   final List<UpdateBlocker> blockers;
-  const UpdateReady(this.candidate, this.installer, this.blockers);
+
+  /// Resultado da última tentativa de instalar desta versão, quando ela não
+  /// terminou: `canceled` (o usuário cancelou a confirmação do sistema) ou
+  /// `permissionRequired` (falta a permissão de instalar). `null`: ainda não
+  /// tentou. Só acontece quando a instalação depende do usuário (Android).
+  final LaunchResult? lastAttempt;
+
+  const UpdateReady(this.candidate, this.installer, this.blockers,
+      {this.lastAttempt});
 }
 
-/// O instalador foi iniciado; o app está saindo.
+/// O instalador foi entregue ao sistema. Windows: o app está saindo.
+/// Android: a confirmação do sistema está aberta.
 final class UpdateInstalling extends UpdateState {
   final UpdateCandidate candidate;
   const UpdateInstalling(this.candidate);

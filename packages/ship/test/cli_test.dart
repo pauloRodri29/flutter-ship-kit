@@ -948,4 +948,133 @@ void main() {
     expect((json['files'] as Map).keys,
         containsAll(['installer/setup.iss', 'lib/app_update/app_update.dart']));
   });
+
+  test('Android: add release, doctor, ci-check e manifest com o .apk',
+      () async {
+    void write(String rel, String content) => File(p.join(dir.path, rel))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(content);
+    const gradle = '''
+android {
+    defaultConfig {
+        versionCode = flutter.versionCode
+    }
+    buildTypes {
+        release {
+            signingConfig = if (keystorePropertiesFile.exists())
+                signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
+        }
+    }
+}''';
+    write('android/app/build.gradle.kts', gradle);
+    write('android/app/src/main/AndroidManifest.xml',
+        '<manifest><application android:label="demo"/></manifest>');
+    write(
+        'android/app/src/debug/AndroidManifest.xml',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+            '</manifest>\n');
+    final yaml = read('ship.yaml');
+    expect(yaml, contains('android:\n'));
+    File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(
+        yaml.replaceFirst('enabled: false', 'enabled: true'));
+
+    // add release: workflow Windows + Android e HTTP do ensaio só no debug
+    final add = await ship(['add', 'release']);
+    expect(add.exitCode, 0, reason: '${add.stdout}${add.stderr}');
+    expect(read('.github/workflows/release.yml'),
+        contains('/.github/workflows/app-release.yml@$_lockSha # v'));
+    expect(
+        read('.github/workflows/release.yml'),
+        contains(
+            r'ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}'));
+    expect(read('android/app/src/debug/res/xml/network_security_config.xml'),
+        contains('<domain includeSubdomains="false">127.0.0.1</domain>'));
+    final debug = read('android/app/src/debug/AndroidManifest.xml');
+    expect(
+        debug,
+        contains(
+            'android:networkSecurityConfig="@xml/network_security_config"'));
+    expect(debug, contains('INTERNET'));
+    final again = await ship(['add', 'release']);
+    expect(again.stdout,
+        contains('= sem mudança android/app/src/debug/AndroidManifest.xml'));
+
+    var doctor = await ship(['doctor']);
+    expect(doctor.stdout,
+        contains('Android: chave de release pelo key.properties'));
+    expect(doctor.stdout, contains('Android: HTTP do ensaio só no debug'));
+
+    // ci-check exporta o .apk
+    final outFile = p.join(dir.path, 'gh_android.txt');
+    final ci = await ship([
+      'ci-check',
+      '--tag',
+      'v1.0.1',
+      '--dist-repo',
+      'dono/demo-dist',
+      '--github-output',
+      outFile,
+    ]);
+    expect(ci.exitCode, 0, reason: '${ci.stdout}${ci.stderr}');
+    final out = File(outFile).readAsStringSync();
+    expect(out, contains('android=true\n'));
+    expect(out, contains('apk=DemoApp-1.0.1.apk\n'));
+
+    // manifesto com os dois instaladores
+    write('dist/DemoApp-1.0.1.apk', 'apk de teste');
+    final m = await ship([
+      'manifest',
+      '--version',
+      '1.0.1',
+      '--build',
+      '2',
+      '--installer-x64',
+      'dist/DemoApp-Setup-1.0.1.exe',
+      '--installer-android',
+      'dist/DemoApp-1.0.1.apk',
+      '--dist-repo',
+      'dono/demo-dist',
+    ]);
+    expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
+    final installers = jsonDecode(read('dist/version.json'))['installers'];
+    expect(installers.keys, ['x64', 'android']);
+    expect(installers['android']['url'],
+        'https://github.com/dono/demo-dist/releases/download/v1.0.1/DemoApp-1.0.1.apk');
+    expect(installers['android']['size'], 12);
+
+    // recusas: versionCode fixo, debug sem key.properties, dois Gradle, HTTP
+    write('android/app/build.gradle.kts',
+        gradle.replaceFirst('flutter.versionCode', '7'));
+    final fixed =
+        await ship(['ci-check', '--tag', 'v1.0.1', '--dist-repo', 'd/x']);
+    expect(fixed.exitCode, 1);
+    expect(fixed.stderr, contains('versionCode fixo (7)'));
+
+    write('android/app/build.gradle', '''
+android {
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+        }
+    }
+}''');
+    write('android/app/src/main/AndroidManifest.xml',
+        '<manifest><application android:usesCleartextTraffic="true"/></manifest>');
+    doctor = await ship(['doctor']);
+    expect(doctor.exitCode, 1);
+    expect(doctor.stdout, contains('dois Gradle em android/app'));
+    expect(doctor.stdout, contains('versionCode fixo (7)'));
+    expect(doctor.stdout, contains('libera HTTP (usesCleartextTraffic)'));
+
+    // volta ao projeto só Windows
+    File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(yaml);
+    Directory(p.join(dir.path, 'android')).deleteSync(recursive: true);
+    File(p.join(dir.path, 'dist', 'DemoApp-1.0.1.apk')).deleteSync();
+    final back = await ship(['add', 'release']);
+    expect(back.exitCode, 0, reason: '${back.stdout}${back.stderr}');
+    expect(read('.github/workflows/release.yml'),
+        contains('/.github/workflows/windows-release.yml@'));
+  });
 }

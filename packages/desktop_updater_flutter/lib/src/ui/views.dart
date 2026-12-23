@@ -163,7 +163,8 @@ class UpdateModalView {
           ? UpdateChecklistView.from(c, t, state.blockers)
           : null,
       countdown: countdown == null ? null : t.countdown(countdown),
-      restartNotice: t.restartNotice,
+      restartNotice:
+          c.installRequiresUserConfirmation ? t.reopenNotice : t.restartNotice,
       primary: primary,
       secondary: showLater
           ? UpdateAction(
@@ -200,6 +201,10 @@ class UpdateModalView {
               ? null
               : c.download,
         ),
+      // Android: falta a permissão de instalar; "Permitir" abre a tela do
+      // sistema e a instalação continua ao voltar.
+      UpdateReady(lastAttempt: LaunchResult.permissionRequired) =>
+        UpdateAction(label: t.allowInstall, onTap: c.allowInstall),
       UpdateReady(:final isBlocked, :final needsAcknowledgement) =>
         UpdateAction(
           label: t.updateNow,
@@ -402,7 +407,8 @@ sealed class UpdateStatusView {
   factory UpdateStatusView.from(UpdateController c, UpdateTexts t) {
     final state = c.state;
     if (c.installing || state is UpdateInstalling) {
-      return UpdateStatusInstalling(t.installing);
+      return UpdateStatusInstalling(
+          c.installRequiresUserConfirmation ? t.confirmInstall : t.installing);
     }
     if (c.lastError != null) {
       final step = c.failedStep;
@@ -417,7 +423,13 @@ sealed class UpdateStatusView {
       UpdateUpToDate() => UpdateStatusUpToDate(t.upToDate),
       UpdateDownloading(:final progress) =>
         UpdateStatusDownloading.of(t, progress.fraction),
-      UpdateReady() => UpdateStatusReady(t.downloaded),
+      UpdateReady(:final lastAttempt) => UpdateStatusReady(
+          switch (lastAttempt) {
+            LaunchResult.permissionRequired => t.installPermissionNeeded,
+            LaunchResult.canceled => t.installCanceled,
+            _ => t.downloaded,
+          },
+          attempt: lastAttempt),
       UpdateFailed(:final kind) => kind == UpdateErrorKind.rejected
           ? UpdateStatusError(t.invalid, rejected: true)
           : UpdateStatusError(t.error, rejected: false),
@@ -463,7 +475,12 @@ final class UpdateStatusDownloading extends UpdateStatusView {
 
 /// Instalador baixado e conferido.
 final class UpdateStatusReady extends UpdateStatusView {
-  const UpdateStatusReady(super.text);
+  /// Android: por que a última tentativa não terminou
+  /// ([LaunchResult.canceled] ou [LaunchResult.permissionRequired]); o
+  /// [text] já explica. `null`: ainda não tentou.
+  final LaunchResult? attempt;
+
+  const UpdateStatusReady(super.text, {this.attempt});
 }
 
 /// Falhou.

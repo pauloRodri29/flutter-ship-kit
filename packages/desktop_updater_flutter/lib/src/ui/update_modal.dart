@@ -457,6 +457,9 @@ class _Status extends StatelessWidget {
             ),
           ),
         ]),
+      // Android: tentativa cancelada ou sem permissão; o texto explica.
+      UpdateStatusReady(:final text, attempt: _?) =>
+        line(text, UpdateTone.warning, UpdateIconKind.warning),
       UpdateStatusReady(:final text) =>
         line(text, UpdateTone.success, UpdateIconKind.downloaded),
       UpdateStatusError(:final text) =>

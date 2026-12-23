@@ -8,6 +8,7 @@ import 'package:yaml/yaml.dart';
 
 import '../config.dart';
 import '../kit_pin.dart';
+import '../mobile_build.dart';
 import '../release.dart';
 import 'base.dart';
 
@@ -43,6 +44,8 @@ class ManifestCommand extends ShipCommand {
       ..addOption('version', help: 'X.Y.Z')
       ..addOption('build', help: 'Build number (o +N do pubspec)')
       ..addOption('installer-x64', help: 'Caminho do instalador x64')
+      ..addOption('installer-android',
+          help: 'Caminho do .apk assinado (com android.enabled no ship.yaml)')
       ..addOption('dist-repo', help: 'DONO/NOME do repositório de distribuição')
       ..addOption('base-url',
           help: 'SÓ ENSAIO: http://127.0.0.1:<porta> (o mesmo -RehearsalUrl '
@@ -81,12 +84,28 @@ class ManifestCommand extends ShipCommand {
       releases = 'https://github.com/$distRepo/releases';
     }
 
-    final installer = File(p.absolute(root, option('installer-x64')));
-    if (!installer.existsSync()) {
-      fail('instalador não existe: ${installer.path}');
+    final installers = <String, Map<String, dynamic>>{};
+    for (final (key, option) in [
+      ('x64', 'installer-x64'),
+      (androidInstallerKey, 'installer-android'),
+    ]) {
+      final given = (argResults![option] as String? ?? '').trim();
+      if (given.isEmpty) continue;
+      final file = File(p.absolute(root, given));
+      if (!file.existsSync()) fail('instalador não existe: ${file.path}');
+      final digest = await crypto.sha256.bind(file.openRead()).first;
+      installers[key] = {
+        'url': '$releases/download/v$version/${p.basename(file.path)}',
+        'size': file.lengthSync(),
+        'sha256': digest.toString(),
+      };
     }
-    final digest = await crypto.sha256.bind(installer.openRead()).first;
-    final setup = p.basename(installer.path);
+    if (installers.isEmpty) {
+      fail('informe --installer-x64 e/ou --installer-android');
+    }
+    if (installers.containsKey(androidInstallerKey) && !c.androidEnabled) {
+      warn('--installer-android sem android.enabled no ship.yaml');
+    }
 
     try {
       final manifest = buildManifest(
@@ -95,13 +114,7 @@ class ManifestCommand extends ShipCommand {
         version: version,
         build: build,
         notes: readNotes(path('${c.notesDir}/$version.json')),
-        installers: {
-          'x64': {
-            'url': '$releases/download/v$version/$setup',
-            'size': installer.lengthSync(),
-            'sha256': digest.toString(),
-          },
-        },
+        installers: installers,
         allowLoopbackHttp: baseUrl.isNotEmpty,
         history: collectHistory(this, c, version).entries,
         onWarning: warn,
@@ -297,6 +310,8 @@ class CiCheckCommand extends ShipCommand {
       errors.add('${pin.message}${pin.fix == null ? '' : ' → ${pin.fix}'}');
     }
 
+    if (c.androidEnabled) errors.addAll(_androidErrors());
+
     final notesFile = '${c.notesDir}/$version.json';
     if (!File(path(notesFile)).existsSync()) {
       errors.add('faltou $notesFile');
@@ -316,6 +331,8 @@ class CiCheckCommand extends ShipCommand {
       'version': version,
       'build': build,
       'setup': c.setupName(version),
+      'android': '${c.androidEnabled}',
+      'apk': c.androidEnabled ? c.apkName(version) : '',
       'notes': notesFile,
       'channel': c.channel,
       'app_name': c.appName,
@@ -331,6 +348,33 @@ class CiCheckCommand extends ShipCommand {
     out('Release $version+$build OK');
     outputs.forEach((k, v) => out('  $k: $v'));
     return 0;
+  }
+}
+
+extension on CiCheckCommand {
+  /// Com Android: o Gradle precisa existir e usar o build do pubspec como
+  /// versionCode (o Android recusa instalar por cima com um versionCode
+  /// igual ou menor).
+  List<String> _androidErrors() {
+    final gradle = [
+      'android/app/build.gradle.kts',
+      'android/app/build.gradle',
+    ].map((f) => File(path(f))).where((f) => f.existsSync()).toList();
+    if (gradle.isEmpty) {
+      return [
+        'android.enabled sem android/app/build.gradle(.kts): crie com '
+            '"flutter create --platforms=android ."'
+      ];
+    }
+    final errors = <String>[];
+    for (final f in gradle) {
+      final fixed = hardcodedVersionCode(f.readAsStringSync());
+      if (fixed != null) {
+        errors.add('${p.relative(f.path, from: root)}: versionCode fixo '
+            '($fixed). Use flutter.versionCode (o build do pubspec)');
+      }
+    }
+    return errors;
   }
 }
 

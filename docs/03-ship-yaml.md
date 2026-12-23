@@ -90,6 +90,12 @@ depois da 1ª release.
 
 Caminhos: relativos à raiz, com `/`, sem `..` e sem espaço.
 
+### `android`
+
+| Campo | Obrigatório | Valores | Efeito | Mudar depois? |
+|---|---|---|---|---|
+| `enabled` | não (`false`) | `true`, `false` | o `.apk` (`<app.name>-<versão>.apk`) sai na mesma release do Windows e o app Android se atualiza pelo app, com a confirmação do usuário. O `add release` gera o workflow `app-release.yml` e o HTTP do ensaio só no debug; o `doctor` e o `ci-check` conferem o Gradle. Guia: [18-android.md](18-android.md) | ✅ rode `add release` (exige a chave de release do Android nos secrets) |
+
 ### `updater`
 
 | Campo | Obrigatório | Valores | Efeito |

@@ -53,7 +53,8 @@ Instalador, pipeline, notas, chaves e ajustes no runner Windows.
 
 | Entrada | `ship.yaml` (todo), `pubspec.yaml`, `windows/`, `git` (branch padrão) |
 |---|---|
-| Cria/atualiza | `.github/workflows/release.yml` (chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`), `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
+| Cria/atualiza | `.github/workflows/release.yml` (chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`: o `windows-release.yml` ou, com `android.enabled`, o `app-release.yml`), `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
+| Com `android.enabled` | só cria `android/app/src/debug/res/xml/network_security_config.xml` (HTTP só para `127.0.0.1`, para o ensaio) e liga no `android/app/src/debug/AndroidManifest.xml` ([18](18-android.md)) |
 | Sem o `ship` no `pubspec.lock` | grava o resto, **pula só o `release.yml`** e sai com código `1` ("rode `flutter pub get` e depois `add release`"). Com o `ship` por `path:` (override), mantém o commit que já está no `release.yml` e avisa |
 | Só cria | `installer/setup.extra.iss` (extras do instalador, seu; UTF-8 com BOM), `release-notes/_modelo.json`, `release-notes/README.md`, `assets/update/public_keys.json` |
 | Altera | `pubspec.yaml` (dev_dependency `ship`, asset das chaves), `windows/runner/main.cpp` (mutex), `windows/CMakeLists.txt` (só com `webview_windows`), `.gitignore` |
@@ -130,6 +131,7 @@ Confere tudo; não grava nada.
 | ajustes | depois do `add updater`: `app_update.dart` de versão antiga, sem o `settings.dart` (aviso); `settings.dart` ausente (erro); `app_update.dart` que não usa os nomes de arquivo e de símbolo do projeto (aviso); nomes de até a 0.4.0 em uso (informação); `appUpdateTexts.xxx` no código do app (erro com o `app_update.dart` novo, que não compila; aviso com o antigo) |
 | aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_example.dart` esquecido (só avisos); no modo `custom`, aparência que ainda vem do kit: `s.icons`, `.tone(`, `UpdatePulse` ou `.resolve(context)` (aviso, [doc 13](13-interface-personalizada.md#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) |
 | gerados | algum arquivo gerado editado à mão (hash diferente do `.ship/generated.json`): aviso "será substituído no próximo `add`" |
+| Android | só com `android.enabled` ([18](18-android.md)): um Gradle só em `android/app` (erro com os dois); release com a chave do `key.properties` e volta para debug sem ele (erro: só debug; aviso: sem a volta, o build do pipeline pode falhar); `versionCode` fixo (erro); `usesCleartextTraffic` no manifesto principal (erro); configuração de rede do ensaio no debug (aviso se faltar); `key.properties`, `*.jks` ou `*.keystore` no git (erro) |
 | notas | modelo e notas da versão atual |
 | git | remote; nenhum `chave-assinatura*`/`*.private` versionado; `.txt` da chave esquecido no projeto; `.gitignore` |
 
@@ -157,6 +159,7 @@ erros.
 |---|---|
 | `--version X.Y.Z`, `--build N` | versão |
 | `--installer-x64 <arquivo>` | instalador (calcula tamanho e SHA-256) |
+| `--installer-android <arquivo>` | `.apk` já assinado, na chave `android` do manifesto ([18](18-android.md)). Informe pelo menos um dos dois |
 | `--dist-repo DONO/NOME` | monta a URL `https://github.com/DONO/NOME/releases/download/vX.Y.Z/<arquivo>` |
 | `--base-url http://127.0.0.1:<porta>` | **só ensaio**: no lugar do `--dist-repo`, monta `<base>/download/vX.Y.Z/<arquivo>`. Só aceita `127.0.0.1` ou `localhost`, e avisa que o manifesto não pode ser publicado ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
 | `--out` | padrão `dist/version.json` |
@@ -199,9 +202,9 @@ Primeiro passo do pipeline (rode local para simular).
 | `--default-branch` | se informado, exige a tag num commit dessa branch (`git merge-base`) |
 | `--github-output <arquivo>` | onde escrever as saídas (`$GITHUB_OUTPUT`) |
 
-| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas — **todos os erros de uma vez**. Notas **anteriores** inválidas só geram AVISO (ficam fora do histórico) |
+| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas; com `android.enabled`, o Gradle existe e usa o build do pubspec como `versionCode` — **todos os erros de uma vez**. Notas **anteriores** inválidas só geram AVISO (ficam fora do histórico) |
 |---|---|
-| Saídas | `version`, `build`, `setup`, `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
+| Saídas | `version`, `build`, `setup`, `android` (`true`/`false`), `apk` (nome do `.apk`, vazio sem Android), `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
 
 ## build `[apk|appbundle|ipa]`
 

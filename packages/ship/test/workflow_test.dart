@@ -126,6 +126,108 @@ void main() {
     expect(check, lessThan(buildStep));
   });
 
+  group('app-release.yml (Windows + Android)', () {
+    final appText =
+        File('../../.github/workflows/app-release.yml').readAsStringSync();
+    final app = loadYaml(appText) as YamlMap;
+    final appJobs = app['jobs'] as YamlMap;
+    final appCallerText = render(callerAppWorkflowTemplate, {
+      'kit_repo': 'dono/flutter-ship-kit',
+      'kit_sha': _sha,
+      'kit_ref': 'v0.6.0',
+      'flutter_version': '3.41.4',
+      'default_branch': 'main',
+      'kit_docs': 'https://github.com/dono/flutter-ship-kit/blob/v0.6.0/docs',
+    });
+    final appCaller = loadYaml(appCallerText) as YamlMap;
+    final callerJob = (appCaller['jobs'] as YamlMap)['release'] as YamlMap;
+    YamlMap job(String id) => appJobs[id] as YamlMap;
+
+    test('gerado: kit preso a um commit, só por tag, segredos um a um', () {
+      expect(callerJob['uses'],
+          'dono/flutter-ship-kit/.github/workflows/app-release.yml@$_sha');
+      expect(((appCaller['on'] as YamlMap)['push'] as YamlMap)['tags'],
+          ['v*.*.*']);
+      expect(callerJob['secrets'], isA<YamlMap>());
+      expect(
+          (callerJob['secrets'] as YamlMap).keys,
+          containsAll([
+            'UPDATE_SIGNING_KEY',
+            'DIST_TOKEN',
+            'ANDROID_KEYSTORE_BASE64',
+            'ANDROID_KEYSTORE_PASSWORD',
+            'ANDROID_KEY_ALIAS',
+            'ANDROID_KEY_PASSWORD',
+          ]));
+      final w = callerJob['with'] as YamlMap;
+      expect(w['android-cert-sha256'], r'${{ vars.ANDROID_CERT_SHA256 }}');
+      expect(appCaller['permissions'], {'contents': 'read'});
+      expect(app['permissions'], {'contents': 'read'});
+    });
+
+    test('jobs que rodam código do projeto não recebem segredo', () {
+      for (final id in ['build', 'build_android']) {
+        final text = job(id).toString();
+        expect(text, isNot(contains('secrets.')), reason: id);
+        expect(job(id)['environment'], isNull, reason: id);
+      }
+    });
+
+    test('a keystore fica num job sem código do projeto, com environment', () {
+      final sign = job('sign_android');
+      expect(sign['environment'], isNotNull);
+      final uses = _steps(sign).map((s) => '${s['uses'] ?? ''}').join(' ');
+      expect(uses, isNot(contains('actions/checkout')));
+      expect(uses, isNot(contains('flutter-action')));
+      final runs = _steps(sign).map((s) => '${s['run'] ?? ''}').join('\n');
+      expect(runs, isNot(contains('flutter ')));
+      expect(runs, isNot(contains('dart ')));
+      expect(runs, contains('apksigner" sign'));
+      expect(runs, contains('apksigner" verify'));
+      expect(runs, contains("rm -f"));
+      expect(appText.split('ANDROID_KEYSTORE_BASE64: \${{ secrets.').length, 2,
+          reason: 'a keystore só entra no sign_android');
+    });
+
+    test('publicação depende do build e da assinatura, com environment', () {
+      final publish = job('publish');
+      expect(publish['needs'], ['build', 'sign_android']);
+      expect(publish['environment'], isNotNull);
+      final run = _steps(publish)
+          .map((s) => s['run']?.toString() ?? '')
+          .firstWhere((r) => r.contains('ship:ship sign'));
+      expect(run.indexOf('ship:ship sign'),
+          lessThan(run.indexOf('ship:ship verify')));
+      final manifest = _steps(publish)
+          .firstWhere((s) => '${s['name']}'.startsWith('Manifesto'));
+      expect((manifest['env'] as YamlMap?)?.keys ?? const [],
+          isNot(contains('UPDATE_SIGNING_KEY')));
+    });
+
+    test('actions fixadas por SHA e valores só por env', () {
+      for (final id in appJobs.keys) {
+        for (final step in _steps(job('$id'))) {
+          final uses = step['uses'] as String?;
+          if (uses != null) {
+            expect(uses, matches(RegExp(r'^[\w.-]+/[\w.-]+@[0-9a-f]{40}$')),
+                reason: uses);
+          }
+          final run = step['run'] as String?;
+          if (run != null) {
+            expect(run, isNot(contains(r'${{')),
+                reason: '$id: ${step['name']}');
+          }
+        }
+      }
+    });
+
+    test('nunca usa o modo de ensaio local', () {
+      for (final text in [appText, appCallerText]) {
+        expect(text, isNot(contains('REHEARSAL')));
+      }
+    });
+  });
+
   test('garante o unzip antes do flutter-action (imagem sem unzip: exit 127)',
       () {
     final names =

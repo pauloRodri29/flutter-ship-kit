@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:desktop_updater/desktop_updater.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Tudo o que o controlador precisa saber do build e do app.
 ///
@@ -16,7 +17,8 @@ class UpdateSettings {
   /// Igual ao `app.id` do `ship.yaml` (vai no manifesto).
   final String appId;
 
-  /// Nome de pasta usado em `%LOCALAPPDATA%\<dataFolder>\updates`.
+  /// Nome de pasta usado em `%LOCALAPPDATA%\<dataFolder>\updates`
+  /// (Windows) ou `<suporte do app>/<dataFolder>/updates` (Android).
   final String dataFolder;
 
   /// `dono/repositorio` público das releases. Vazio = atualização desligada.
@@ -34,6 +36,11 @@ class UpdateSettings {
   /// SÓ ENSAIO LOCAL: `http://127.0.0.1:<porta>` no lugar do GitHub.
   final String rehearsalUrl;
 
+  /// Pasta-base do [dataDir]. `null` = a do sistema (`%LOCALAPPDATA%` no
+  /// Windows). No Android, [load] usa `getApplicationSupportDirectory()`
+  /// (privada do app, apagada ao desinstalar).
+  final Directory? baseDir;
+
   const UpdateSettings({
     required this.appId,
     required this.dataFolder,
@@ -45,6 +52,7 @@ class UpdateSettings {
     this.hintUrl,
     this.architectures = const ['x64'],
     this.rehearsalUrl = '',
+    this.baseDir,
   });
 
   static const _distRepo = String.fromEnvironment('UPDATE_DIST_REPO');
@@ -97,6 +105,14 @@ class UpdateSettings {
             '$version+$build');
       }
     }
+    Directory? baseDir;
+    if (Platform.isAndroid) {
+      try {
+        baseDir = await getApplicationSupportDirectory();
+      } catch (e) {
+        log('desktop_updater_flutter: pasta do app indisponível: $e');
+      }
+    }
     return UpdateSettings(
       appId: appId,
       dataFolder: dataFolder,
@@ -106,13 +122,21 @@ class UpdateSettings {
       version: version,
       build: build,
       hintUrl: hintUrlFrom(_rtdbUrl, _rtdbPath),
+      architectures:
+          Platform.isAndroid ? const [androidArchitecture] : const ['x64'],
       rehearsalUrl: _rehearsalUrl,
+      baseDir: baseDir,
     );
   }
 
   /// Motivo de a atualização estar desligada, ou `null` se está ligada.
   String? get disabledReason {
-    if (!Platform.isWindows) return 'plataforma não suportada (só Windows)';
+    if (!Platform.isWindows && !Platform.isAndroid) {
+      return 'plataforma não suportada (só Windows e Android)';
+    }
+    if (Platform.isAndroid && baseDir == null) {
+      return 'pasta do app indisponível';
+    }
     if (rehearsalUrl.isNotEmpty) {
       if (!isLoopbackUrl(rehearsalUrl)) {
         return 'UPDATE_REHEARSAL_URL não é local';
@@ -148,11 +172,12 @@ class UpdateSettings {
     );
   }
 
-  /// Pasta do kit: downloads e estado (`%LOCALAPPDATA%\<dataFolder>`). Fica
-  /// fora da pasta do programa (o instalador troca a pasta inteira) e fora
-  /// dos dados do app.
+  /// Pasta do kit: downloads e estado (`%LOCALAPPDATA%\<dataFolder>` no
+  /// Windows, `<suporte do app>/<dataFolder>` no Android). Fica fora da pasta
+  /// do programa (o instalador troca a pasta inteira) e fora dos dados do app.
   Directory get dataDir {
-    final base = Platform.environment['LOCALAPPDATA'] ??
+    final base = baseDir?.path ??
+        Platform.environment['LOCALAPPDATA'] ??
         Platform.environment['HOME'] ??
         Directory.systemTemp.path;
     return Directory(_join([base, dataFolder]));

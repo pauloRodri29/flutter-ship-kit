@@ -39,6 +39,12 @@ const Set<String> urgencies = {'normal', 'urgent', 'critical'};
 const Set<String> warningLevels = {'info', 'action_required', 'check'};
 const Set<String> architectures = {'x64', 'arm64'};
 
+/// Chave do `.apk` em `installers` (o app Android procura esta).
+const String androidInstallerKey = 'android';
+
+/// Chaves aceitas em `installers`: as arquiteturas Windows e o Android.
+const Set<String> installerKeys = {...architectures, androidInstallerKey};
+
 class ReleaseException implements Exception {
   final String message;
   const ReleaseException(this.message);
@@ -188,7 +194,7 @@ Map<String, dynamic> buildManifest({
   if (installers.isEmpty) throw const ReleaseException('nenhum instalador');
 
   for (final MapEntry(key: arch, value: inst) in installers.entries) {
-    if (!architectures.contains(arch)) {
+    if (!installerKeys.contains(arch)) {
       throw ReleaseException('arquitetura desconhecida: $arch');
     }
     final url = inst['url'];

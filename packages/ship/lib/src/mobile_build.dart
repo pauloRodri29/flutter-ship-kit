@@ -212,6 +212,50 @@ bool usesDebugSigning(String gradle) => _releaseBlock
     .allMatches(gradle)
     .any((m) => _debugSigning.hasMatch(m.group(0)!));
 
+final _releaseSigning = RegExp(
+    r'''signingConfigs\.(?:getByName\(\s*["']release["']\s*\)|release\b)''');
+
+/// O release usa a chave de release quando há `android/key.properties` e cai
+/// na de debug sem ele (o padrão recomendado: o build do pipeline roda sem a
+/// chave e o kit reassina o `.apk` depois). Ex.:
+/// `signingConfig = if (keystorePropertiesFile.exists())
+/// signingConfigs.getByName("release") else signingConfigs.getByName("debug")`.
+bool hasReleaseKeyFallback(String gradle) => _releaseBlock
+    .allMatches(gradle)
+    .map((m) => m.group(0)!)
+    .any((b) => _releaseSigning.hasMatch(b) && _debugSigning.hasMatch(b));
+
+/// `versionCode` fixo no Gradle (em vez de `flutter.versionCode`), ou `null`.
+/// Fixo, o build do pubspec não chega ao Android e a atualização por cima
+/// é recusada (versionCode igual ou menor).
+int? hardcodedVersionCode(String gradle) {
+  final m = RegExp(r'\bversionCode\s*(?:=\s*)?(\d+)\b').firstMatch(gradle);
+  return m == null ? null : int.parse(m[1]!);
+}
+
+/// O manifesto libera HTTP sem TLS para tudo (`usesCleartextTraffic`).
+bool allowsCleartext(String manifest) =>
+    RegExp(r'''usesCleartextTraffic\s*=\s*["']true["']''').hasMatch(manifest);
+
+/// Liga a configuração de rede do ensaio no manifesto de DEBUG
+/// (`android/app/src/debug/AndroidManifest.xml`): HTTP só para o
+/// `127.0.0.1`, e só no debug. `null` = já está ligada.
+String? patchDebugManifest(String manifest) {
+  const attr = 'android:networkSecurityConfig="@xml/network_security_config"';
+  if (manifest.contains('networkSecurityConfig')) return null;
+  final app = RegExp(r'<application\b').firstMatch(manifest);
+  if (app != null) {
+    return manifest.replaceRange(app.start, app.end, '<application $attr');
+  }
+  final end = manifest.lastIndexOf('</manifest>');
+  if (end < 0) return null;
+  return '${manifest.substring(0, end)}'
+      '    <!-- Ensaio da atualização (flutter-ship-kit): HTTP só para o '
+      '127.0.0.1, só no debug. -->\n'
+      '    <application $attr />\n'
+      '${manifest.substring(end)}';
+}
+
 // ---------- arquivos ----------
 
 /// ABI de um APK do `--split-per-abi` (`app-arm64-v8a-release.apk` →

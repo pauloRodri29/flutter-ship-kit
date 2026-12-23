@@ -1,0 +1,279 @@
+# Atualização interna no Android
+
+Desde a 0.6.0, o app Android se atualiza pelo próprio app, com o mesmo
+manifesto, as mesmas notas e a mesma tag da release Windows. O `.apk` sai na
+mesma release do `.exe`.
+
+**A instalação não é silenciosa.** O app avisa, mostra as notas, baixa e
+confere o `.apk` e abre a confirmação do Android. O usuário toca em
+**Instalar**. Instalar sem o toque do usuário exige MDM ou a Play Store, que
+estão fora do kit.
+
+## 1. Como fica para o usuário
+
+1. O app verifica nos mesmos momentos do Windows: ao abrir, ao voltar ao
+   primeiro plano, nos gatilhos do projeto e no intervalo.
+2. Com versão nova, o modal e o rodapé funcionam como no Windows: notas,
+   avisos, "Versões anteriores" e critérios do projeto.
+3. **Atualizar agora** baixa o `.apk` e confere o tamanho e o SHA-256.
+   Depois roda as etapas `beforeInstall` do projeto.
+4. Na primeira vez em cada aparelho, o Android pede a permissão "Instalar
+   apps desconhecidos" para o app. O modal explica e mostra **Permitir**,
+   que abre a tela do sistema. Quando o usuário volta com a permissão
+   ligada, a instalação continua sozinha.
+5. O Android mostra a confirmação:
+   - **Instalar:** o sistema fecha o app e instala por cima. A assinatura é
+     a mesma e os dados ficam.
+   - **Cancelar:** o app continua aberto e o modal mostra "Instalação
+     cancelada", com o botão para tentar de novo.
+6. **O Android não reabre o app.** O modal avisa: "Depois de instalar, abra
+   o aplicativo de novo". Na abertura seguinte, o "Novidades" aparece uma
+   vez.
+
+| Urgência | No Android |
+|---|---|
+| `normal`, `urgent` | Igual ao Windows: adiamentos, `auto_open`, download em segundo plano |
+| `critical` (ou abaixo de `min_supported_version`) | Bloqueia o app até atualizar, como no Windows, mas **sem contagem regressiva**: a instalação depende do toque do usuário |
+
+## 2. Pré-requisitos
+
+| O quê | Por quê |
+|---|---|
+| Kit 0.6.0 ou mais novo | O `desktop_updater_flutter` traz o código Android: instala pela sessão do `PackageInstaller` e declara `INTERNET` e `REQUEST_INSTALL_PACKAGES` |
+| **Chave de release do Android**, fixa | O Android só instala por cima um `.apk` com a mesma assinatura. Com a chave de debug, que é diferente em cada máquina, a atualização é recusada |
+| Um formato de Gradle só (`.kts` **ou** `.gradle`) | Com dois arquivos, uma mudança num deles pode não valer. O `ship doctor` recusa |
+| `versionCode` vindo do pubspec (`flutter.versionCode`) | O Android recusa instalar um `versionCode` igual ou menor. O `+N` do pubspec é o `versionCode` |
+| Aparelho com Android 5.0 ou mais novo | Desde o Android 8, a permissão de instalar é dada por app (passo 4 do fluxo) |
+
+## 3. Configurar (uma vez por projeto)
+
+### 3.1 Criar a chave de release
+
+**A chave é criada e guardada por quem é responsável pelas releases. Nunca
+por um agente nem por uma ferramenta de terceiros.** No terminal, fora da
+pasta do projeto:
+
+```powershell
+keytool -genkeypair -v -keystore C:\chaves\meu-app-release.jks `
+  -keyalg RSA -keysize 4096 -validity 10000 -alias release
+```
+
+| Guarde | Onde |
+|---|---|
+| O `.jks` e as duas senhas | Fora do repositório, **com cópia offline**. Perder a chave significa que nenhum aparelho atualiza mais sem desinstalar o app, e desinstalar apaga os dados locais |
+| Impressão SHA-256 do certificado | Variável `ANDROID_CERT_SHA256` no GitHub (3.5). Para ver: `keytool -list -v -keystore C:\chaves\meu-app-release.jks -alias release` |
+
+### 3.2 Gradle: chave de release com `key.properties`, debug sem ele
+
+`android/key.properties`, ignorado pelo git (o `.gitignore` do Flutter já
+ignora):
+
+```properties
+storeFile=C:/chaves/meu-app-release.jks
+storePassword=...
+keyAlias=release
+keyPassword=...
+```
+
+`android/app/build.gradle.kts`:
+
+```kotlin
+import java.util.Properties
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+android {
+    // ...
+    defaultConfig {
+        // ...
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            // Com key.properties: chave de release. Sem ele (pipeline):
+            // debug, e o kit reassina o .apk num job separado.
+            signingConfig = if (keystorePropertiesFile.exists())
+                signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
+        }
+    }
+}
+```
+
+Por que a volta para debug: no pipeline, o job que compila o projeto **não
+recebe segredos**. Ele gera o `.apk` com a chave de debug do runner. Um job
+separado, que não roda código do projeto, troca essa assinatura pela de
+release ([02-seguranca.md](02-seguranca.md)). O `ship build apk` local
+reconhece esse formato: com o `key.properties` presente, sai com a chave de
+release.
+
+### 3.3 Ligar o Android no `ship.yaml`
+
+```yaml
+android:
+  enabled: true
+```
+
+O `.apk` publicado se chama `<app.name>-<versão>.apk`, sem espaços (ex.:
+`InduX-1.1.0.apk`).
+
+### 3.4 Regenerar os arquivos
+
+```powershell
+dart run ship:ship add release
+dart run ship:ship add updater
+dart run ship:ship doctor
+```
+
+O `add release`:
+- troca o `.github/workflows/release.yml` para o `app-release.yml` do kit
+  (Windows e Android);
+- cria `android/app/src/debug/res/xml/network_security_config.xml`;
+- liga esse arquivo no `android/app/src/debug/AndroidManifest.xml`.
+
+O arquivo libera HTTP **só para o `127.0.0.1` e só no debug**, para o ensaio
+(seção 5). O release continua só com HTTPS.
+
+Com `android.enabled`, o `doctor` confere:
+- um Gradle só;
+- a chave de release com volta para debug;
+- o `versionCode` vindo do pubspec;
+- HTTP liberado só no debug;
+- nenhum `key.properties`, `.jks` ou `.keystore` no git.
+
+### 3.5 GitHub
+
+Em **Settings > Secrets and variables > Actions**. Se o projeto usa um
+environment (`release`), os secrets podem ficar nele:
+
+| Nome | Tipo | Valor |
+|---|---|---|
+| `ANDROID_KEYSTORE_BASE64` | secret | o `.jks` em base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\chaves\meu-app-release.jks'))` |
+| `ANDROID_KEYSTORE_PASSWORD` | secret | senha do `.jks` |
+| `ANDROID_KEY_ALIAS` | secret | `release` (o `-alias` do passo 3.1) |
+| `ANDROID_KEY_PASSWORD` | secret | senha da chave |
+| `ANDROID_CERT_SHA256` | **variável** | impressão SHA-256 do certificado (3.1). Opcional, mas recomendada: o pipeline recusa um `.apk` assinado com outra chave |
+
+Os segredos de sempre (`UPDATE_SIGNING_KEY`, `DIST_TOKEN`) continuam
+iguais ([04-github.md](04-github.md)).
+
+## 4. Release
+
+Nada muda: `ship prepare X.Y.Z`, commit, push e a tag `vX.Y.Z`
+([06-fazer-release.md](06-fazer-release.md)). O pipeline faz o resto:
+
+| Job | Onde | Segredos | Faz |
+|---|---|---|---|
+| `build` | Windows | nenhum | confere tag, pubspec e notas, testa e gera o instalador |
+| `build_android` | Ubuntu | nenhum | gera o `.apk` (chave de debug do runner) |
+| `sign_android` | Ubuntu, environment | keystore | **sem checkout do projeto**: reassina com `apksigner`, confere que há uma assinatura só, que não é a de debug, e o certificado esperado |
+| `publish` | Ubuntu, environment | chave do manifesto, token | gera o manifesto com `x64` e `android`, assina, publica `.exe`, `.apk` e manifesto na mesma release, confere o que os apps vão baixar |
+
+Com aprovação manual no environment, o GitHub pede aprovação para o
+`sign_android` e para o `publish`.
+
+Apps Windows de qualquer versão do kit ignoram a entrada `android` do
+manifesto: só leem a da própria arquitetura.
+
+## 5. Ensaio no Android
+
+Como o ensaio do Windows ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)),
+com duas diferenças:
+
+1. No aparelho, `127.0.0.1` é o próprio aparelho. Com o aparelho no USB,
+   leve a porta do aparelho ao PC: `adb reverse tcp:8080 tcp:8080`.
+2. O manifesto de ensaio leva o `.apk`:
+   `ship manifest --version X.Y.Z --build N --installer-android <apk>
+   --base-url http://127.0.0.1:8080`, assinado com a chave **de teste**
+   (`ship sign --key-file ...`).
+
+Rode o app pelo F5 com
+`--dart-define=UPDATE_REHEARSAL_URL=http://127.0.0.1:8080
+--dart-define=UPDATE_REHEARSAL_VERSION=0.9.0+1`. O `.apk` do ensaio precisa
+estar assinado com a mesma chave do app instalado (a de debug da sua
+máquina, no F5). Para testar só o modal, não toque em instalar.
+
+Cenários para conferir: permissão pela primeira vez, cancelar, instalar,
+"Novidades", crítica bloqueando, sem rede.
+
+## 6. No código do projeto
+
+| Ponto | No Android |
+|---|---|
+| `UpdateSteps.beforeExit` | **Não roda.** O app não fecha sozinho e o usuário pode cancelar. Fechar o banco ali quebraria o app aberto. Grave em disco (flush) o que for preciso em `beforeInstall`, sem fechar nada |
+| `UpdateSteps.beforeInstall` | Roda igual, antes de abrir a confirmação |
+| Pasta do kit (estado e downloads) | `getApplicationSupportDirectory()/<app.data_folder>`, privada do app |
+| Espaço livre | Lido pelo código Android do kit (o critério de disco funciona) |
+| Interface `default` e `components` | Já mostram tudo |
+| Interface `custom` | Compila sem mudança. Para mostrar os estados novos, veja abaixo |
+
+O que o `custom` recebe:
+
+| Onde | O quê |
+|---|---|
+| `UpdateModalView.primary` | com a permissão faltando, vira **Permitir** (`controller.allowInstall`) |
+| `UpdateStatusReady.attempt` | `LaunchResult.canceled` ou `LaunchResult.permissionRequired`. O `text` já explica |
+| `UpdateStatusInstalling.text` | "Confirme a instalação na tela do Android" |
+| `UpdateModalView.restartNotice` | "Depois de instalar, abra o aplicativo de novo" |
+| `controller.installRequiresUserConfirmation` | `true` no Android |
+| `controller.installAttempt` | o mesmo `attempt`, direto do controlador |
+| `UpdateTexts` | `confirmInstall`, `installPermissionNeeded`, `allowInstall`, `installCanceled`, `reopenNotice` (opcionais, com padrão em português) |
+
+## 7. Primeira versão com a chave de release
+
+Um app instalado com a chave de debug **não aceita** a versão com a chave
+de release por cima. Em cada aparelho, uma vez:
+
+1. Conferir que não há sincronização pendente nem tarefa rodando.
+2. Desinstalar. **Isso apaga os dados locais** (login, filas,
+   configurações).
+3. Instalar o `.apk` novo e fazer login.
+
+Junte essa troca com a primeira versão que já tem a atualização pelo app.
+Assim a reinstalação manual acontece uma vez só, e as versões seguintes
+chegam pelo app.
+
+## 8. Verificação de desenvolvedor do Android (Google)
+
+Conferido em 2026-12-19 na [FAQ da Google](https://developer.android.com/developer-verification/guides/faq):
+- a regra em vigor desde 30/09/2026 (Brasil, Indonésia, Singapura e
+  Tailândia; Android 8+ certificado) cobre só instalações vindas das lojas
+  participantes (Play, Galaxy Store, Xiaomi e outras);
+- `.apk` instalado fora delas não é afetado ainda;
+- `adb install` é livre.
+
+A Google prevê estender a regra ao mundo todo a partir de 2027. Se passar a
+valer para `.apk` fora de loja, um app não registrado vai pedir o "fluxo
+avançado" no aparelho ou o registro do desenvolvedor. A conta gratuita de
+distribuição limitada cobre até 50 aparelhos. Reconfira a cada versão do
+kit.
+
+## 9. Problemas
+
+| Sintoma | Causa e solução |
+|---|---|
+| "App não instalado" / "o pacote entra em conflito" | Assinatura diferente da instalada (debug × release): seção 7 |
+| O Android recusa por versão | `versionCode` igual ou menor que o instalado: suba o `+N` (`ship prepare` já faz) e use `flutter.versionCode` |
+| O modal fica em "Permitir" | O usuário não ligou "Permitir desta fonte". Toque em **Permitir** de novo |
+| `sign_android`: "o apk ficou com a chave de debug" | Os secrets do Android estão vazios ou errados |
+| `sign_android`: "certificado diferente do esperado" | A keystore dos secrets não é a da `ANDROID_CERT_SHA256`. Não publique: confira qual chave está nos aparelhos |
+| `build_android` falha no Gradle sem `key.properties` | O Gradle exige a chave. Use a volta para debug (3.2) |
+| Ensaio: `Cleartext HTTP traffic not permitted` | Falta a configuração de rede do debug: `ship add release` |
+| O app não verifica no Android | Build sem `UPDATE_DIST_REPO`: só o pipeline (ou o ensaio) liga a atualização. Um `.apk` do `ship build` local fica com a atualização desligada |

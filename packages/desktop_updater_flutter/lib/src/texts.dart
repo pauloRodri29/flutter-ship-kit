@@ -82,6 +82,25 @@ class UpdateTexts {
   /// Uma etapa antes de instalar ([UpdateStep]) falhou.
   final String Function(String step) stepFailed;
 
+  // Android (opcionais: o padrão é o português). A instalação depende de o
+  // usuário tocar em "Instalar" na tela do sistema.
+
+  /// Status enquanto a confirmação do Android está aberta (no lugar de
+  /// [installing]).
+  final String confirmInstall;
+
+  /// Falta a permissão "Instalar apps desconhecidos".
+  final String installPermissionNeeded;
+
+  /// Botão que abre a tela da permissão.
+  final String allowInstall;
+
+  /// O usuário cancelou a confirmação do Android.
+  final String installCanceled;
+
+  /// No lugar de [restartNotice]: o Android não reabre o app.
+  final String reopenNotice;
+
   // Motivos de bloqueio do motor (os critérios trazem o próprio texto).
   final String Function(int current, int required) lowBattery;
   final String metered;
@@ -138,6 +157,13 @@ class UpdateTexts {
     this.urgencyRaisedBy = _ptUrgencyRaisedBy,
     this.urgencyLabel = _ptUrgencyLabel,
     required this.stepFailed,
+    this.confirmInstall = 'Confirme a instalação na tela do Android',
+    this.installPermissionNeeded = 'Para instalar, permita que o aplicativo '
+        'instale atualizações: toque em Permitir e ative "Permitir desta fonte"',
+    this.allowInstall = 'Permitir',
+    this.installCanceled =
+        'Instalação cancelada. Toque em Atualizar agora para tentar de novo',
+    this.reopenNotice = 'Depois de instalar, abra o aplicativo de novo',
     required this.lowBattery,
     required this.metered,
     required this.lowDisk,
@@ -256,6 +282,12 @@ class UpdateTexts {
         },
         stepFailed: (step) =>
             'Could not complete "$step" before updating. Please try again.',
+        confirmInstall: 'Confirm the installation on the Android screen',
+        installPermissionNeeded: 'To install, allow the app to install '
+            'updates: tap Allow and turn on "Allow from this source"',
+        allowInstall: 'Allow',
+        installCanceled: 'Installation canceled. Tap Update now to try again',
+        reopenNotice: 'After installing, open the app again',
         lowBattery: (cur, req) =>
             'Battery at $cur%: plug in the charger (minimum $req%)',
         metered:
@@ -277,6 +309,11 @@ class UpdateTexts {
     String Function(UpdateUrgency urgency, String version)? urgencyRaisedBy,
     String? Function(UpdateUrgency urgency)? urgencyLabel,
     String? Function(UpdateBlocker blocker)? custom,
+    String? confirmInstall,
+    String? installPermissionNeeded,
+    String? allowInstall,
+    String? installCanceled,
+    String? reopenNotice,
   }) =>
       UpdateTexts(
         title: title ?? this.title,
@@ -326,6 +363,12 @@ class UpdateTexts {
         urgencyRaisedBy: urgencyRaisedBy ?? this.urgencyRaisedBy,
         urgencyLabel: urgencyLabel ?? this.urgencyLabel,
         stepFailed: stepFailed,
+        confirmInstall: confirmInstall ?? this.confirmInstall,
+        installPermissionNeeded:
+            installPermissionNeeded ?? this.installPermissionNeeded,
+        allowInstall: allowInstall ?? this.allowInstall,
+        installCanceled: installCanceled ?? this.installCanceled,
+        reopenNotice: reopenNotice ?? this.reopenNotice,
         lowBattery: lowBattery,
         metered: metered,
         lowDisk: lowDisk,

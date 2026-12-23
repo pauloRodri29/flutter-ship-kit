@@ -36,6 +36,77 @@ void main() {
     });
   });
 
+  group('Android: atualização pelo app', () {
+    const fallbackKts = '''
+buildTypes {
+    getByName("release") {
+        signingConfig = if (keystorePropertiesFile.exists())
+            signingConfigs.getByName("release")
+        else signingConfigs.getByName("debug")
+    }
+}''';
+    const fallbackGroovy = '''
+buildTypes {
+    release {
+        signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+    }
+}''';
+
+    test('release com volta para debug sem o key.properties', () {
+      for (final g in [fallbackKts, fallbackGroovy]) {
+        expect(usesDebugSigning(g), isTrue);
+        expect(hasReleaseKeyFallback(g), isTrue);
+      }
+      expect(hasReleaseKeyFallback('''
+buildTypes {
+    release {
+        signingConfig signingConfigs.debug
+    }
+}'''), isFalse);
+      expect(hasReleaseKeyFallback('''
+buildTypes {
+    getByName("release") {
+        signingConfig = signingConfigs.getByName("release")
+    }
+}'''), isFalse);
+    });
+
+    test('versionCode fixo × flutter.versionCode', () {
+      expect(hardcodedVersionCode('versionCode = flutter.versionCode'), isNull);
+      expect(hardcodedVersionCode('versionCode flutterVersionCode.toInteger()'),
+          isNull);
+      expect(hardcodedVersionCode('versionCode = 12'), 12);
+      expect(hardcodedVersionCode('versionCode 3'), 3);
+    });
+
+    test('HTTP liberado no manifesto', () {
+      expect(
+          allowsCleartext('<application android:usesCleartextTraffic="true">'),
+          isTrue);
+      expect(allowsCleartext('<application android:label="x">'), isFalse);
+    });
+
+    test('manifesto de debug: liga a configuração de rede uma vez', () {
+      const plain = '<manifest xmlns:android="x">\n'
+          '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+          '</manifest>\n';
+      final patched = patchDebugManifest(plain)!;
+      expect(
+          patched,
+          contains(
+              '<application android:networkSecurityConfig="@xml/network_security_config" />'));
+      expect(patched, contains('INTERNET'));
+      expect(patchDebugManifest(patched), isNull);
+
+      final withApp = patchDebugManifest(
+          '<manifest>\n<application android:label="x"></application>\n</manifest>')!;
+      expect(
+          withApp,
+          contains(
+              '<application android:networkSecurityConfig="@xml/network_security_config" android:label="x">'));
+    });
+  });
+
   group('assinatura do Android', () {
     test('padrão do flutter create (kts) é debug', () {
       expect(usesDebugSigning('''

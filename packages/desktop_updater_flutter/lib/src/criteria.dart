@@ -144,6 +144,10 @@ class UpdateSteps {
 
   /// Com o instalador já aberto, antes de o app fechar (ex.: fechar o
   /// banco). Todas juntas têm até 10 s; erro em uma não impede as outras.
+  ///
+  /// **Não roda no Android:** lá o app não fecha sozinho e o usuário pode
+  /// cancelar a instalação, e o app segue aberto. Grave em disco o que for
+  /// preciso em [beforeInstall], sem fechar nada.
   final List<UpdateStep> beforeExit;
 
   UpdateSteps({this.beforeInstall = const [], this.beforeExit = const []});

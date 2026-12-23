@@ -42,6 +42,12 @@ release:
   # Ex.: releases/@@binary@@/stable. Ver @@kit_docs@@/07-firebase.md
   firebase_rtdb_path: ''
 
+android:
+  # true: o .apk sai na mesma release do Windows e o app Android se atualiza
+  # pelo app (o usuário confirma a instalação). Exige a chave de release do
+  # Android nos secrets. Guia: @@kit_docs@@/18-android.md
+  enabled: false
+
 updater:
   # mobx | getx | bloc | provider | none
   state: @@state@@
@@ -96,6 +102,72 @@ jobs:
       DIST_TOKEN: ${{ secrets.DIST_TOKEN }}
       FIREBASE_SA_KEY: ${{ secrets.FIREBASE_SA_KEY }}
 ''';
+
+/// Workflow do projeto com Android (`android.enabled: true`): chama o
+/// `app-release.yml` do kit, que publica o `.exe` e o `.apk` na mesma release.
+const callerAppWorkflowTemplate =
+    r'''# Release Windows + Android com atualização interna (flutter-ship-kit).
+# Gerado por "ship add release": os valores vêm do ship.yaml.
+#
+# Para publicar (@@kit_docs@@/06-fazer-release.md):
+#   1. dart run ship:ship prepare X.Y.Z   (versão + notas)
+#   2. commit + push na @@default_branch@@
+#   3. git tag vX.Y.Z && git push origin vX.Y.Z
+#
+# Configuração no GitHub (uma vez): @@kit_docs@@/04-github.md e
+# @@kit_docs@@/18-android.md (chave de release do Android).
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Preso ao commit do ship no pubspec.lock (o comentário é a tag): o
+    # pipeline roda o mesmo kit que o projeto usa. Mude o kit.ref no
+    # ship.yaml e rode "ship add release", nunca à mão.
+    uses: @@kit_repo@@/.github/workflows/app-release.yml@@@kit_sha@@ # @@kit_ref@@
+    with:
+      flutter-version: '@@flutter_version@@'
+      # VARIÁVEIS do repositório (Settings > Secrets and variables > Actions >
+      # Variables), não secrets.
+      dist-repo: ${{ vars.UPDATE_DIST_REPO }}
+      rtdb-url: ${{ vars.FIREBASE_RTDB_URL }}
+      android-cert-sha256: ${{ vars.ANDROID_CERT_SHA256 }}
+    secrets:
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      DIST_TOKEN: ${{ secrets.DIST_TOKEN }}
+      FIREBASE_SA_KEY: ${{ secrets.FIREBASE_SA_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+''';
+
+/// Configuração de rede do build de DEBUG do Android: libera HTTP só para o
+/// servidor local do ensaio (`adb reverse`). O release não usa este arquivo.
+const androidDebugNetworkConfigPath =
+    'android/app/src/debug/res/xml/network_security_config.xml';
+const androidDebugNetworkConfig = '''<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado pelo flutter-ship-kit (ship add release). SÓ NO BUILD DE DEBUG:
+     libera HTTP para o servidor local do ensaio da atualização
+     (adb reverse tcp:8787 tcp:8787). O release continua só com HTTPS. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
+''';
+const androidDebugManifestPath = 'android/app/src/debug/AndroidManifest.xml';
 
 const releaseNotesModel = '''{
   "urgency": "normal",

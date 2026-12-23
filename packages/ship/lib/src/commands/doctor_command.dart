@@ -6,8 +6,11 @@ import 'package:yaml/yaml.dart';
 
 import '../config.dart';
 import '../kit_pin.dart';
+import '../mobile_build.dart';
 import '../project.dart';
 import '../release.dart';
+import '../templates/project.dart'
+    show androidDebugManifestPath, androidDebugNetworkConfigPath;
 import '../templates/update_ui.dart';
 import '../templates/windows.dart' show issExtraFile;
 import '../templates/updater.dart';
@@ -398,6 +401,9 @@ class DoctorCommand extends ShipCommand {
       }
     }
 
+    // Android ---------------------------------------------------------------
+    if (c.androidEnabled) _checkAndroid(ok, warning, error);
+
     // Notas -----------------------------------------------------------------
     final model = _read('${c.notesDir}/_modelo.json');
     if (model == null) {
@@ -442,6 +448,69 @@ class DoctorCommand extends ShipCommand {
     }
 
     return _report(checks);
+  }
+
+  /// Com `android.enabled`: um só Gradle, a chave de release (com volta para
+  /// debug sem o key.properties, para o build do pipeline), versionCode do
+  /// pubspec, HTTP só no debug (ensaio) e nenhuma chave no git.
+  void _checkAndroid(
+      void Function(String) ok,
+      void Function(String, [String?]) warning,
+      void Function(String, [String?]) error) {
+    const guide = 'docs/18-android.md';
+    final kts = _read('android/app/build.gradle.kts');
+    final groovy = _read('android/app/build.gradle');
+    if (kts == null && groovy == null) {
+      error('android.enabled sem android/app/build.gradle(.kts)',
+          'flutter create --platforms=android .');
+      return;
+    }
+    if (kts != null && groovy != null) {
+      error(
+          'dois Gradle em android/app (build.gradle e build.gradle.kts): '
+              'uma mudança num deles pode não valer',
+          'confira qual o Gradle usa e apague o outro ($guide)');
+    }
+    final gradle = kts ?? groovy!;
+    final name = kts != null ? 'build.gradle.kts' : 'build.gradle';
+    if (usesDebugSigning(gradle) && !hasReleaseKeyFallback(gradle)) {
+      error(
+          'android/app/$name assina o release com a chave de debug: os '
+              'aparelhos não aceitam a atualização por cima',
+          'chave de release pelo key.properties ($guide)');
+    } else if (!usesDebugSigning(gradle)) {
+      warning(
+          'android/app/$name sem volta para a chave de debug: o build do '
+              'pipeline roda sem key.properties e pode falhar',
+          'release com key.properties, debug sem ele ($guide)');
+    } else {
+      ok('Android: chave de release pelo key.properties (debug sem ele)');
+    }
+    final code = hardcodedVersionCode(gradle);
+    if (code != null) {
+      error('android/app/$name com versionCode fixo ($code)',
+          'use flutter.versionCode (o build do pubspec)');
+    }
+    final main = _read('android/app/src/main/AndroidManifest.xml') ?? '';
+    if (allowsCleartext(main)) {
+      error(
+          'o AndroidManifest.xml principal libera HTTP (usesCleartextTraffic)',
+          'libere só no debug: ship add release');
+    }
+    final debug = _read(androidDebugManifestPath) ?? '';
+    if (_read(androidDebugNetworkConfigPath) == null ||
+        !debug.contains('networkSecurityConfig')) {
+      warning('ensaio no Android sem a configuração de rede do debug',
+          'ship add release');
+    } else {
+      ok('Android: HTTP do ensaio só no debug');
+    }
+    final keys = _git(
+        ['ls-files', '--', 'android/key.properties', '*.jks', '*.keystore']);
+    if (keys != null && keys.trim().isNotEmpty) {
+      error('chave do Android no git: ${keys.trim().replaceAll('\n', ', ')}. '
+          'Remova do histórico e troque as senhas');
+    }
   }
 
   /// Pacotes do kit fora do git preso à tag: cópia por `path:`,
