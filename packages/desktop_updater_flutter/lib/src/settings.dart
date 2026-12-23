@@ -161,7 +161,8 @@ class UpdateSettings {
     return UpdaterConfig(
       appId: appId,
       channel: channel,
-      manifestUrl: Uri.parse('$releases/latest/download/version.json'),
+      // Um manifesto por plataforma: o Windows continua no version.json.
+      manifestUrl: Uri.parse('$releases/latest/download/$manifestName'),
       publicKeys: publicKeys,
       allowedInstallerPrefixes: ['$releases/download/'],
       currentVersion: version,
@@ -171,6 +172,11 @@ class UpdateSettings {
       allowHttpForTesting: rehearsal,
     );
   }
+
+  /// Manifesto desta plataforma na release de distribuição.
+  String get manifestName => architectures.contains(androidArchitecture)
+      ? 'version-android.json'
+      : 'version.json';
 
   /// Pasta do kit: downloads e estado (`%LOCALAPPDATA%\<dataFolder>` no
   /// Windows, `<suporte do app>/<dataFolder>` no Android). Fica fora da pasta

@@ -124,6 +124,13 @@ Se o passo 5 já criou a release e um passo seguinte falhou, a release
 | `installers.<arq>` | `ship manifest` | `url` HTTPS absoluta, `size` > 0, `sha256` com 64 hex minúsculos |
 | `history` (opcional, desde a 0.5.0) | `release-notes/` das versões anteriores com tag, até `release.notes_history` | só exibição e urgência: entra quem está entre a versão instalada e a nova. Entrada inválida é ignorada (não recusa o manifesto). Ver [06](06-fazer-release.md#histórico-de-versões) |
 
+- Com o Android ligado (desde a 0.6.0), há **um manifesto por
+  plataforma**, no mesmo formato: `version.json` (Windows, `x64`/`arm64`) e
+  `version-android.json` (`android`). Cada um tem a última versão publicada
+  para a sua plataforma e o histórico só dela. Numa versão só para uma
+  plataforma (`platforms` nas notas), o manifesto da outra é copiado da
+  release anterior sem mudar nada. Ver
+  [18 §4.1](18-android.md#41-versão-só-para-uma-plataforma).
 - `history` é campo novo, sem mudar o schema: apps de até a 0.4.0 o
   ignoram e mostram só a versão nova. Sem histórico (`notes_history: 0` ou
   nenhuma nota anterior), o campo nem aparece.

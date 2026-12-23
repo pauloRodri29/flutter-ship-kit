@@ -49,6 +49,29 @@ void main() {
       expect(validateNotes({...validNotes, 'auto_open': 'sim'}, version).single,
           contains('auto_open'));
     });
+
+    test('platforms é opcional: sem o campo, todas', () {
+      expect(notesPlatforms(validNotes), ['windows', 'android']);
+      for (final ok in [
+        ['windows'],
+        ['android'],
+        ['android', 'windows'],
+      ]) {
+        final notes = {...validNotes, 'platforms': ok};
+        expect(validateNotes(notes, version), isEmpty, reason: '$ok');
+        expect(notesPlatforms(notes), ok);
+      }
+      for (final bad in [
+        [],
+        ['ios'],
+        ['windows', 'windows'],
+        'windows',
+      ]) {
+        expect(validateNotes({...validNotes, 'platforms': bad}, version).single,
+            contains('"platforms"'),
+            reason: '$bad');
+      }
+    });
   });
 
   group('buildManifest', () {
@@ -167,6 +190,30 @@ void main() {
       expect(h.warnings, hasLength(2));
       expect(h.warnings.first, startsWith('release-notes/1.1.0.json'));
       expect(h.warnings.last, contains('JSON ilegível'));
+    });
+
+    test('por plataforma: só as versões publicadas para ela', () {
+      Map<Version, Object?> notes() => {
+            Version.parse('1.2.0'): {
+              ...notesOf('normal'),
+              'platforms': ['windows'],
+            },
+            Version.parse('1.1.0'): {
+              ...notesOf('critical'),
+              'platforms': ['android'],
+            },
+            Version.parse('1.0.0'): notesOf('urgent'), // as duas
+          };
+      List<Object?> versions(String? platform) => buildHistory(
+              version: Version.parse('1.3.0'),
+              notes: notes(),
+              platform: platform)
+          .entries
+          .map((e) => e['version'])
+          .toList();
+      expect(versions('windows'), ['1.2.0', '1.0.0']);
+      expect(versions('android'), ['1.1.0', '1.0.0']);
+      expect(versions(null), ['1.2.0', '1.1.0', '1.0.0']);
     });
 
     test('limite 0 desliga', () {

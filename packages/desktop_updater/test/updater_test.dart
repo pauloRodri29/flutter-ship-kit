@@ -369,6 +369,9 @@ void main() {
       final windows = updater();
       await windows.check();
       expect(windows.policy!.autoInstallCountdown, isNotNull);
+      // a crítica baixa em segundo plano: espera antes de apagar a pasta
+      await settle(android);
+      await settle(windows);
     });
   });
 

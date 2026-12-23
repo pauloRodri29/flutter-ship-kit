@@ -217,13 +217,39 @@ Nada muda: `ship prepare X.Y.Z`, commit, push e a tag `vX.Y.Z`
 | `build` | Windows | nenhum | confere tag, pubspec e notas, testa e gera o instalador |
 | `build_android` | Ubuntu | nenhum | gera o `.apk` (chave de debug do runner) |
 | `sign_android` | Ubuntu, environment | keystore | **sem checkout do projeto**: reassina com `apksigner`, confere que há uma assinatura só, que não é a de debug, e o certificado esperado |
-| `publish` | Ubuntu, environment | chave do manifesto, token | gera o manifesto com `x64` e `android`, assina, publica `.exe`, `.apk` e manifesto na mesma release, confere o que os apps vão baixar |
+| `publish` | Ubuntu, environment | chave do manifesto, token | gera e assina **um manifesto por plataforma** (`version.json` do Windows e `version-android.json`), publica `.exe`, `.apk` e manifestos na mesma release, confere o que os apps vão baixar |
 
 Com aprovação manual no environment, o GitHub pede aprovação para o
 `sign_android` e para o `publish`.
 
-Apps Windows de qualquer versão do kit ignoram a entrada `android` do
-manifesto: só leem a da própria arquitetura.
+Os apps Windows continuam lendo o `version.json`, como em todas as versões
+do kit. O app Android lê o `version-android.json`.
+
+### 4.1 Versão só para uma plataforma
+
+Por padrão, toda tag sai para Windows e Android, com a mesma versão. Para
+publicar só numa (raro: uma correção que só existe numa delas), use
+`platforms` nas notas:
+
+```json
+{
+  "platforms": ["windows"],
+  "urgency": "normal",
+  "notes": ["Corrigida a impressão no Windows"]
+}
+```
+
+| O que acontece | |
+|---|---|
+| Build | só o da plataforma da lista. A outra nem é gerada |
+| Manifesto da outra | copiado da release anterior, **sem mudar nada** (mesma assinatura). Os aparelhos dela continuam vendo a última versão que saiu para eles, inclusive uma crítica que ainda não instalaram |
+| Release no repositório de distribuição | título com "(só Windows)" ou "(só Android)"; tem os dois manifestos e só o instalador da plataforma da lista |
+| Numeração | a outra plataforma pula esta versão. Ex.: Windows 1.0.1 → 1.0.2 → 1.0.3; Android 1.0.1 → 1.0.3 |
+| Histórico de notas | cada manifesto só lista as versões da sua plataforma: o Android que pula para a 1.0.3 não vê as notas da 1.0.2 (só Windows) |
+
+A primeira versão com o Android ligado precisa sair para as duas
+plataformas: ainda não existe um `version-android.json` anterior para
+manter.
 
 ## 5. Ensaio no Android
 
@@ -232,10 +258,12 @@ com duas diferenças:
 
 1. No aparelho, `127.0.0.1` é o próprio aparelho. Com o aparelho no USB,
    leve a porta do aparelho ao PC: `adb reverse tcp:8080 tcp:8080`.
-2. O manifesto de ensaio leva o `.apk`:
+2. O manifesto de ensaio é o `version-android.json`, com o `.apk`:
    `ship manifest --version X.Y.Z --build N --installer-android <apk>
-   --base-url http://127.0.0.1:8080`, assinado com a chave **de teste**
-   (`ship sign --key-file ...`).
+   --base-url http://127.0.0.1:8080` (grava `dist/version-android.json`),
+   assinado com a chave **de teste**
+   (`ship sign --manifest dist/version-android.json --key-file ...`). O
+   servidor do ensaio serve em `/latest/download/version-android.json`.
 
 Rode o app pelo F5 com
 `--dart-define=UPDATE_REHEARSAL_URL=http://127.0.0.1:8080
@@ -307,6 +335,7 @@ kit.
 | O modal fica em "Permitir" | O usuário não ligou "Permitir desta fonte". Toque em **Permitir** de novo |
 | `sign_android`: "o apk ficou com a chave de debug" | Os secrets do Android estão vazios ou errados |
 | `sign_android`: "certificado diferente do esperado" | A keystore dos secrets não é a da `ANDROID_CERT_SHA256`. Não publique: confira qual chave está nos aparelhos |
+| `publish`: "a release anterior não tem version-android.json" | Versão com `"platforms": ["windows"]` antes de alguma versão com Android publicada pelo kit 0.6.0. Publique esta versão para as duas plataformas |
 | `build_android` falha no Gradle sem `key.properties` | O Gradle exige a chave. Use a volta para debug (3.2) |
 | Ensaio: `Cleartext HTTP traffic not permitted` | Falta a configuração de rede do debug: `ship add release` |
 | O app não verifica no Android | Build sem `UPDATE_DIST_REPO`: só o pipeline (ou o ensaio) liga a atualização. Um `.apk` do `ship build` local fica com a atualização desligada |

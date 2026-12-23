@@ -26,6 +26,10 @@
 /// nova para a mais antiga, vindas do release-notes/ (ver [buildHistory]).
 /// A assinatura (version.json.sig) é Ed25519, em base64, sobre os BYTES
 /// exatos do version.json. O app verifica antes de fazer o parse.
+///
+/// Um manifesto por plataforma ([manifestNames]): `version.json` (Windows,
+/// `x64`/`arm64`) e `version-android.json` (`android`). Cada um tem a última
+/// versão publicada para a sua plataforma e o histórico só dela.
 library;
 
 import 'dart:convert';
@@ -44,6 +48,24 @@ const String androidInstallerKey = 'android';
 
 /// Chaves aceitas em `installers`: as arquiteturas Windows e o Android.
 const Set<String> installerKeys = {...architectures, androidInstallerKey};
+
+/// Plataformas de uma versão (`platforms` nas notas; sem o campo, todas).
+const String windowsPlatform = 'windows';
+const String androidPlatform = 'android';
+const List<String> releasePlatforms = [windowsPlatform, androidPlatform];
+
+/// Nome do manifesto de cada plataforma, na release de distribuição. O
+/// Windows continua no `version.json` (os apps instalados leem esse nome).
+const Map<String, String> manifestNames = {
+  windowsPlatform: 'version.json',
+  androidPlatform: 'version-android.json',
+};
+
+/// Plataformas das notas: o campo `platforms` ou, sem ele, todas.
+List<String> notesPlatforms(Map<String, dynamic> notes) {
+  final list = notes['platforms'];
+  return list is List ? list.whereType<String>().toList() : releasePlatforms;
+}
 
 class ReleaseException implements Exception {
   final String message;
@@ -101,7 +123,19 @@ List<String> validateNotes(Map<String, dynamic> notes, Version version) {
     }
   }
 
+  final platforms = notes['platforms'];
+  if (platforms != null &&
+      (platforms is! List ||
+          platforms.isEmpty ||
+          platforms.any((e) => !releasePlatforms.contains(e)) ||
+          platforms.toSet().length != platforms.length)) {
+    errors.add('"platforms" deve ser uma lista sem repetição com '
+        '${releasePlatforms.map((p) => '"$p"').join(' e/ou ')} (sem o campo: '
+        'todas)');
+  }
+
   const known = {
+    'platforms',
     'urgency',
     'auto_open',
     'notes',
@@ -136,6 +170,8 @@ class NotesHistory {
 /// [notes]: versão → conteúdo do release-notes/X.Y.Z.json (`null` quando o
 /// JSON não pôde ser lido). [published]: versões que têm tag `vX.Y.Z` (só
 /// elas foram lançadas); `null` quando não há tags e todas as notas contam.
+/// [platform]: só as versões publicadas para ela (`platforms` das notas);
+/// `null` = todas.
 ///
 /// O histórico é só exibição: nota antiga inválida fica de fora com aviso e
 /// nunca impede a release.
@@ -145,6 +181,7 @@ NotesHistory buildHistory({
   Set<Version>? published,
   int limit = defaultNotesHistory,
   String notesDir = 'release-notes',
+  String? platform,
 }) {
   final entries = <Map<String, dynamic>>[];
   final warnings = <String>[];
@@ -166,6 +203,7 @@ NotesHistory buildHistory({
       continue;
     }
     final n = content as Map<String, dynamic>;
+    if (platform != null && !notesPlatforms(n).contains(platform)) continue;
     entries.add({
       'version': '$v',
       'urgency': n['urgency'],

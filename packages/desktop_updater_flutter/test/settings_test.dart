@@ -16,6 +16,21 @@ void main() {
     expect(s.dataDir.path, '${base.path}${Platform.pathSeparator}Demo');
   });
 
+  test('manifesto por plataforma: Windows version.json, Android o seu', () {
+    UpdateSettings settings(List<String> architectures) => UpdateSettings(
+        appId: 'a',
+        dataFolder: 'Demo',
+        distRepo: 'o/r',
+        version: '1.0.0',
+        build: 1,
+        architectures: architectures,
+        baseDir: Directory.systemTemp);
+    expect(settings(['x64']).manifestName, 'version.json');
+    expect(settings(['arm64', 'x64']).manifestName, 'version.json');
+    expect(settings([androidArchitecture]).manifestName,
+        'version-android.json');
+  });
+
   group('UPDATE_REHEARSAL_VERSION', () {
     const local = 'http://127.0.0.1:8787';
 

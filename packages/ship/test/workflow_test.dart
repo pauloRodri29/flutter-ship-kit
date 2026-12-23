@@ -221,6 +221,30 @@ void main() {
       }
     });
 
+    test('platforms: a de fora não gera build e mantém o manifesto anterior',
+        () {
+      final build = _steps(job('build'));
+      for (final step in build.where((s) =>
+          ['Instalar Inno Setup', 'Build e instalador'].contains(s['name']) ||
+          '${s['uses']}'.startsWith('actions/upload-artifact'))) {
+        expect(step['if'], "steps.info.outputs.windows == 'true'",
+            reason: '${step['name'] ?? step['uses']}');
+      }
+      final publish = _steps(job('publish'));
+      final keep = publish.firstWhere(
+          (s) => '${s['name']}'.startsWith('Manifesto da plataforma fora'));
+      expect(
+          (keep['env'] as YamlMap).keys, isNot(contains('UPDATE_SIGNING_KEY')));
+      final run = '${keep['run']}';
+      expect(run, contains('gh release download'));
+      expect(run, contains('ship:ship verify'));
+      expect(run, isNot(contains('ship:ship sign')));
+      // a cópia vem antes da publicação e só o gerado é assinado
+      final names = publish.map((s) => '${s['name']}').toList();
+      expect(names.indexOf('${keep['name']}'),
+          lessThan(names.indexOf('Publicar no repositório de distribuição')));
+    });
+
     test('nunca usa o modo de ensaio local', () {
       for (final text in [appText, appCallerText]) {
         expect(text, isNot(contains('REHEARSAL')));

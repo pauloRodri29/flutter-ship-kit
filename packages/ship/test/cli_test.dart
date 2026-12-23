@@ -1022,27 +1022,67 @@ android {
     expect(out, contains('android=true\n'));
     expect(out, contains('apk=DemoApp-1.0.1.apk\n'));
 
-    // manifesto com os dois instaladores
+    expect(out, contains('windows=true\n'));
+    expect(out, contains('android_enabled=true\n'));
+
+    // um manifesto por plataforma
     write('dist/DemoApp-1.0.1.apk', 'apk de teste');
-    final m = await ship([
-      'manifest',
-      '--version',
-      '1.0.1',
-      '--build',
-      '2',
+    List<String> manifest(List<String> installer) => [
+          'manifest',
+          '--version',
+          '1.0.1',
+          '--build',
+          '2',
+          ...installer,
+          '--dist-repo',
+          'dono/demo-dist',
+        ];
+    final both = await ship(manifest([
       '--installer-x64',
       'dist/DemoApp-Setup-1.0.1.exe',
       '--installer-android',
       'dist/DemoApp-1.0.1.apk',
-      '--dist-repo',
-      'dono/demo-dist',
-    ]);
+    ]));
+    expect(both.exitCode, 1);
+    expect(both.stderr, contains('um manifesto por plataforma'));
+    final m =
+        await ship(manifest(['--installer-android', 'dist/DemoApp-1.0.1.apk']));
     expect(m.exitCode, 0, reason: '${m.stdout}${m.stderr}');
-    final installers = jsonDecode(read('dist/version.json'))['installers'];
-    expect(installers.keys, ['x64', 'android']);
+    final installers =
+        jsonDecode(read('dist/version-android.json'))['installers'];
+    expect(installers.keys, ['android']);
     expect(installers['android']['url'],
         'https://github.com/dono/demo-dist/releases/download/v1.0.1/DemoApp-1.0.1.apk');
     expect(installers['android']['size'], 12);
+
+    // versão só para Windows: o ci-check desliga o Android e o manifesto do
+    // Android é recusado
+    final notesPath = 'release-notes/1.0.1.json';
+    final notes = read(notesPath);
+    final windowsOnly = (jsonDecode(notes) as Map<String, dynamic>)
+      ..['platforms'] = ['windows'];
+    write(notesPath, jsonEncode(windowsOnly));
+    File(outFile).writeAsStringSync('');
+    final ci2 = await ship([
+      'ci-check',
+      '--tag',
+      'v1.0.1',
+      '--dist-repo',
+      'dono/demo-dist',
+      '--github-output',
+      outFile,
+    ]);
+    expect(ci2.exitCode, 0, reason: '${ci2.stdout}${ci2.stderr}');
+    final out2 = File(outFile).readAsStringSync();
+    expect(out2, contains('windows=true\n'));
+    expect(out2, contains('android=false\n'));
+    expect(out2, contains('android_enabled=true\n'));
+    expect(out2, contains('apk=\n'));
+    final refused =
+        await ship(manifest(['--installer-android', 'dist/DemoApp-1.0.1.apk']));
+    expect(refused.exitCode, 1);
+    expect(refused.stderr, contains('sem "android"'));
+    write(notesPath, notes);
 
     // recusas: versionCode fixo, debug sem key.properties, dois Gradle, HTTP
     write('android/app/build.gradle.kts',

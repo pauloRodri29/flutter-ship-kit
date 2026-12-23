@@ -9,8 +9,8 @@ Atualização interna no Android. Plano e decisões:
 [docs/18-android.md](docs/18-android.md).
 
 - **O app Android se atualiza pelo app.** O `.apk` sai na mesma release do
-  `.exe`, com o mesmo manifesto (chave `android` em `installers`) e as mesmas
-  notas. A instalação **não é silenciosa**: o app baixa e confere o `.apk` e
+  `.exe`, com as mesmas notas e um manifesto próprio (`version-android.json`,
+  chave `android` em `installers`). A instalação **não é silenciosa**: o app baixa e confere o `.apk` e
   abre a confirmação do Android (sessão do `PackageInstaller`). Na primeira
   vez, o modal pede a permissão "Instalar apps desconhecidos" (**Permitir**)
   e continua sozinho quando o usuário volta. Cancelar mantém o app aberto. A
@@ -32,6 +32,15 @@ Atualização interna no Android. Plano e decisões:
   `UpdateTexts` ganha `confirmInstall`, `installPermissionNeeded`,
   `allowInstall`, `installCanceled` e `reopenNotice`, todos opcionais, com
   padrão em português. **`beforeExit` não roda no Android.**
+- **Um manifesto por plataforma:** o Windows continua no `version.json` e o
+  Android lê o `version-android.json`. Cada um tem o histórico de notas só
+  da sua plataforma.
+- **Versão só para uma plataforma (raro):** `"platforms": ["windows"]` ou
+  `["android"]` nas notas. Sem o campo, a versão sai para todas. A outra
+  plataforma não é gerada e o manifesto dela é copiado da release anterior
+  sem mudar nada, então os aparelhos dela continuam vendo a última versão
+  que saiu para eles. `ci-check` exporta `windows`, `android` e
+  `android_enabled`; `manifest` gera um manifesto por chamada.
 - **`ship android-keygen`:** cria a chave de release do Android no
   computador de quem cuida das releases. Pede a senha sem mostrar, grava o
   `.jks` fora do projeto (nunca dentro de um repositório git nem por cima de
@@ -51,7 +60,7 @@ Atualização interna no Android. Plano e decisões:
 - **Pipeline:** workflow reutilizável novo, `app-release.yml`, com 4 jobs:
   - `build` (Windows) e `build_android` (sem segredos);
   - `sign_android` (keystore, sem código do projeto);
-  - `publish` (gera o manifesto com os dois instaladores).
+  - `publish` (gera e assina um manifesto por plataforma).
 
   O `windows-release.yml` continua para quem só tem Windows.
 

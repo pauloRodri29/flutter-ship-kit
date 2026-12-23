@@ -170,7 +170,7 @@ Saída: `[ok]`, `[!]` (aviso), `[ERRO]` com `→ correção`. Código `1` se hou
 
 Valida `release-notes/X.Y.Z.json`: `urgency`, `auto_open` (booleano),
 `notes` (lista não vazia), `warnings` (`level` + `text`),
-`min_supported_version` (≤ versão), sem campos desconhecidos. Lista todos os
+`min_supported_version` (≤ versão), `platforms` (opcional: `windows` e/ou `android`), sem campos desconhecidos. Lista todos os
 erros.
 
 ## manifest
@@ -179,16 +179,17 @@ erros.
 |---|---|
 | `--version X.Y.Z`, `--build N` | versão |
 | `--installer-x64 <arquivo>` | instalador (calcula tamanho e SHA-256) |
-| `--installer-android <arquivo>` | `.apk` já assinado, na chave `android` do manifesto ([18](18-android.md)). Informe pelo menos um dos dois |
+| `--installer-android <arquivo>` | `.apk` já assinado, na chave `android` do manifesto ([18](18-android.md)). Um manifesto por plataforma: informe **um** dos dois |
 | `--dist-repo DONO/NOME` | monta a URL `https://github.com/DONO/NOME/releases/download/vX.Y.Z/<arquivo>` |
 | `--base-url http://127.0.0.1:<porta>` | **só ensaio**: no lugar do `--dist-repo`, monta `<base>/download/vX.Y.Z/<arquivo>`. Só aceita `127.0.0.1` ou `localhost`, e avisa que o manifesto não pode ser publicado ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
-| `--out` | padrão `dist/version.json` |
+| `--out` | padrão `dist/version.json` (Windows) ou `dist/version-android.json` (Android) |
 | lê | `app.id`, `release.channel`, `release.notes_history`, `release-notes/X.Y.Z.json` e as notas anteriores, as tags `vX.Y.Z` do git |
 
-Saída: `version.json` (JSON indentado + `\n`; esses bytes exatos são assinados).
+Saída: o manifesto da plataforma (JSON indentado + `\n`; esses bytes exatos são assinados).
+Recusa os dois instaladores juntos e uma plataforma fora do `platforms` das notas.
 
 Com notas anteriores, o manifesto ganha o campo `history` (as versões
-lançadas antes desta, até `release.notes_history`; ver
+lançadas antes desta para a mesma plataforma, até `release.notes_history`; ver
 [06](06-fazer-release.md#histórico-de-versões)). Avisa, sem falhar: nota
 antiga inválida (fica de fora), nenhuma tag no git (usa todas as notas) e
 histórico cortado por tamanho.
@@ -224,7 +225,7 @@ Primeiro passo do pipeline (rode local para simular).
 
 | Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas; com `android.enabled`, o Gradle existe e usa o build do pubspec como `versionCode` — **todos os erros de uma vez**. Notas **anteriores** inválidas só geram AVISO (ficam fora do histórico) |
 |---|---|
-| Saídas | `version`, `build`, `setup`, `android` (`true`/`false`), `apk` (nome do `.apk`, vazio sem Android), `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
+| Saídas | `version`, `build`, `setup`, `windows` e `android` (`true`/`false`: a versão sai para a plataforma, conforme `platforms` das notas), `android_enabled`, `apk` (nome do `.apk`, vazio quando a versão não sai para o Android), `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
 
 ## build `[apk|appbundle|ipa]`
 
