@@ -32,6 +32,16 @@ Atualização interna no Android. Plano e decisões:
   `UpdateTexts` ganha `confirmInstall`, `installPermissionNeeded`,
   `allowInstall`, `installCanceled` e `reopenNotice`, todos opcionais, com
   padrão em português. **`beforeExit` não roda no Android.**
+- **Ponto de acesso: `UpdateAccess`** (até a 0.5.x, `UpdateFooter`). Não tem
+  lugar fixo, e ganhou presets: `UpdateAccess()` (o rodapé de sempre),
+  `.icon()` (AppBar: ponto de aviso e anel de progresso), `.tile()` (menu,
+  configurações: `ListTile` com o status) e `.banner()` (faixa no topo, só
+  com versão nova). Novos nomes: `UpdateAccessView`, `UpdateAccessAction`
+  (`UpdateAccessHidden`, `UpdateAccessAvailable`, `UpdateAccessManualCheck`),
+  `UpdateAccessBuilder`, `DefaultUpdateAccess`, `UpdateOverlay(accessBuilder:)`
+  e, no modelo `custom`, `buildUpdateAccess`. Os nomes antigos continuam
+  funcionando como apelidos. Texto novo opcional: `UpdateTexts.openUpdate`
+  ("Ver"), o botão do `.banner()`.
 - **Um manifesto por plataforma:** o Windows continua no `version.json` e o
   Android lê o `version-android.json`. Cada um tem o histórico de notas só
   da sua plataforma.
@@ -78,8 +88,14 @@ Atualização interna no Android. Plano e decisões:
 
   A primeira versão com a chave de release exige reinstalar em cada
   aparelho.
-- **Interface `custom`:** compila sem mudança. Para mostrar "Permitir" e
+- **Interface `custom`:** compila sem mudança. O `ship add updater`
+  reconhece o `buildUpdateFooter` do `update_ui.dart` e continua ligando-o
+  pelo `footerBuilder`. Para passar ao nome novo, renomeie para
+  `buildUpdateAccess` (e, se quiser, os tipos `UpdateFooter*` para
+  `UpdateAccess*`) e rode `ship add updater`. Para mostrar "Permitir" e
   "Instalação cancelada", veja [docs/18 §6](docs/18-android.md#6-no-código-do-projeto).
+- **`UpdateFooter` no código:** nada muda. Para os nomes novos, troque por
+  `UpdateAccess` (ou por um preset, como `UpdateAccess.icon()`).
 - **Testes com `implements UpdateController`:** acrescentar os membros
   novos.
 

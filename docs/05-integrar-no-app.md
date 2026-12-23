@@ -40,9 +40,29 @@ void main() {
 // no MaterialApp / MaterialApp.router / GetMaterialApp:
 builder: appUpdateBuilder,              // 2. modal e "Novidades" por cima de tudo
 
-// onde quiser (rodapé, barra lateral, menu):
-const UpdateFooter(),                   // 3. "Verificar atualização" / botão pulsando
+// onde quiser (rodapé, AppBar, menu), quantos quiser:
+const UpdateAccess(),                   // 3. "Verificar atualização" / botão pulsando
 ```
+
+O ponto de acesso (`UpdateAccess`) tem quatro presets prontos, todos com os
+textos, as cores e os ícones do kit:
+
+| Preset | Para | Sem versão nova | Com versão nova |
+|---|---|---|---|
+| `UpdateAccess()` | rodapé, barra inferior | "Verificar atualização" + "Versão X+N" | botão "Atualização disponível" pulsando, com o download |
+| `UpdateAccess.icon()` | AppBar, barra de ferramentas | ícone de atualizar (gira ao verificar); a dica traz a versão | ícone com ponto de aviso e anel de progresso no download; abre o modal |
+| `UpdateAccess.tile()` | menu lateral, configurações, "Sobre" | `ListTile` "Verificar atualização" com a versão | "Atualização disponível" / "Baixando 42%" com o progresso; abre o modal |
+| `UpdateAccess.banner()` | topo de uma tela | não aparece | faixa com o status e o botão "Ver" (`UpdateTexts.openUpdate`); some com o modal aberto |
+
+```dart
+AppBar(title: const Text('Pedidos'), actions: const [UpdateAccess.icon()]);
+Drawer(child: ListView(children: const [..., UpdateAccess.tile()]));
+Column(children: const [UpdateAccess.banner(), Expanded(child: MinhaTela())]);
+```
+
+Para um desenho próprio (botão do seu design system, item de menu, selo),
+use `builder` ([13](13-interface-personalizada.md)). Até a 0.5.x o nome era
+`UpdateFooter`: continua funcionando, é o mesmo widget.
 
 Já tem um `builder`? Encadeie:
 
@@ -52,7 +72,7 @@ builder: (context, child) => appUpdateBuilder(context, MeuBuilder(child: child))
 
 ### O que aparece para o usuário
 
-| Situação | Rodapé (`UpdateFooter`) | Modal |
+| Situação | Rodapé (`UpdateAccess()`) | Modal |
 |---|---|---|
 | Sem versão nova | "Verificar atualização" (clicável) + "Versão X+N" (ex.: "Versão 1.0.0+8"; formato em `versionFormat`, seção 4) | — |
 | Clicou em verificar | "Verificando..." → "Você está na versão mais recente" (4 s) ou "Não foi possível verificar" | abre se achar versão nova |
@@ -193,7 +213,7 @@ UpdateTexts.pt(appName: 'Meu App').copyWith(
 ```
 
 O `versionLabel` recebe a versão já formatada. Quem desenha o rodapé
-(`custom`) também tem `version` e `build` separados no `UpdateFooterView`.
+(`custom`) também tem `version` e `build` separados no `UpdateAccessView`.
 
 Para todos os campos, veja `UpdateTexts` em
 `packages/desktop_updater_flutter/lib/src/texts.dart` (cada um com o texto pt/en).
@@ -284,14 +304,15 @@ final appUpdateComponents = UpdateComponents(
 ```
 
 **Nível 3, do zero.** `buildUpdateModal`, `buildWhatsNew` e
-`buildUpdateFooter` recebem uma visão pronta (`UpdateModalView`,
-`WhatsNewView`, `UpdateFooterView`). O modelo `custom` já vem completo,
+`buildUpdateAccess` recebem uma visão pronta (`UpdateModalView`,
+`WhatsNewView`, `UpdateAccessView`). O modelo `custom` já vem completo,
 reproduzindo o padrão com marcas `// TROQUE:` nos pontos de troca. A barreira
 escura atrás do modal continua com o kit e não fecha com clique.
 
-Para ter dois rodapés diferentes (ex.: barra inferior e menu lateral), passe
-o desenho na instância, que vence o do `UpdateOverlay`:
-`UpdateFooter(builder: meuRodapeLateral)`.
+Para ter dois pontos de acesso diferentes (ex.: barra inferior e menu
+lateral), passe o desenho na instância, que vence o do `UpdateOverlay`:
+`UpdateAccess(builder: meuAcessoLateral)`. Ou use um preset
+(`UpdateAccess.tile()`) num deles.
 
 **Mudar de nível depois:** troque `updater.ui` e rode `ship add updater`.
 O seu `update_ui.dart` não é tocado. O modelo novo é gravado ao lado
@@ -360,7 +381,7 @@ Use `appUpdate` direto com `ListenableBuilder(listenable: appUpdate, ...)`.
 
 Quer outra interface? Prefira os níveis da seção 5: as regras (qual botão,
 habilitado ou não) continuam no kit. Montar tudo direto sobre o
-`UpdateController`, sem `UpdateOverlay`/`UpdateFooter`, também funciona, mas
+`UpdateController`, sem `UpdateOverlay`/`UpdateAccess`, também funciona, mas
 aí as regras ficam por sua conta.
 
 ## 8. Testar a integração

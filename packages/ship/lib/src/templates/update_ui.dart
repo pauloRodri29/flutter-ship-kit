@@ -44,8 +44,23 @@ const updaterUiOverlayArgs = {
   'components': '      components: appUpdateComponents,\n',
   'custom': '      modalBuilder: buildUpdateModal,\n'
       '      whatsNewBuilder: buildWhatsNew,\n'
-      '      footerBuilder: buildUpdateFooter,\n',
+      '      accessBuilder: buildUpdateAccess,\n',
 };
+
+/// Modo custom com o `update_ui.dart` de até a 0.5.x (`buildUpdateFooter`):
+/// o `app_update.dart` continua chamando a função que o projeto tem.
+const updaterUiOverlayArgsLegacyFooter =
+    '      modalBuilder: buildUpdateModal,\n'
+    '      whatsNewBuilder: buildWhatsNew,\n'
+    '      footerBuilder: buildUpdateFooter,\n';
+
+/// [content] (o `update_ui.dart` do projeto) declara o `buildUpdateFooter`
+/// de até a 0.5.x e não o `buildUpdateAccess`.
+bool usesLegacyFooterBuilder(String content) =>
+    RegExp(r'^Widget\s+buildUpdateFooter\s*\(', multiLine: true)
+        .hasMatch(content) &&
+    !RegExp(r'^Widget\s+buildUpdateAccess\s*\(', multiLine: true)
+        .hasMatch(content);
 
 /// O que `update_ui.dart` precisa ter para o `app_update.dart` de cada modo
 /// compilar (aviso na troca de modo).
@@ -56,19 +71,20 @@ const updaterUiSymbols = {
     'appUpdateStyle(BuildContext)',
     'buildUpdateModal(BuildContext, UpdateModalView)',
     'buildWhatsNew(BuildContext, WhatsNewView)',
-    'buildUpdateFooter(BuildContext, UpdateFooterView, {required bool showVersion})',
+    'buildUpdateAccess(BuildContext, UpdateAccessView, {required bool showVersion})',
   ],
 };
 
 const _header = r'''
-// Aparência da atualização: modal, rodapé e "Novidades".
+// Aparência da atualização: modal, ponto de acesso (UpdateAccess) e
+// "Novidades".
 // Arquivo SEU: o ship cria uma vez e não mexe mais (nem com --force). A 1ª
 // linha diz o modo; o "ship doctor" avisa se ela difere de updater.ui.
 //
 // Três níveis (@@kit_docs@@/13-interface-personalizada.md):
 //   default    — tokens: cores, textos, medidas e ícones (UpdateStyle);
 //   components — troca peças (botão, linha, moldura...) por widgets seus;
-//   custom     — desenha modal, rodapé e "Novidades" do zero.
+//   custom     — desenha modal, ponto de acesso e "Novidades" do zero.
 // A lógica (quando abrir, qual botão, habilitado ou não) é sempre do kit:
 // aqui você só cuida do visual.
 //
@@ -167,7 +183,7 @@ final appUpdateComponents = UpdateComponents(
   //   destaque: action.primary,
   // ),
 
-  // --- rodapé ---
+  // --- ponto de acesso: UpdateAccess() (o "rodapé") ---
   // footerVersion: (context, text, fallback) => fallback,
   // footerUpdateButton: (context, data, fallback) => UpdatePulse(
   //   active: data.pulsing, // pulsa até o usuário abrir o modal
@@ -194,7 +210,7 @@ final appUpdateComponents = UpdateComponents(
 
 const _custom = r'''
 
-// Modal, "Novidades" e rodapé do zero, só com widgets básicos do Flutter
+// Modal, "Novidades" e ponto de acesso do zero, só com widgets básicos do Flutter
 // sobre as visões do kit. A APARÊNCIA É TODA DESTE ARQUIVO: cores, ícones,
 // textos, medidas e o pulsar do rodapé. Atualizar o kit não muda nada daqui.
 // Do kit vêm só o conteúdo (as visões: textos, tom, tipo de ícone, botões
@@ -375,15 +391,17 @@ Widget buildWhatsNew(BuildContext context, WhatsNewView v) {
   ]);
 }
 
-/// Versão instalada + "Atualização disponível" / "Verificar atualização".
-Widget buildUpdateFooter(BuildContext context, UpdateFooterView v,
+/// O ponto de acesso (todo UpdateAccess() sem builder próprio): versão
+/// instalada + "Atualização disponível" / "Verificar atualização". Pode ser
+/// o que o seu design pedir: botão, ícone, item de menu.
+Widget buildUpdateAccess(BuildContext context, UpdateAccessView v,
     {required bool showVersion}) {
   final look = _Look.of(context);
   final version = Text(v.versionText, style: look.footerVersion);
   final Widget action = switch (v.action) {
     // Atualização desligada (ex.: flutter run sem --dart-define).
-    UpdateFooterHidden() => const SizedBox.shrink(),
-    UpdateFooterAvailable(:final label, :final pulsing, :final onTap) =>
+    UpdateAccessHidden() => const SizedBox.shrink(),
+    UpdateAccessAvailable(:final label, :final pulsing, :final onTap) =>
       _Pulse(
         active: pulsing, // pulsa até o usuário abrir o modal
         glow: look.accent,
@@ -394,7 +412,7 @@ Widget buildUpdateFooter(BuildContext context, UpdateFooterView v,
           label: Text(label),
         ),
       ),
-    UpdateFooterManualCheck(:final text, :final tone, :final onCheck) =>
+    UpdateAccessManualCheck(:final text, :final tone, :final onCheck) =>
       // TROQUE: o link/botão discreto do seu sistema de design.
       TextButton.icon(
         onPressed: onCheck, // null enquanto verifica ou mostra o resultado

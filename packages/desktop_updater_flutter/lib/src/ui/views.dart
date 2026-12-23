@@ -624,12 +624,13 @@ class UpdateAcknowledgeView {
 }
 
 // ---------------------------------------------------------------------------
-// Rodapé
+// Ponto de acesso (UpdateAccess; até a 0.5.x, "rodapé")
 // ---------------------------------------------------------------------------
 
-/// Tudo o que o rodapé mostra.
+/// Tudo o que o ponto de acesso mostra, em qualquer desenho (rodapé, ícone,
+/// item de menu, faixa).
 @immutable
-class UpdateFooterView {
+class UpdateAccessView {
   /// `texts.versionLabel(texts.formatVersion(version, build))`: o mesmo
   /// formato de versão do modal.
   final String versionText;
@@ -637,31 +638,31 @@ class UpdateFooterView {
   /// Versão e build instalados, para quem monta o próprio texto.
   final String version;
   final int build;
-  final UpdateFooterAction action;
+  final UpdateAccessAction action;
 
-  const UpdateFooterView({
+  const UpdateAccessView({
     required this.versionText,
     this.version = '',
     this.build = 0,
     required this.action,
   });
 
-  factory UpdateFooterView.from(UpdateController c, UpdateTexts t) {
-    UpdateFooterView view(UpdateFooterAction action) => UpdateFooterView(
+  factory UpdateAccessView.from(UpdateController c, UpdateTexts t) {
+    UpdateAccessView view(UpdateAccessAction action) => UpdateAccessView(
           versionText: t.versionLabel(
               t.formatVersion(c.installedVersion, c.installedBuild)),
           version: c.installedVersion,
           build: c.installedBuild,
           action: action,
         );
-    if (!c.enabled) return view(const UpdateFooterHidden());
+    if (!c.enabled) return view(const UpdateAccessHidden());
     if (c.hasUpdate) {
       final state = c.state;
       final percent = state is UpdateDownloading
           ? (state.progress.fraction * 100).floor()
           : null;
       return view(
-        UpdateFooterAvailable(
+        UpdateAccessAvailable(
           label: switch (state) {
             UpdateDownloading() => t.downloadingPercent(percent!),
             UpdateReady() => t.readyToInstall,
@@ -675,7 +676,7 @@ class UpdateFooterView {
     }
     final check = c.manualCheck;
     return view(
-      UpdateFooterManualCheck(
+      UpdateAccessManualCheck(
         check: check,
         text: switch (check) {
           ManualCheck.idle => t.checkUpdate,
@@ -694,20 +695,27 @@ class UpdateFooterView {
   }
 }
 
-/// O que o rodapé mostra ao lado da versão. Selado: `switch` exaustivo.
+// Nomes de até a 0.5.x (o "rodapé"): continuam funcionando.
+typedef UpdateFooterView = UpdateAccessView;
+typedef UpdateFooterAction = UpdateAccessAction;
+typedef UpdateFooterHidden = UpdateAccessHidden;
+typedef UpdateFooterAvailable = UpdateAccessAvailable;
+typedef UpdateFooterManualCheck = UpdateAccessManualCheck;
+
+/// O que o ponto de acesso mostra. Selado: `switch` exaustivo.
 @immutable
-sealed class UpdateFooterAction {
-  const UpdateFooterAction();
+sealed class UpdateAccessAction {
+  const UpdateAccessAction();
 }
 
 /// Atualização desligada (ex.: `flutter run` sem `--dart-define`): só a
 /// versão.
-final class UpdateFooterHidden extends UpdateFooterAction {
-  const UpdateFooterHidden();
+final class UpdateAccessHidden extends UpdateAccessAction {
+  const UpdateAccessHidden();
 }
 
 /// Há versão nova: botão de destaque que abre o modal.
-final class UpdateFooterAvailable extends UpdateFooterAction {
+final class UpdateAccessAvailable extends UpdateAccessAction {
   /// `available`, `downloadingPercent` ou `readyToInstall`.
   final String label;
 
@@ -718,7 +726,7 @@ final class UpdateFooterAvailable extends UpdateFooterAction {
   final int? percent;
   final VoidCallback onTap;
 
-  const UpdateFooterAvailable({
+  const UpdateAccessAvailable({
     required this.label,
     required this.pulsing,
     this.percent,
@@ -727,7 +735,7 @@ final class UpdateFooterAvailable extends UpdateFooterAction {
 }
 
 /// Sem versão nova: "Verificar atualização" e o resultado.
-final class UpdateFooterManualCheck extends UpdateFooterAction {
+final class UpdateAccessManualCheck extends UpdateAccessAction {
   final ManualCheck check;
 
   /// `checkUpdate`, `checkingShort`, `upToDateShort` ou `checkFailed`.
@@ -737,7 +745,7 @@ final class UpdateFooterManualCheck extends UpdateFooterAction {
   /// Só em [ManualCheck.idle].
   final VoidCallback? onCheck;
 
-  const UpdateFooterManualCheck({
+  const UpdateAccessManualCheck({
     required this.check,
     required this.text,
     required this.tone,

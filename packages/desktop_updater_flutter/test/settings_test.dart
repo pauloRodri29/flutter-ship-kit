@@ -27,8 +27,8 @@ void main() {
         baseDir: Directory.systemTemp);
     expect(settings(['x64']).manifestName, 'version.json');
     expect(settings(['arm64', 'x64']).manifestName, 'version.json');
-    expect(settings([androidArchitecture]).manifestName,
-        'version-android.json');
+    expect(
+        settings([androidArchitecture]).manifestName, 'version-android.json');
   });
 
   group('UPDATE_REHEARSAL_VERSION', () {

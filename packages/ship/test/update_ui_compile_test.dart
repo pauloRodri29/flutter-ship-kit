@@ -97,10 +97,11 @@ dev_dependencies:
   void writeUpdater(String folder,
       {required String ui,
       required String state,
-      UpdaterNames names = UpdaterNames.english}) {
+      UpdaterNames names = UpdaterNames.english,
+      bool legacyFooter = false}) {
     final c = ShipConfig.parse(
         validYaml.replaceFirst('state: provider', 'state: $state\n  ui: $ui'));
-    final values = appUpdateValues(c, names);
+    final values = appUpdateValues(c, names, legacyFooter);
     write('lib/$folder/app_update.dart', render(updaterCoreTemplate, values));
     write('lib/$folder/${names.settingsFile}',
         render(updaterSettingsTemplate, values));
@@ -111,7 +112,15 @@ dev_dependencies:
             .replaceFirst(
                 'final acceptanceCriteria =', 'final ${names.criteriaSymbol} =')
             .replaceFirst('final stages =', 'final ${names.stepsSymbol} ='));
-    write('lib/$folder/$updateUiFile', render(updaterUiTemplates[ui]!, values));
+    var uiText = render(updaterUiTemplates[ui]!, values);
+    if (legacyFooter) {
+      // update_ui.dart custom de até a 0.5.x: buildUpdateFooter e os tipos
+      // UpdateFooter* (apelidos no kit).
+      uiText = uiText
+          .replaceAll('buildUpdateAccess', 'buildUpdateFooter')
+          .replaceAll('UpdateAccess', 'UpdateFooter');
+    }
+    write('lib/$folder/$updateUiFile', uiText);
     if (updaterStateFileName[state] case final stateFile?) {
       write('lib/$folder/$stateFile',
           render(updaterStateTemplates[state]!, values));
@@ -128,6 +137,10 @@ dev_dependencies:
   // compilando.
   writeUpdater('legacy_names',
       ui: 'default', state: 'none', names: UpdaterNames.legacy);
+  // update_ui.dart custom de até a 0.5.x (buildUpdateFooter) continua
+  // compilando.
+  writeUpdater('legacy_footer',
+      ui: 'custom', state: 'none', legacyFooter: true);
   for (final state in states) {
     writeUpdater('state_$state', ui: 'default', state: state);
   }

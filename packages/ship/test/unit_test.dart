@@ -374,8 +374,8 @@ void main() {
       final crlf = utf8.encode('x\r\ny\r\n');
       File('${dir.path}/s.iss').writeAsBytesSync(crlf);
       Directory('${dir.path}/.ship').createSync();
-      File('${dir.path}/${GeneratedFiles.lockPath}').writeAsStringSync(
-          jsonEncode({
+      File('${dir.path}/${GeneratedFiles.lockPath}')
+          .writeAsStringSync(jsonEncode({
         'files': {'s.iss': sha256.convert(crlf).toString()}
       }));
       expect(

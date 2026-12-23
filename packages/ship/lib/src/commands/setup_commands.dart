@@ -418,11 +418,15 @@ class AddUpdaterCommand extends ShipCommand with _Writes {
     // Nomes que o projeto já tem (em inglês, os antigos em português ou
     // renomeados à mão): o app_update.dart é gerado com eles.
     final names = UpdaterNames.detect(path(c.updaterDir));
-    final values = appUpdateValues(c, names);
     final uiPath = '${c.updaterDir}/$updateUiFile';
     final uiFile = File(path(uiPath));
-    final uiMode =
-        uiFile.existsSync() ? updateUiModeOf(uiFile.readAsStringSync()) : null;
+    final uiContent = uiFile.existsSync() ? uiFile.readAsStringSync() : null;
+    final uiMode = uiContent == null ? null : updateUiModeOf(uiContent);
+    // update_ui.dart custom de até a 0.5.x: mantém o buildUpdateFooter.
+    final legacyFooter = c.ui == 'custom' &&
+        uiContent != null &&
+        usesLegacyFooterBuilder(uiContent);
+    final values = appUpdateValues(c, names, legacyFooter);
     final uiTemplate = render(updaterUiTemplates[c.ui]!, values);
 
     out('Arquivos:');
@@ -516,14 +520,18 @@ Map<String, String> installerValues(ShipConfig c) {
 /// Valores dos modelos do updater (também usados nos testes). [names]: os
 /// nomes do projeto (padrão: os em inglês, de projeto novo).
 Map<String, String> appUpdateValues(ShipConfig c,
-        [UpdaterNames names = UpdaterNames.english]) =>
+        [UpdaterNames names = UpdaterNames.english,
+        // update_ui.dart custom de até a 0.5.x (buildUpdateFooter)
+        bool legacyFooter = false]) =>
     {
       'app_name': c.appName.replaceAll("'", r"\'"),
       'app_id': c.appId,
       'data_folder': c.dataFolder,
       'keys_asset': c.publicKeys,
       'ui': c.ui,
-      'ui_overlay_args': updaterUiOverlayArgs[c.ui]!,
+      'ui_overlay_args': legacyFooter
+          ? updaterUiOverlayArgsLegacyFooter
+          : updaterUiOverlayArgs[c.ui]!,
       'kit_docs': kitDocsUrl(c.kitGit, c.kitRef),
       ...names.values,
     };

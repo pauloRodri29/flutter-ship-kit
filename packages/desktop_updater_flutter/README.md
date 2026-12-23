@@ -45,7 +45,7 @@ MaterialApp(
     texts: UpdateTexts.pt(appName: 'Meu App'),
     child: child!,
   ),
-  home: const Scaffold(bottomNavigationBar: UpdateFooter()),
+  home: const Scaffold(bottomNavigationBar: UpdateAccess()),
 );
 ```
 
@@ -53,11 +53,12 @@ MaterialApp(
 |---|---|
 | `UpdateSettings.load` | lê `--dart-define` (`UPDATE_DIST_REPO`, `UPDATE_CHANNEL`, `UPDATE_RTDB_URL`, `UPDATE_RTDB_PATH`; no ensaio local, `UPDATE_REHEARSAL_URL` e `UPDATE_REHEARSAL_VERSION`), as chaves do asset e a versão instalada; diz por que está desligado |
 | `UpdateController` | estado do modal, rodapé, "Novidades", adiamentos, contagem regressiva, bloqueios e ganchos |
-| `UpdateOverlay` / `UpdateModal` / `WhatsNewModal` / `UpdateFooter` | interface Material; sem configurar, segue o `Theme` do app |
-| `UpdateModalView` / `UpdateFooterView` / `WhatsNewView` | o que mostrar, já decidido (botões, status, checklist, notas com o histórico das versões puladas): a base dos três níveis de personalização |
+| `UpdateOverlay` / `UpdateModal` / `WhatsNewModal` | interface Material; sem configurar, segue o `Theme` do app |
+| `UpdateAccess` | o ponto de acesso (versão, "Verificar atualização", "Atualização disponível"), em qualquer lugar: presets `UpdateAccess()` (rodapé), `.icon()` (AppBar), `.tile()` (menu) e `.banner()` (faixa). Até a 0.5.x, `UpdateFooter` (continua funcionando) |
+| `UpdateModalView` / `UpdateAccessView` / `WhatsNewView` | o que mostrar, já decidido (botões, status, checklist, notas com o histórico das versões puladas): a base dos três níveis de personalização |
 | `UpdateStyle` / `UpdateIcons` | tokens: textos, cores, medidas, ícones, pulso |
 | `UpdateComponents` / `UpdatePulse` | peças trocáveis (botão, linha, moldura, rodapé...) e o pulso do botão |
-| `modalBuilder` / `whatsNewBuilder` / `footerBuilder`, `UpdateFooter(builder:)`, `Default*` | desenho do zero, podendo reaproveitar o padrão |
+| `modalBuilder` / `whatsNewBuilder` / `accessBuilder`, `UpdateAccess(builder:)`, `Default*` | desenho do zero, podendo reaproveitar o padrão |
 | `UpdateTexts` | todos os textos (`.pt`, `.en`, `copyWith`) e o formato da versão, igual no modal e no rodapé (`versionFormat`; padrão `1.0.0+8`) |
 | `UpdateStorage` | onde guardar o estado (`FileUpdateStorage` padrão, `MemoryUpdateStorage` para testes) |
 | `AndroidInstaller` / `AndroidInstallerLauncher` | o canal com o plugin Android e o launcher que o controlador usa no Android (escolhido sozinho) |

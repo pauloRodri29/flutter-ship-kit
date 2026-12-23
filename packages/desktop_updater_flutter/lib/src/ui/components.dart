@@ -31,10 +31,10 @@ class UpdateComponents {
   final UpdatePartBuilder<String>? footerVersion;
 
   /// Botão "Atualização disponível" (use [UpdatePulse] para manter o pulso).
-  final UpdatePartBuilder<UpdateFooterAvailable>? footerUpdateButton;
+  final UpdatePartBuilder<UpdateAccessAvailable>? footerUpdateButton;
 
   /// "Verificar atualização" e o resultado.
-  final UpdatePartBuilder<UpdateFooterManualCheck>? footerManualCheck;
+  final UpdatePartBuilder<UpdateAccessManualCheck>? footerManualCheck;
 
   // --- modal e "Novidades" ---
   /// Moldura (cartão) do modal e do "Novidades". A barreira escura atrás

@@ -19,13 +19,18 @@ typedef UpdateModalBuilder = Widget Function(
 typedef WhatsNewBuilder = Widget Function(
     BuildContext context, WhatsNewView view);
 
-/// Desenha o rodapé inteiro (nível 3). [showVersion] vem do `UpdateFooter`.
-typedef UpdateFooterBuilder = Widget Function(
-    BuildContext context, UpdateFooterView view,
+/// Desenha o ponto de acesso à atualização inteiro (nível 3): botão, ícone,
+/// item de menu, o que o projeto quiser. [showVersion] vem do
+/// `UpdateAccess`.
+typedef UpdateAccessBuilder = Widget Function(
+    BuildContext context, UpdateAccessView view,
     {required bool showVersion});
 
+/// Nome de até a 0.5.x (o "rodapé"): continua funcionando.
+typedef UpdateFooterBuilder = UpdateAccessBuilder;
+
 /// Entrega controlador, textos, estilo, peças e builders para o modal e o
-/// rodapé. O [UpdateOverlay] já cria um: normalmente você não usa este
+/// ponto de acesso. O [UpdateOverlay] já cria um: normalmente você não usa este
 /// direto.
 class UpdateScope extends InheritedWidget {
   final UpdateController controller;
@@ -34,8 +39,16 @@ class UpdateScope extends InheritedWidget {
   final UpdateComponents components;
   final UpdateModalBuilder? modalBuilder;
   final WhatsNewBuilder? whatsNewBuilder;
-  final UpdateFooterBuilder? footerBuilder;
 
+  /// Desenho do `UpdateAccess()` sem `builder` próprio. Os presets
+  /// (`.icon()`, `.tile()`, `.banner()`) não usam.
+  final UpdateAccessBuilder? accessBuilder;
+
+  /// Nome de até a 0.5.x: o mesmo que [accessBuilder].
+  UpdateAccessBuilder? get footerBuilder => accessBuilder;
+
+  /// [footerBuilder] é o nome de até a 0.5.x de [accessBuilder] (vale o
+  /// [accessBuilder] quando vierem os dois).
   const UpdateScope({
     super.key,
     required this.controller,
@@ -44,9 +57,10 @@ class UpdateScope extends InheritedWidget {
     this.components = const UpdateComponents(),
     this.modalBuilder,
     this.whatsNewBuilder,
-    this.footerBuilder,
+    UpdateAccessBuilder? accessBuilder,
+    UpdateAccessBuilder? footerBuilder,
     required super.child,
-  });
+  }) : accessBuilder = accessBuilder ?? footerBuilder;
 
   static UpdateScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<UpdateScope>();
@@ -66,5 +80,5 @@ class UpdateScope extends InheritedWidget {
       components != old.components ||
       modalBuilder != old.modalBuilder ||
       whatsNewBuilder != old.whatsNewBuilder ||
-      footerBuilder != old.footerBuilder;
+      accessBuilder != old.accessBuilder;
 }

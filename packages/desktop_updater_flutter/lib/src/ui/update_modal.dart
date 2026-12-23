@@ -35,9 +35,14 @@ class UpdateOverlay extends StatelessWidget {
   /// "Novidades" desenhado do zero (nível 3). A barreira é do kit.
   final WhatsNewBuilder? whatsNewBuilder;
 
-  /// Rodapé desenhado do zero (nível 3): vale para todo `UpdateFooter`
-  /// que não tiver o próprio `builder`.
-  final UpdateFooterBuilder? footerBuilder;
+  /// Ponto de acesso desenhado do zero (nível 3): vale para todo
+  /// `UpdateAccess()` que não tiver o próprio `builder` (os presets
+  /// `.icon()`, `.tile()` e `.banner()` não usam).
+  final UpdateAccessBuilder? accessBuilder;
+
+  /// Nome de até a 0.5.x de [accessBuilder] (vale o [accessBuilder] quando
+  /// vierem os dois).
+  final UpdateAccessBuilder? footerBuilder;
   final Widget child;
 
   const UpdateOverlay({
@@ -48,6 +53,7 @@ class UpdateOverlay extends StatelessWidget {
     this.components = const UpdateComponents(),
     this.modalBuilder,
     this.whatsNewBuilder,
+    this.accessBuilder,
     this.footerBuilder,
     required this.child,
   });
@@ -61,7 +67,7 @@ class UpdateOverlay extends StatelessWidget {
       components: components,
       modalBuilder: modalBuilder,
       whatsNewBuilder: whatsNewBuilder,
-      footerBuilder: footerBuilder,
+      accessBuilder: accessBuilder ?? footerBuilder,
       child: ListenableBuilder(
         listenable: controller,
         child: child,

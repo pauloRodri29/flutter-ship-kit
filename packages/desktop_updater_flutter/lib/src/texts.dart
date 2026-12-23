@@ -101,6 +101,9 @@ class UpdateTexts {
   /// No lugar de [restartNotice]: o Android não reabre o app.
   final String reopenNotice;
 
+  /// Botão do `UpdateAccess.banner()` que abre o modal (opcional).
+  final String openUpdate;
+
   // Motivos de bloqueio do motor (os critérios trazem o próprio texto).
   final String Function(int current, int required) lowBattery;
   final String metered;
@@ -164,6 +167,7 @@ class UpdateTexts {
     this.installCanceled =
         'Instalação cancelada. Toque em Atualizar agora para tentar de novo',
     this.reopenNotice = 'Depois de instalar, abra o aplicativo de novo',
+    this.openUpdate = 'Ver',
     required this.lowBattery,
     required this.metered,
     required this.lowDisk,
@@ -288,6 +292,7 @@ class UpdateTexts {
         allowInstall: 'Allow',
         installCanceled: 'Installation canceled. Tap Update now to try again',
         reopenNotice: 'After installing, open the app again',
+        openUpdate: 'View',
         lowBattery: (cur, req) =>
             'Battery at $cur%: plug in the charger (minimum $req%)',
         metered:
@@ -314,6 +319,7 @@ class UpdateTexts {
     String? allowInstall,
     String? installCanceled,
     String? reopenNotice,
+    String? openUpdate,
   }) =>
       UpdateTexts(
         title: title ?? this.title,
@@ -369,6 +375,7 @@ class UpdateTexts {
         allowInstall: allowInstall ?? this.allowInstall,
         installCanceled: installCanceled ?? this.installCanceled,
         reopenNotice: reopenNotice ?? this.reopenNotice,
+        openUpdate: openUpdate ?? this.openUpdate,
         lowBattery: lowBattery,
         metered: metered,
         lowDisk: lowDisk,
