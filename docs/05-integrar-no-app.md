@@ -62,6 +62,16 @@ builder: (context, child) => appUpdateBuilder(context, MeuBuilder(child: child))
 | Reabriu atualizado | — | **"Novidades da versão X"** com as notas, botão "Entendi" |
 | Rodando com `flutter run` | só "Versão X+N" | — (atualização desligada fora do build do pipeline) |
 
+**No Android** ([18](18-android.md#1-como-fica-para-o-usuário)) a
+integração é a mesma, com quatro diferenças, todas tratadas pelo kit:
+
+| Diferença | O que aparece |
+|---|---|
+| Permissão na primeira vez | o modal mostra **"Permitir"**, que abre "Instalar apps desconhecidos"; quando o usuário volta, o app continua sozinho |
+| Confirmação do sistema | "Atualizar agora" abre a confirmação do Android; cancelar mantém o app aberto, com um aviso no modal |
+| Crítica | bloqueia o app, mas **sem contagem regressiva**: o usuário confirma |
+| Depois de instalar | o Android fecha o app; o usuário abre pelo ícone e vê o "Novidades" |
+
 ## 2. Critérios de aceite e etapas
 
 O que precisa estar certo para instalar (fila vazia, nada rodando, banco
@@ -92,6 +102,12 @@ Novo critério com esqueleto: `dart run ship:ship add criterion <id>`.
 > **Não pule esta parte.** Uma release `critical` instala sozinha 60 s
 > depois de pronta, quando nada bloqueia. Sem critérios, isso pode acontecer
 > no meio de um trabalho. Ver [16](16-riscos.md#interromper-o-trabalho-do-usuário).
+> No Android a crítica não instala sozinha, mas os critérios e o
+> `beforeInstall` valem igual.
+
+> **`beforeExit` não roda no Android.** Lá quem fecha o app é o sistema,
+> durante a instalação. O que precisa acontecer antes (fechar o banco,
+> gravar o que está pendente) vai no `beforeInstall`.
 
 O modal reavalia a cada 10 s enquanto aberto. Ao terminar um trabalho, avise
 para reavaliar na hora (e checar versão nova, um bom momento):
@@ -130,7 +146,7 @@ UpdateStorage? appUpdateStorage() => null;
 |---|---|---|
 | `appUpdateTexts(context)` | textos do modal, do "Novidades" e do rodapé | `UpdateTexts.pt` com o `app.name` do `ship.yaml` |
 | `appUpdateDevice` | como ler bateria, carregador e conexão limitada ([doc 12 §5](12-criterios-de-aceite.md#5-dados-do-aparelho)) | não informa (só o disco é conferido) |
-| `appUpdateStorage()` | onde guardar adiamentos e as notas do "Novidades" | `null` = `state.json` na pasta do kit (`%LOCALAPPDATA%\<app.data_folder>`) |
+| `appUpdateStorage()` | onde guardar adiamentos e as notas do "Novidades" | `null` = `state.json` na pasta do kit (`%LOCALAPPDATA%\<app.data_folder>`; no Android, na pasta de suporte do app) |
 
 ### Textos e tradução
 
@@ -338,6 +354,9 @@ Use `appUpdate` direto com `ListenableBuilder(listenable: appUpdate, ...)`.
 | `addCriterion`, `removeCriterion`, `criteriaStates`, `runFix(id)` | critérios de aceite ([doc 12](12-criterios-de-aceite.md)) |
 | `lastError`, `failedStep` | falha da instalação (e qual etapa) |
 | `whatsNew`, `dismissWhatsNew()` | "Novidades" (o overlay já cuida) |
+| `installRequiresUserConfirmation` | `true` no Android: a instalação pede a confirmação do sistema (sem contagem na crítica) |
+| `installAttempt` | resultado da última tentativa no Android (`canceled`, `permissionRequired`) ou `null` |
+| `allowInstall()`, `recheckInstallPermission()` | Android: abrir a tela "Instalar apps desconhecidos" e conferir de novo ao voltar (o overlay já cuida) |
 
 Quer outra interface? Prefira os níveis da seção 5: as regras (qual botão,
 habilitado ou não) continuam no kit. Montar tudo direto sobre o
@@ -350,7 +369,9 @@ aí as regras ficam por sua conta.
   esperado: o build do pipeline embute `UPDATE_DIST_REPO`.
 - Para ver o fluxo real numa máquina de teste: instale o `.exe` de uma release
   publicada e publique uma versão seguinte. Sem publicar: o ensaio local
-  ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)).
+  ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)). No Android,
+  o mesmo com o `.apk` da release num aparelho ou emulador; ensaio:
+  [18 §5](18-android.md#5-ensaio-no-android).
 - O kit registra o que faz no log com o prefixo `desktop_updater_flutter:`
   (console do `flutter run`, DevTools). Num build de release isso não vai
   para arquivo: para diagnóstico em produção, registre `appUpdate.state` e

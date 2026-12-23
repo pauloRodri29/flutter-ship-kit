@@ -182,7 +182,8 @@ deve ser.
 
    | Motivo no log | Causa |
    |---|---|
-   | `plataforma não suportada (só Windows)` | não é Windows |
+   | `plataforma não suportada (só Windows e Android)` | nem Windows nem Android |
+   | `pasta do app indisponível` | Android: `path_provider` não devolveu a pasta de suporte |
    | `build sem UPDATE_DIST_REPO` | `flutter run` ou build sem `-DistRepo` |
    | `UPDATE_REHEARSAL_URL não é local` | ensaio com host que não é a própria máquina |
    | `nenhuma chave pública válida` | asset ausente, vazio ou com chave inválida |
@@ -203,7 +204,7 @@ Com `UPDATE_DIST_REPO = dono/meu-app-dist`:
 
 | Para | URL |
 |---|---|
-| manifesto | `https://github.com/dono/meu-app-dist/releases/latest/download/version.json` |
+| manifesto | `https://github.com/dono/meu-app-dist/releases/latest/download/version.json` (Android: `version-android.json`) |
 | assinatura | o mesmo + `.sig` |
 | instalador (permitido) | precisa começar por `https://github.com/dono/meu-app-dist/releases/download/` |
 
@@ -367,6 +368,17 @@ A tabela de comportamento por urgência está em
 7. Roda as etapas `beforeExit` com **10 s** no total (a que passar do tempo
    é abandonada, com log) e encerra o processo (`exit(0)`).
 
+No Android os passos 1 a 5 são iguais; depois, o app não sai sozinho:
+
+6. Confere a permissão "Instalar apps desconhecidos". Sem ela, volta para
+   `Ready` com `lastAttempt = permissionRequired` e o modal mostra
+   "Permitir".
+7. Abre uma sessão do `PackageInstaller` com o `.apk` e espera a resposta do
+   Android: confirmação do usuário (`installed`, o sistema fecha o app e
+   instala) ou cancelamento (`canceled`, volta para `Ready` com o aviso).
+   Ao voltar para o app sem resposta (a sessão sumiu), conta como cancelado.
+8. `beforeExit` não roda: quem fecha o app é o sistema.
+
 ### 5.8 O instalador (Inno Setup)
 
 | Fase | O que faz |
@@ -399,6 +411,7 @@ Ao ligar, o controlador lê o "Novidades" gravado no passo 5.7:
 | `%LOCALAPPDATA%\Programs\<app.name>\` | o app |
 | `%LOCALAPPDATA%\<data_folder>\updates\` | instalador baixado e o `.part` |
 | `%LOCALAPPDATA%\<data_folder>\state.json` | `postpone` (`version`, `first_prompt_at`, `count`) e `whats_new` (`version`, `build`, `notes`) |
+| Android: `<pasta de suporte do app>/<data_folder>/` | o mesmo: `updates/` (o `.apk` baixado) e `state.json`. Some ao desinstalar |
 
 - O `state.json` é gravado num `.tmp` e trocado de uma vez: desligar no meio
   não corrompe. Arquivo ilegível é ignorado (começa do zero).

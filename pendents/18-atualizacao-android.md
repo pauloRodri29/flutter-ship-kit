@@ -187,7 +187,7 @@ O gatilho continua só nas tags `vX.Y.Z`: as tags `android/...` criadas pelo `sh
 | 4. CLI | ✅ `android.enabled`, `manifest --installer-android`, `ci-check`, `doctor`, `add release`, `ship build apk` com volta para debug e `android-keygen` (chave de release no computador do responsável) |
 | 5. Pipeline | ✅ rodou no ship-teste (0.0.10 a 0.0.12). Correção: a conferência do `apksigner` aceita o formato novo do build-tools (`V3.0 Signer: ...`) |
 | 6. Validação | ✅ ship-teste: instalar o `.apk` da release (0.0.10); atualização normal com Permitir, cancelar e instalar (0.0.11); crítica sem contagem e sem pedir a permissão de novo (0.0.12); sem internet; Windows 0.0.9 → 0.0.12 com a contagem e as versões anteriores |
-| 7. Docs e lançamento | 🟡 guia `docs/18-android.md`, 00, 03, 04, 11, README e CHANGELOG ("Não lançada"). Faltam 05, 06, 09, 13, 15 e o README do pacote |
+| 7. Docs e lançamento | 🟡 docs completas (guia 18, 00, 03, 04, 05, 06, 09, 11, 13, 15, README e README do pacote, CHANGELOG "Não lançada"). Falta validar os manifestos por plataforma no ship-teste e lançar |
 
 **Diferenças em relação ao plano (decididas na implementação):**
 
@@ -209,3 +209,9 @@ O gatilho continua só nas tags `vX.Y.Z`: as tags `android/...` criadas pelo `sh
   em vez do `keytool` à mão. A senha não aparece nem vai como argumento, o
   `.jks` fica fora de qualquer repositório e o base64 vai da área de
   transferência direto para o secret.
+- Um manifesto por plataforma (`version.json` do Windows,
+  `version-android.json`) e `platforms` nas notas (não estava no plano):
+  versão só para uma plataforma, rara; sem o campo, todas. Com um manifesto
+  só, uma versão só para Windows esconderia dos aparelhos Android a última
+  versão deles (inclusive uma crítica ainda não instalada). Separados, a
+  plataforma de fora mantém o manifesto anterior, com a mesma assinatura.

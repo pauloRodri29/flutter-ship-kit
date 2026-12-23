@@ -358,10 +358,10 @@ correção; `null` quando não há correção ou o critério não bloqueia).
 | Classe | Quando | Campos extras |
 |---|---|---|
 | `UpdateStatusChecking` | procurando versão nova | — |
-| `UpdateStatusInstalling` | o instalador foi aberto | — |
+| `UpdateStatusInstalling` | o instalador foi aberto (no Android, a confirmação do sistema) | — |
 | `UpdateStatusUpToDate` | já está na última versão | — |
 | `UpdateStatusDownloading` | baixando (`text` já tem a porcentagem) | `fraction` (0..1), `percent` |
-| `UpdateStatusReady` | baixado e conferido | — |
+| `UpdateStatusReady` | baixado e conferido | `attempt` (Android: `LaunchResult.canceled` ou `permissionRequired` da última tentativa; `null` no Windows). O modal padrão mostra o `text` em tom de aviso quando há tentativa |
 | `UpdateStatusError` | falhou | `rejected` (assinatura/manifesto inválido), `failedStep` (etapa do projeto que falhou) |
 | `UpdateStatusNone` | disponível: os botões dizem o resto (`text` vazio) | — |
 

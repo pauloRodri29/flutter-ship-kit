@@ -52,8 +52,8 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 
 | Sintoma | Causa provável | Como conferir / resolver |
 |---|---|---|
-| Rodapé mostra só a versão, sem "Verificar atualização" | atualização desligada: `flutter run`, build sem `-DistRepo`, sem chave pública no asset, ou não é Windows | log `desktop_updater_flutter: desligado (motivo)` |
-| "Não foi possível verificar" | sem internet, firewall, ou repositório de distribuição sem release | abrir `https://github.com/DONO/DIST/releases/latest/download/version.json` no navegador da máquina |
+| Rodapé mostra só a versão, sem "Verificar atualização" | atualização desligada: `flutter run`, build sem `-DistRepo`, sem chave pública no asset, ou não é Windows nem Android | log `desktop_updater_flutter: desligado (motivo)` |
+| "Não foi possível verificar" | sem internet, firewall, ou repositório de distribuição sem release | abrir `https://github.com/DONO/DIST/releases/latest/download/version.json` (no Android, `version-android.json`) no navegador do aparelho |
 | Nunca acha a versão nova | release com versão/build não maior; outro `app_id`/canal; chave do app não é par do secret | conferir `version.json` publicado; `ship doctor` |
 | "não passou na verificação de segurança" | assinatura não confere com as chaves embutidas (app construído com outro `public_keys.json`) | instalar manualmente um build com a chave atual |
 | Botão "Atualizar agora" desabilitado | critério de aceite recusado (✗), `acknowledge` ou aviso `check` sem "Estou ciente", bateria, rede limitada | o modal lista o motivo em "Antes de atualizar" ([12](12-criterios-de-aceite.md)) |
@@ -68,6 +68,7 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | Abre duas janelas do app | `main.cpp` sem o mutex | `ship doctor` / `ship add release` |
 | Mudei `updater.ui` e a aparência não mudou | o `update_ui.dart` é do projeto: o ship não sobrescreve | o modelo novo está em `update_ui_<modo>_example.dart`: copie o que quiser, troque a 1ª linha para `// ship:ui=<modo>` e apague o exemplo ([13](13-interface-personalizada.md)) |
 | `Undefined name 'buildUpdateModal'` (ou `appUpdateComponents`, `appUpdateStyle`) no `app_update.dart` | o `app_update.dart` já está no modo novo e o `update_ui.dart` ainda no antigo | passe para o `update_ui.dart` o que o aviso do `add updater` listou (estão no exemplo) |
+| Android: problemas da instalação (permissão, cancelamento, "app não instalado", assinatura) | ver a tabela do guia | [18 §9](18-android.md#9-problemas) |
 | Erro de compilação num `switch` do `update_ui.dart` depois de atualizar o kit | o kit ganhou um status ou ação novos, e os `switch` do modelo `custom` não têm caso genérico de propósito | trate o caso novo (veja o `CHANGELOG.md`) |
 
 ## Na sua máquina
