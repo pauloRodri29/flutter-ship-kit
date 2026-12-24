@@ -81,6 +81,11 @@ Não há como assinar para os apps instalados. Gere uma nova com
 `ship keygen --replace`, publique, e **reinstale manualmente** o `.exe` novo
 em cada máquina. Por isso a cópia offline é obrigatória.
 
+### Chave do Android (`.jks`)
+
+É outra chave: assina o `.apk`, não o manifesto. Perdida, com a senha
+esquecida ou vazada: [18 §10](18-android.md#10-chave-perdida-ou-vazada).
+
 ### Primeira chave
 
 `ship keygen` (sem flags) só funciona com a lista vazia. Com chaves já

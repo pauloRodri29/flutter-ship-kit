@@ -79,7 +79,7 @@ Studio; outro: `--keytool`).
 
 | Guarde | Onde |
 |---|---|
-| O `.jks` e a senha | Fora do computador também: cofre de senhas e uma cópia offline. Perder a chave significa que nenhum aparelho atualiza mais sem desinstalar o app, e desinstalar apaga os dados locais |
+| O `.jks` e a senha | Fora do computador também: cofre de senhas e uma cópia offline. Perder a chave significa que nenhum aparelho atualiza mais sem desinstalar o app, e desinstalar apaga os dados locais. Se acontecer: [seção 10](#10-chave-perdida-ou-vazada) |
 | Impressão SHA-256 | Variável `ANDROID_CERT_SHA256` no GitHub (3.5). Para ver de novo: `keytool -list -v -keystore <arquivo.jks> -alias release` |
 
 <details>
@@ -339,3 +339,66 @@ kit.
 | `build_android` falha no Gradle sem `key.properties` | O Gradle exige a chave. Use a volta para debug (3.2) |
 | Ensaio: `Cleartext HTTP traffic not permitted` | Falta a configuração de rede do debug: `ship add release` |
 | O app não verifica no Android | Build sem `UPDATE_DIST_REPO`: só o pipeline (ou o ensaio) liga a atualização. Um `.apk` do `ship build` local fica com a atualização desligada |
+| A versão nova só apareceu depois de tocar em "Verificar atualização" | É o normal. O app procura sozinho ao abrir, ao voltar ao primeiro plano, nos gatilhos do projeto (`notify`) e na reserva, de 2 a 4 h depois da última busca ([15 §4](15-como-funciona.md#4-quando-o-app-checa)). Com o app aberto e na frente, ele só procura de novo num desses momentos. No emulador, clicar na janela não muda nada para o Android: o app continua na frente. Para avisar quem fica com o app aberto o dia todo, use o aviso em tempo real ([07](07-firebase.md)) |
+| Ao instalar, o Android mostra um aviso do Play Protect (app desconhecido, não verificado) | O `.apk` não vem de uma loja, e o Play Protect analisa apps instalados por fora. O texto muda conforme a versão do Android. Em geral há **Mais detalhes** e depois **Instalar mesmo assim**. Ele pode propor enviar o app para análise: aceitar ou recusar não muda a atualização. O aviso costuma aparecer na primeira instalação (seção 7) e pode voltar numa atualização. Se o aparelho **bloquear sem opção de instalar**, anote a mensagem e confira a seção 8: a regra da Google pode ter mudado. Não desligue o Play Protect nos aparelhos como solução fixa |
+| Perdi a chave, esqueci a senha ou a chave vazou | [Seção 10](#10-chave-perdida-ou-vazada) |
+| `ship android-keygen` recusou | A mensagem diz o motivo e o que fazer. As recusas estão no [09](09-problemas.md#na-sua-máquina) |
+
+## 10. Chave perdida ou vazada
+
+Esta é a chave que assina o `.apk` (`.jks`). A chave que assina o
+manifesto (`UPDATE_SIGNING_KEY`) é outra e tem o próprio roteiro no
+[02](02-seguranca.md#trocar-a-chave).
+
+O kit não faz a rotação de chave do Android (a "linhagem" do APK Signature
+Scheme v3). Por isso, trocar a chave sempre significa reinstalar o app à
+mão em cada aparelho, como na seção 7.
+
+### Perdida (sem o `.jks` ou sem a senha)
+
+Sem a chave, não há como assinar um `.apk` que os aparelhos aceitem por
+cima. Antes de trocar:
+- **Há uma cópia** (cofre de senhas, cópia offline)? Recupere o `.jks` e
+  continue com ele. Pare aqui.
+- **Só o computador perdeu, e os secrets do GitHub estão certos?** As
+  releases continuam saindo com a chave certa, porque o pipeline assina com
+  os secrets. Mas o GitHub não deixa ler um secret, então não há mais
+  cópia: se o secret for apagado, a chave se perde. Faça a troca abaixo
+  numa hora tranquila, sem pressa.
+
+Sem cópia:
+1. Apague o `android/key.properties`, que aponta para a chave antiga.
+2. Rode `ship android-keygen`. Se o `.jks` antigo ainda estiver no lugar
+   padrão (senha esquecida), use `--keystore` com outro nome. Não apague o
+   antigo: se a senha aparecer, ele volta a servir.
+3. No GitHub, troque `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_PASSWORD` e a variável `ANDROID_CERT_SHA256` (3.5).
+4. Publique a versão seguinte. Nos aparelhos instalados, o app oferece a
+   versão, mas o Android **recusa** instalar por cima (assinatura
+   diferente). Ponha um aviso nas notas (`warnings`), por exemplo "Esta
+   versão precisa ser reinstalada: fale com o suporte".
+5. Em cada aparelho, siga a seção 7: desinstalar (apaga os dados locais) e
+   instalar o `.apk` novo. Depois disso, as atualizações voltam a chegar
+   pelo app.
+
+### Vazada
+
+O que quem tem a chave consegue fazer:
+- **Pela atualização do app, nada sozinho.** O app só instala o `.apk`
+  descrito num manifesto assinado com a `UPDATE_SIGNING_KEY`, baixado do
+  seu repositório de distribuição e com o SHA-256 conferido
+  ([02](02-seguranca.md#o-que-o-app-confere-qualquer-falha--não-instala)).
+- **Fora do app, sim.** Pode assinar um `.apk` falso que o Android aceita
+  por cima do seu, com acesso aos dados do app, se alguém o instalar à mão
+  (um arquivo enviado por mensagem, por exemplo).
+
+O que fazer:
+1. Veja o que vazou. Só o `.jks`, sem a senha: o PKCS12 é cifrado com a
+   senha, e com uma senha forte o risco é baixo. Ainda assim, planeje a
+   troca. O `.jks` **e** a senha: trate como vazamento completo.
+2. Avise quem usa os aparelhos: instalar o app só pela atualização do
+   próprio app ou pelo `.apk` que você entregar, nunca por arquivo
+   recebido.
+3. Troque a chave como em "Perdida", passos 1 a 5.
+4. Se o vazamento veio do GitHub (secrets, conta), troque também a
+   `UPDATE_SIGNING_KEY` e o `DIST_TOKEN` ([02](02-seguranca.md#chave-privada-vazou)).

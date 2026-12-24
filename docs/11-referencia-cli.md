@@ -134,7 +134,9 @@ Chave de release do Android. Roda no computador de quem cuida das releases.
 | cria | o `.jks` (RSA 4096, PKCS12, validade de 10000 dias) e `android/key.properties` |
 | terminal | a impressão SHA-256 e os secrets a cadastrar; **nunca** a senha |
 | área de transferência | o `.jks` em base64; espera Enter e limpa |
-| Erro | sem a pasta `android`; `key.properties` já existe ou fora do `.gitignore`; `.jks` dentro do projeto ou de um repositório git, ou já existente; senha fraca; `keytool` não encontrado |
+| Erro | sem a pasta `android`; `key.properties` já existe ou fora do `.gitignore`; `.jks` dentro do projeto ou de um repositório git, ou já existente; senha fraca; `keytool` não encontrado. O que fazer em cada um: [09](09-problemas.md#na-sua-máquina) |
+
+Chave perdida, senha esquecida ou chave vazada: [18 §10](18-android.md#10-chave-perdida-ou-vazada).
 
 ## doctor
 
