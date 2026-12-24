@@ -25,6 +25,8 @@ dart run ship:ship prepare 1.2.0
   O build precisa sempre subir: é por ele que o app compara versões iguais.
 - Cria `release-notes/1.2.0.json` a partir do `_modelo.json` (se já existir,
   não mexe).
+- Já preenche `platforms` com as plataformas habilitadas (`["windows"]` ou
+  `["windows", "android"]`); ver [Plataformas](#plataformas-windows-e-android).
 - Recusa versão menor que a atual.
 
 ### 2. Escrever as notas
@@ -32,6 +34,7 @@ dart run ship:ship prepare 1.2.0
 ```json
 {
   "urgency": "normal",
+  "platforms": ["windows"],
   "auto_open": false,
   "min_supported_version": null,
   "notes": [
@@ -42,7 +45,8 @@ dart run ship:ship prepare 1.2.0
 }
 ```
 
-Conferir: `dart run ship:ship check-notes 1.2.0`.
+Conferir: `dart run ship:ship check-notes 1.2.0` (mostra também para onde a
+versão sai: "sai para: windows").
 
 ### 3. Enviar e publicar
 
