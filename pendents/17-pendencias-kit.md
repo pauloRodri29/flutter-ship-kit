@@ -12,7 +12,7 @@
 | 2 | [Arquivos gerados apontam para docs que não estão no projeto](#2-arquivos-gerados-apontam-para-docs-que-não-estão-no-projeto) | Média | Quem abre o projeto não encontra o guia citado | ✅ 0.5.0 |
 | 3 | [Versão com build no rodapé](#3-versão-com-build-no-rodapé) | Média | Rodapé e modal mostram a versão em formatos diferentes | ✅ 0.5.0 |
 | 4 | [Histórico de notas quando o usuário pula versões](#4-histórico-de-notas-quando-o-usuário-pula-versões) | Média | Quem pula versões só vê as notas da última | ✅ 0.5.0 (propostas 1, 2 e 3; a 4 fica aberta) |
-| 5 | [Pré-visualização da interface](#5-pré-visualização-da-interface) | Média | Não dá para ver o modal com hot reload sem um ensaio inteiro | Aberta (não entrou na 0.6.0; candidata à próxima) |
+| 5 | [Pré-visualização da interface](#5-pré-visualização-da-interface) | Média | Não dá para ver o modal com hot reload sem um ensaio inteiro | 🟡 feito na branch `release/0.7.0` (`appUpdatePreview()`), falta validar no app de teste |
 | 6 | [Ensaio local trabalhoso](#6-ensaio-local-trabalhoso) | Média | São 7 passos manuais, com um ajuste à mão no manifesto | 🟡 0.5.0 em parte (`--base-url`, `--key-file`, `UPDATE_REHEARSAL_VERSION`); `ship rehearsal` aberto |
 | 7 | [Modos de interface: o que falta](#7-modos-de-interface-o-que-falta) | Baixa | Pontos de melhoria nos três modos | 🟡 0.5.0 em parte (ver o item) |
 | 8 | [Outros pontos conhecidos](#8-outros-pontos-conhecidos) | Baixa | Rede limitada, Android, teste instável | 🟡 teste instável (0.4.0) e Android (0.6.0) resolvidos; o resto aberto |

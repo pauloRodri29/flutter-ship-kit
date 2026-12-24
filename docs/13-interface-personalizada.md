@@ -490,7 +490,68 @@ Os textos vêm do `UpdateTexts`, montado em `appUpdateTexts(context)` no
 `settings.dart` ([doc 05](05-integrar-no-app.md#textos-e-tradução)):
 para mudar uma palavra, mude o texto, não o widget.
 
-## 7. Testar a sua interface
+## 7. Ver na tela: pré-visualização
+
+Desde a 0.7.0, o `app_update.dart` traz o `appUpdatePreview()`: uma tela
+com o modal, o "Novidades" e o ponto de acesso em cada estado, com a
+aparência do seu app (o modo do `update_ui.dart`, o tema e os textos do
+`settings.dart`) e dados de exemplo. Não precisa de servidor, chave nem
+versão publicada, e funciona com hot reload: edite o `update_ui.dart`,
+salve e veja.
+
+Abra de um botão que só existe em debug, por exemplo no menu do app:
+
+```dart
+import 'package:flutter/foundation.dart';
+// ...
+if (kDebugMode)
+  ListTile(
+    title: const Text('Pré-visualizar a atualização'),
+    onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => appUpdatePreview())),
+  ),
+```
+
+Na tela:
+
+| Controle | O que faz |
+|---|---|
+| Cenário | sem versão nova; verificando, já atualizado e falha (manual); disponível; com versões puladas; com avisos e "Estou ciente"; bloqueada por critério; obrigatória; baixando; pronta; instalando; etapa que falhou; erro no download; recusada pela verificação; "Novidades". No Android, também falta de permissão e instalação cancelada |
+| Windows / Android | no Android, sem contagem regressiva, com "Permitir", "Instalação cancelada" e "Depois de instalar, abra o aplicativo de novo" |
+| Modal aberto | fecha o modal para ver o ponto de acesso com versão nova (a faixa só aparece com ele fechado) |
+
+Embaixo dos controles fica uma tela de exemplo com os quatro pontos de
+acesso: `UpdateAccess.icon()` na barra, `UpdateAccess.tile()` no menu
+lateral, `UpdateAccess.banner()` e o `UpdateAccess()` no rodapé.
+
+Os botões funcionam como no app, sem baixar nem instalar nada: "Baixar"
+passa para o download, "Lembrar mais tarde" fecha o modal, "Atualizar
+agora" passa para instalando, a correção de um critério o aceita,
+"Verificar atualização" passa por verificando e termina em já atualizado.
+
+O checklist usa os **seus** critérios (`appUpdate.criteria`), com
+resultados de exemplo: o primeiro recusado, o segundo pedindo "Estou
+ciente", o resto aceito. A etapa que falhou usa o nome da sua primeira
+etapa `beforeInstall`. As notas, os avisos e as versões puladas são
+exemplos.
+
+Por baixo há um `UpdatePreviewController` (subclasse do `UpdateController`
+com os dados de exemplo) e a `UpdatePreviewPage`. Use-os direto se quiser
+outra tela, ou um cenário fixo num teste:
+
+```dart
+final c = UpdatePreviewController(
+    scenario: UpdatePreviewScenario.blocked,
+    platform: UpdatePreviewPlatform.android);
+await tester.pumpWidget(MaterialApp(
+    home: Builder(
+        builder: (context) => appUpdateOverlay(context, c, const Scaffold()))));
+```
+
+Em release, o `appUpdatePreview()` continua no código, mas só abre se você
+chamar. Deixe o botão dentro de `if (kDebugMode)`.
+
+## 8. Testar a sua interface
 
 As visões têm construtores públicos: monte uma à mão e teste o seu widget
 sem motor nem rede. O `UpdateScope` só precisa de um controlador, que pode
@@ -524,7 +585,7 @@ Para o fluxo completo (manifesto, download, critérios), use
 `UpdateController.test(...)` com fakes, como em
 `packages/desktop_updater_flutter/test/update_ui_test.dart` do kit.
 
-## 8. Problemas comuns
+## 9. Problemas comuns
 
 Veja também [09-problemas.md](09-problemas.md).
 

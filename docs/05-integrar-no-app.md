@@ -4,7 +4,7 @@ O `ship add updater` gera, em `lib/app_update/`:
 
 | Arquivo | De quem | Para quê |
 |---|---|---|
-| `app_update.dart` | **gerado**: substituído a cada `add updater`, não edite | liga tudo: controlador, `startAppUpdate()`, `appUpdateBuilder` |
+| `app_update.dart` | **gerado**: substituído a cada `add updater`, não edite | liga tudo: controlador, `startAppUpdate()`, `appUpdateBuilder` e a pré-visualização (`appUpdatePreview()`) |
 | arquivo da gerência de estado | **gerado** | ponte para provider, getx, bloc ou mobx (seção 6) |
 | `criteria.dart` | **seu**: criado uma vez | critérios de aceite e etapas (seção 2) |
 | `settings.dart` | **seu**: criado uma vez | textos, dados do aparelho e armazenamento (seção 4) |
@@ -319,6 +319,11 @@ O seu `update_ui.dart` não é tocado. O modelo novo é gravado ao lado
 (`update_ui_<modo>_example.dart`) para você copiar o que quiser.
 
 Áreas de toque têm 48 px (tablet) e o modal rola em telas pequenas.
+
+**Ver na tela sem publicar:** o `appUpdatePreview()` abre uma tela com o
+modal, o "Novidades" e o ponto de acesso em cada estado, com a sua
+aparência e hot reload. Abra de um botão só em debug
+([13 §7](13-interface-personalizada.md#7-ver-na-tela-pré-visualização)).
 
 ## 6. Cada gerência de estado
 

@@ -44,13 +44,33 @@ Future<void> startAppUpdate() async {
 }
 
 /// No MaterialApp: `builder: appUpdateBuilder`. Mostra o modal e o
-/// "Novidades" por cima de qualquer tela. Aparência (modo @@ui@@):
-/// update_ui.dart. Textos: @@settings_file@@.
-Widget appUpdateBuilder(BuildContext context, Widget? child) => UpdateOverlay(
-      controller: appUpdate,
+/// "Novidades" por cima de qualquer tela.
+Widget appUpdateBuilder(BuildContext context, Widget? child) =>
+    appUpdateOverlay(context, appUpdate, child);
+
+/// A interface da atualização deste app para um controlador. Aparência
+/// (modo @@ui@@): update_ui.dart. Textos: @@settings_file@@.
+Widget appUpdateOverlay(
+        BuildContext context, UpdateController controller, Widget? child) =>
+    UpdateOverlay(
+      controller: controller,
       texts: appUpdateTexts(context),
       style: appUpdateStyle(context),
 @@ui_overlay_args@@      child: child ?? const SizedBox.shrink(),
+    );
+
+/// Só para desenvolvimento: o modal, o "Novidades" e o ponto de acesso em
+/// cada estado, com a aparência deste app e dados de exemplo (com hot
+/// reload, sem publicar nada). Abra de um botão só em debug:
+/// `if (kDebugMode) Navigator.of(context).push(MaterialPageRoute(builder:
+/// (_) => appUpdatePreview()));`
+/// Guia: @@kit_docs@@/13-interface-personalizada.md
+Widget appUpdatePreview() => UpdatePreviewPage(
+      overlay: appUpdateOverlay,
+      criteria: appUpdate.criteria,
+      steps: appUpdate.steps,
+      version: appUpdate.installedVersion,
+      build: appUpdate.installedBuild,
     );
 ''';
 
@@ -362,6 +382,9 @@ Próximos passos (o ship NÃO edita seu main.dart):
 
   // aparência e widgets próprios: @@ui_file@@ (modo @@ui@@)
   // (@@kit_docs@@/13-interface-personalizada.md)
+  // ver todos os estados com hot reload, só em debug:
+  if (kDebugMode) Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => appUpdatePreview()));
 
 Guia completo: @@kit_docs@@/05-integrar-no-app.md
 ''';

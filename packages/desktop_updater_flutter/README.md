@@ -59,6 +59,7 @@ MaterialApp(
 | `UpdateStyle` / `UpdateIcons` | tokens: textos, cores, medidas, ícones, pulso |
 | `UpdateComponents` / `UpdatePulse` | peças trocáveis (botão, linha, moldura, rodapé...) e o pulso do botão |
 | `modalBuilder` / `whatsNewBuilder` / `accessBuilder`, `UpdateAccess(builder:)`, `Default*` | desenho do zero, podendo reaproveitar o padrão |
+| `UpdatePreviewPage` / `UpdatePreviewController` | pré-visualização, só para debug: o modal, o "Novidades" e o ponto de acesso em cada estado, com dados de exemplo e hot reload (o `appUpdatePreview()` gerado abre) |
 | `UpdateTexts` | todos os textos (`.pt`, `.en`, `copyWith`) e o formato da versão, igual no modal e no rodapé (`versionFormat`; padrão `1.0.0+8`) |
 | `UpdateStorage` | onde guardar o estado (`FileUpdateStorage` padrão, `MemoryUpdateStorage` para testes) |
 | `AndroidInstaller` / `AndroidInstallerLauncher` | o canal com o plugin Android e o launcher que o controlador usa no Android (escolhido sozinho) |

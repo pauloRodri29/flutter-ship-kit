@@ -16,5 +16,6 @@ export 'src/storage.dart';
 export 'src/texts.dart';
 export 'src/ui/scope.dart';
 export 'src/ui/update_access.dart';
+export 'src/ui/preview.dart';
 export 'src/ui/update_modal.dart';
 export 'src/ui/views.dart';
