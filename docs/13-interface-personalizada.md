@@ -15,16 +15,26 @@ regras do kit (critérios de aceite, urgência, bloqueios do aparelho).
 |---|---|---|---|
 | `default` | **Tokens** | ajusta textos, cores, medidas e ícones (`UpdateStyle`) | desenha tudo |
 | `components` | **Peças** | troca peças pontuais por widgets seus (`UpdateComponents`): botão, linha, moldura, rodapé... | desenha o resto e entrega os dados de cada peça |
-| `custom` | **Do zero** | desenha o modal, o "Novidades" e o rodapé inteiros | entrega tudo decidido numa **visão** |
+| `custom` | **Do zero** | desenha o modal, o "Novidades" e o ponto de acesso inteiros | entrega tudo decidido numa **visão** |
+
+**Ponto de acesso (`UpdateAccess`).** É onde o usuário vê a versão,
+verifica e abre o modal. Não tem lugar fixo: coloque quantos quiser. Sem
+`custom`, escolha um preset: `UpdateAccess()` (rodapé), `.icon()` (AppBar),
+`.tile()` (menu, configurações) ou `.banner()` (faixa no topo, só com versão
+nova); detalhes em [05](05-integrar-no-app.md#1-o-mínimo-3-linhas). No
+`custom` (e com `builder` em qualquer nível), o kit só entrega a visão
+(`UpdateAccessView`) e o desenho é todo seu: botão, ícone, item de menu.
+Até a 0.5.x o nome era `UpdateFooter` (`footerBuilder`, `UpdateFooterView`,
+`buildUpdateFooter`): todos continuam funcionando como apelidos.
 
 Os níveis se combinam. Por exemplo: o modal do zero, o rodapé padrão e o
 botão do seu sistema de design em todo lugar.
 
 Quando duas configurações valem para a mesma parte, vence a mais específica:
 
-1. `builder` passado na própria instância (`UpdateFooter(builder: ...)`);
+1. `builder` passado na própria instância (`UpdateAccess(builder: ...)`);
 2. builder do nível 3 no `UpdateOverlay` (`modalBuilder`, `whatsNewBuilder`,
-   `footerBuilder`);
+   `accessBuilder`; este só para `UpdateAccess()`, não para os presets);
 3. peça do nível 2 (`UpdateComponents`);
 4. widget padrão, com os tokens do `UpdateStyle`.
 
@@ -49,7 +59,7 @@ O ship cria `lib/app_update/update_ui.dart` com o modelo do nível:
 |---|---|---|
 | `default` | `appUpdateStyle(context)` com todos os tokens, comentados | `style:` |
 | `components` | o estilo + `appUpdateComponents` com cada peça em exemplo comentado | `style:`, `components:` |
-| `custom` | `appUpdateStyle` só com a `barrier` + `buildUpdateModal`, `buildWhatsNew` e `buildUpdateFooter` completos, com a aparência toda no arquivo (cores e textos do `Theme`, ícones, tons, medidas e pulsar próprios), reproduzindo o padrão, com marcas `// TROQUE:` ([seção 5](#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) | `style:`, `modalBuilder:`, `whatsNewBuilder:`, `footerBuilder:` |
+| `custom` | `appUpdateStyle` só com a `barrier` + `buildUpdateModal`, `buildWhatsNew` e `buildUpdateAccess` completos, com a aparência toda no arquivo (cores e textos do `Theme`, ícones, tons, medidas e pulsar próprios), reproduzindo o padrão, com marcas `// TROQUE:` ([seção 5](#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) | `style:`, `modalBuilder:`, `whatsNewBuilder:`, `accessBuilder:` |
 
 O `update_ui.dart` é **seu**: o ship cria uma vez e nunca sobrescreve. A
 primeira linha (`// ship:ui=<modo>`) diz o modo. O
@@ -195,8 +205,8 @@ final appUpdateComponents = UpdateComponents(
 | `actions` | `(UpdateAction?, UpdateAction?)` | os botões do modal (principal, secundário) |
 | `whatsNewHeader` | `WhatsNewView` | ícone, título e subtítulo do "Novidades" |
 | `footerVersion` | `String` | "Versão X+N" no rodapé (também com a atualização desligada; formato em `UpdateTexts.versionFormat`) |
-| `footerUpdateButton` | `UpdateFooterAvailable` | botão "Atualização disponível" |
-| `footerManualCheck` | `UpdateFooterManualCheck` | "Verificar atualização" e o resultado |
+| `footerUpdateButton` | `UpdateAccessAvailable` | botão "Atualização disponível" |
+| `footerManualCheck` | `UpdateAccessManualCheck` | "Verificar atualização" e o resultado |
 
 **Peças dentro de peças.** O `fallback` de uma peça já usa as peças de
 dentro. Se você substituir a de fora sem usar o `fallback`, as de dentro
@@ -255,7 +265,7 @@ Widget buildUpdateModal(BuildContext context, UpdateModalView v) {
 |---|---|---|
 | modal | `Widget Function(BuildContext, UpdateModalView)` | `UpdateOverlay(modalBuilder:)` |
 | "Novidades" | `Widget Function(BuildContext, WhatsNewView)` | `UpdateOverlay(whatsNewBuilder:)` |
-| rodapé | `Widget Function(BuildContext, UpdateFooterView, {required bool showVersion})` | `UpdateOverlay(footerBuilder:)` para todos, ou `UpdateFooter(builder:)` só naquela instância |
+| ponto de acesso | `Widget Function(BuildContext, UpdateAccessView, {required bool showVersion})` (`UpdateAccessBuilder`) | `UpdateOverlay(accessBuilder:)` para todo `UpdateAccess()`, ou `UpdateAccess(builder:)` só naquela instância |
 
 **O que continua com o kit:** quando abrir, a prioridade (o modal antes do
 "Novidades"), a escuta do controlador (o builder recebe uma visão nova a
@@ -264,12 +274,31 @@ cada mudança) e a **barreira** escura atrás do modal. Ela usa
 obrigatório. O builder devolve só o que fica acima da barreira, e a posição
 na tela é sua (ex.: `Center`).
 
-**Dois rodapés diferentes** (ex.: barra inferior e menu lateral):
-`UpdateFooter(builder: meuRodapeLateral)` vence o `footerBuilder` do
-`UpdateOverlay`.
+**Dois pontos de acesso diferentes** (ex.: barra inferior e menu lateral):
+`UpdateAccess(builder: meuAcessoLateral)` vence o `accessBuilder` do
+`UpdateOverlay`. Exemplo de ícone na AppBar com o desenho do projeto:
+
+```dart
+UpdateAccess(
+  showVersion: false,
+  builder: (context, view, {required showVersion}) => switch (view.action) {
+    UpdateAccessHidden() => const SizedBox.shrink(),
+    UpdateAccessAvailable a => IconButton(
+        tooltip: a.label,
+        onPressed: a.onTap,
+        icon: const Badge(child: Icon(Icons.system_update)),
+      ),
+    UpdateAccessManualCheck m => IconButton(
+        tooltip: m.text,
+        onPressed: m.onCheck,
+        icon: const Icon(Icons.refresh),
+      ),
+  },
+)
+```
 
 **Reaproveitar o padrão.** `DefaultUpdateModal(view)`,
-`DefaultWhatsNew(view)` e `DefaultUpdateFooter(view, showVersion:)` são os
+`DefaultWhatsNew(view)` e `DefaultUpdateAccess(view, showVersion:)` são os
 widgets do kit a partir da visão. Um builder pode só embrulhar o padrão ou
 pôr algo em volta:
 
@@ -285,7 +314,7 @@ centralizado, com a peça `frame`); a barreira é sempre do kit, então
 embrulhar o padrão não dá barreira dupla. Os três `Default*` precisam de um
 `UpdateScope` acima (estilo e peças), que o `UpdateOverlay` já cria.
 
-**`switch` exaustivo.** `UpdateStatusView` e `UpdateFooterAction` são
+**`switch` exaustivo.** `UpdateStatusView` e `UpdateAccessAction` são
 classes seladas: trate cada caso, sem `_ =>` nem `default`. Se uma versão
 nova do kit acrescentar um caso, o compilador aponta o que falta tratar (o
 `CHANGELOG.md` diz qual).
@@ -358,10 +387,10 @@ correção; `null` quando não há correção ou o critério não bloqueia).
 | Classe | Quando | Campos extras |
 |---|---|---|
 | `UpdateStatusChecking` | procurando versão nova | — |
-| `UpdateStatusInstalling` | o instalador foi aberto | — |
+| `UpdateStatusInstalling` | o instalador foi aberto (no Android, a confirmação do sistema) | — |
 | `UpdateStatusUpToDate` | já está na última versão | — |
 | `UpdateStatusDownloading` | baixando (`text` já tem a porcentagem) | `fraction` (0..1), `percent` |
-| `UpdateStatusReady` | baixado e conferido | — |
+| `UpdateStatusReady` | baixado e conferido | `attempt` (Android: `LaunchResult.canceled` ou `permissionRequired` da última tentativa; `null` no Windows). O modal padrão mostra o `text` em tom de aviso quando há tentativa |
 | `UpdateStatusError` | falhou | `rejected` (assinatura/manifesto inválido), `failedStep` (etapa do projeto que falhou) |
 | `UpdateStatusNone` | disponível: os botões dizem o resto (`text` vazio) | — |
 
@@ -421,18 +450,18 @@ Textos (trocáveis no `copyWith` do `UpdateTexts`): `versionNotesTitle`,
 São opcionais no construtor: quem monta `UpdateTexts(...)` à mão recebe o
 padrão em português.
 
-### Rodapé: `UpdateFooterView`
+### Ponto de acesso: `UpdateAccessView`
 
 `versionText` ("Versão 1.0.0+8": `texts.versionLabel` sobre
 `texts.formatVersion`, o mesmo formato do modal), `version` e `build`
-(separados, para montar o seu texto) e `action` (`UpdateFooterAction`,
+(separados, para montar o seu texto) e `action` (`UpdateAccessAction`,
 selada):
 
 | Classe | Quando | Campos |
 |---|---|---|
-| `UpdateFooterHidden` | atualização desligada (ex.: `flutter run` sem `--dart-define`): só a versão | — |
-| `UpdateFooterAvailable` | há versão nova | `label` (muda durante o download e quando está pronto), `pulsing` (enquanto o modal está fechado), `percent`, `onTap` (abre o modal) |
-| `UpdateFooterManualCheck` | sem versão nova | `check` (`ManualCheck`), `text`, `tone`, `onCheck` (só quando parado; `null` enquanto verifica ou mostra o resultado) |
+| `UpdateAccessHidden` | atualização desligada (ex.: `flutter run` sem `--dart-define`): só a versão | — |
+| `UpdateAccessAvailable` | há versão nova | `label` (muda durante o download e quando está pronto), `pulsing` (enquanto o modal está fechado), `percent`, `onTap` (abre o modal) |
+| `UpdateAccessManualCheck` | sem versão nova | `check` (`ManualCheck`), `text`, `tone`, `onCheck` (só quando parado; `null` enquanto verifica ou mostra o resultado) |
 
 ### "Novidades": `WhatsNewView`
 
@@ -454,7 +483,7 @@ seu widget:
 | secundário: "Fechar" quando em dia, senão "Atualizar depois" | `secondary` |
 | texto do critério ("rótulo: motivo" só quando recusado), tom e ícone por resultado; correção só quando bloqueia, com "carregando" enquanto roda | `UpdateCriterionView` |
 | motivos do aparelho sem repetir os critérios; "Estou ciente" quando algum motivo não bloqueia | `UpdateChecklistView` |
-| rodapé: desligado, versão nova (rótulo por estado, pulso) ou verificação manual | `UpdateFooterView` |
+| ponto de acesso: desligado, versão nova (rótulo por estado, pulso) ou verificação manual | `UpdateAccessView` |
 | histórico: quais versões foram puladas, ordem, aviso de urgência elevada, `check` das puladas só leitura | `UpdateReleaseNotesView`, `WhatsNewView` |
 
 Os textos vêm do `UpdateTexts`, montado em `appUpdateTexts(context)` no

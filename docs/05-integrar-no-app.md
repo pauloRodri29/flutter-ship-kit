@@ -40,9 +40,29 @@ void main() {
 // no MaterialApp / MaterialApp.router / GetMaterialApp:
 builder: appUpdateBuilder,              // 2. modal e "Novidades" por cima de tudo
 
-// onde quiser (rodapé, barra lateral, menu):
-const UpdateFooter(),                   // 3. "Verificar atualização" / botão pulsando
+// onde quiser (rodapé, AppBar, menu), quantos quiser:
+const UpdateAccess(),                   // 3. "Verificar atualização" / botão pulsando
 ```
+
+O ponto de acesso (`UpdateAccess`) tem quatro presets prontos, todos com os
+textos, as cores e os ícones do kit:
+
+| Preset | Para | Sem versão nova | Com versão nova |
+|---|---|---|---|
+| `UpdateAccess()` | rodapé, barra inferior | "Verificar atualização" + "Versão X+N" | botão "Atualização disponível" pulsando, com o download |
+| `UpdateAccess.icon()` | AppBar, barra de ferramentas | ícone de atualizar (gira ao verificar); a dica traz a versão | ícone com ponto de aviso e anel de progresso no download; abre o modal |
+| `UpdateAccess.tile()` | menu lateral, configurações, "Sobre" | `ListTile` "Verificar atualização" com a versão | "Atualização disponível" / "Baixando 42%" com o progresso; abre o modal |
+| `UpdateAccess.banner()` | topo de uma tela | não aparece | faixa com o status e o botão "Ver" (`UpdateTexts.openUpdate`); some com o modal aberto |
+
+```dart
+AppBar(title: const Text('Pedidos'), actions: const [UpdateAccess.icon()]);
+Drawer(child: ListView(children: const [..., UpdateAccess.tile()]));
+Column(children: const [UpdateAccess.banner(), Expanded(child: MinhaTela())]);
+```
+
+Para um desenho próprio (botão do seu design system, item de menu, selo),
+use `builder` ([13](13-interface-personalizada.md)). Até a 0.5.x o nome era
+`UpdateFooter`: continua funcionando, é o mesmo widget.
 
 Já tem um `builder`? Encadeie:
 
@@ -52,7 +72,7 @@ builder: (context, child) => appUpdateBuilder(context, MeuBuilder(child: child))
 
 ### O que aparece para o usuário
 
-| Situação | Rodapé (`UpdateFooter`) | Modal |
+| Situação | Rodapé (`UpdateAccess()`) | Modal |
 |---|---|---|
 | Sem versão nova | "Verificar atualização" (clicável) + "Versão X+N" (ex.: "Versão 1.0.0+8"; formato em `versionFormat`, seção 4) | — |
 | Clicou em verificar | "Verificando..." → "Você está na versão mais recente" (4 s) ou "Não foi possível verificar" | abre se achar versão nova |
@@ -61,6 +81,16 @@ builder: (context, child) => appUpdateBuilder(context, MeuBuilder(child: child))
 | Baixada | "Pronta para instalar" | "Atualizar agora" |
 | Reabriu atualizado | — | **"Novidades da versão X"** com as notas, botão "Entendi" |
 | Rodando com `flutter run` | só "Versão X+N" | — (atualização desligada fora do build do pipeline) |
+
+**No Android** ([18](18-android.md#1-como-fica-para-o-usuário)) a
+integração é a mesma, com quatro diferenças, todas tratadas pelo kit:
+
+| Diferença | O que aparece |
+|---|---|
+| Permissão na primeira vez | o modal mostra **"Permitir"**, que abre "Instalar apps desconhecidos"; quando o usuário volta, o app continua sozinho |
+| Confirmação do sistema | "Atualizar agora" abre a confirmação do Android; cancelar mantém o app aberto, com um aviso no modal |
+| Crítica | bloqueia o app, mas **sem contagem regressiva**: o usuário confirma |
+| Depois de instalar | o Android fecha o app; o usuário abre pelo ícone e vê o "Novidades" |
 
 ## 2. Critérios de aceite e etapas
 
@@ -92,6 +122,12 @@ Novo critério com esqueleto: `dart run ship:ship add criterion <id>`.
 > **Não pule esta parte.** Uma release `critical` instala sozinha 60 s
 > depois de pronta, quando nada bloqueia. Sem critérios, isso pode acontecer
 > no meio de um trabalho. Ver [16](16-riscos.md#interromper-o-trabalho-do-usuário).
+> No Android a crítica não instala sozinha, mas os critérios e o
+> `beforeInstall` valem igual.
+
+> **`beforeExit` não roda no Android.** Lá quem fecha o app é o sistema,
+> durante a instalação. O que precisa acontecer antes (fechar o banco,
+> gravar o que está pendente) vai no `beforeInstall`.
 
 O modal reavalia a cada 10 s enquanto aberto. Ao terminar um trabalho, avise
 para reavaliar na hora (e checar versão nova, um bom momento):
@@ -130,7 +166,7 @@ UpdateStorage? appUpdateStorage() => null;
 |---|---|---|
 | `appUpdateTexts(context)` | textos do modal, do "Novidades" e do rodapé | `UpdateTexts.pt` com o `app.name` do `ship.yaml` |
 | `appUpdateDevice` | como ler bateria, carregador e conexão limitada ([doc 12 §5](12-criterios-de-aceite.md#5-dados-do-aparelho)) | não informa (só o disco é conferido) |
-| `appUpdateStorage()` | onde guardar adiamentos e as notas do "Novidades" | `null` = `state.json` na pasta do kit (`%LOCALAPPDATA%\<app.data_folder>`) |
+| `appUpdateStorage()` | onde guardar adiamentos e as notas do "Novidades" | `null` = `state.json` na pasta do kit (`%LOCALAPPDATA%\<app.data_folder>`; no Android, na pasta de suporte do app) |
 
 ### Textos e tradução
 
@@ -177,7 +213,7 @@ UpdateTexts.pt(appName: 'Meu App').copyWith(
 ```
 
 O `versionLabel` recebe a versão já formatada. Quem desenha o rodapé
-(`custom`) também tem `version` e `build` separados no `UpdateFooterView`.
+(`custom`) também tem `version` e `build` separados no `UpdateAccessView`.
 
 Para todos os campos, veja `UpdateTexts` em
 `packages/desktop_updater_flutter/lib/src/texts.dart` (cada um com o texto pt/en).
@@ -268,14 +304,15 @@ final appUpdateComponents = UpdateComponents(
 ```
 
 **Nível 3, do zero.** `buildUpdateModal`, `buildWhatsNew` e
-`buildUpdateFooter` recebem uma visão pronta (`UpdateModalView`,
-`WhatsNewView`, `UpdateFooterView`). O modelo `custom` já vem completo,
+`buildUpdateAccess` recebem uma visão pronta (`UpdateModalView`,
+`WhatsNewView`, `UpdateAccessView`). O modelo `custom` já vem completo,
 reproduzindo o padrão com marcas `// TROQUE:` nos pontos de troca. A barreira
 escura atrás do modal continua com o kit e não fecha com clique.
 
-Para ter dois rodapés diferentes (ex.: barra inferior e menu lateral), passe
-o desenho na instância, que vence o do `UpdateOverlay`:
-`UpdateFooter(builder: meuRodapeLateral)`.
+Para ter dois pontos de acesso diferentes (ex.: barra inferior e menu
+lateral), passe o desenho na instância, que vence o do `UpdateOverlay`:
+`UpdateAccess(builder: meuAcessoLateral)`. Ou use um preset
+(`UpdateAccess.tile()`) num deles.
 
 **Mudar de nível depois:** troque `updater.ui` e rode `ship add updater`.
 O seu `update_ui.dart` não é tocado. O modelo novo é gravado ao lado
@@ -338,10 +375,13 @@ Use `appUpdate` direto com `ListenableBuilder(listenable: appUpdate, ...)`.
 | `addCriterion`, `removeCriterion`, `criteriaStates`, `runFix(id)` | critérios de aceite ([doc 12](12-criterios-de-aceite.md)) |
 | `lastError`, `failedStep` | falha da instalação (e qual etapa) |
 | `whatsNew`, `dismissWhatsNew()` | "Novidades" (o overlay já cuida) |
+| `installRequiresUserConfirmation` | `true` no Android: a instalação pede a confirmação do sistema (sem contagem na crítica) |
+| `installAttempt` | resultado da última tentativa no Android (`canceled`, `permissionRequired`) ou `null` |
+| `allowInstall()`, `recheckInstallPermission()` | Android: abrir a tela "Instalar apps desconhecidos" e conferir de novo ao voltar (o overlay já cuida) |
 
 Quer outra interface? Prefira os níveis da seção 5: as regras (qual botão,
 habilitado ou não) continuam no kit. Montar tudo direto sobre o
-`UpdateController`, sem `UpdateOverlay`/`UpdateFooter`, também funciona, mas
+`UpdateController`, sem `UpdateOverlay`/`UpdateAccess`, também funciona, mas
 aí as regras ficam por sua conta.
 
 ## 8. Testar a integração
@@ -350,7 +390,9 @@ aí as regras ficam por sua conta.
   esperado: o build do pipeline embute `UPDATE_DIST_REPO`.
 - Para ver o fluxo real numa máquina de teste: instale o `.exe` de uma release
   publicada e publique uma versão seguinte. Sem publicar: o ensaio local
-  ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)).
+  ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)). No Android,
+  o mesmo com o `.apk` da release num aparelho ou emulador; ensaio:
+  [18 §5](18-android.md#5-ensaio-no-android).
 - O kit registra o que faz no log com o prefixo `desktop_updater_flutter:`
   (console do `flutter run`, DevTools). Num build de release isso não vai
   para arquivo: para diagnóstico em produção, registre `appUpdate.state` e

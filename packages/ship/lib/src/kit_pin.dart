@@ -36,8 +36,9 @@ class WorkflowPin {
 
 /// Lê de [releaseYml] a chamada ao workflow do kit, ou `null` se não há.
 WorkflowPin? workflowPinOf(String releaseYml) {
-  final m = RegExp(r'windows-release\.yml@([\w./-]+)(?:[ \t]+#[ \t]*(\S+))?')
-      .firstMatch(releaseYml);
+  final m =
+      RegExp(r'(?:windows|app)-release\.yml@([\w./-]+)(?:[ \t]+#[ \t]*(\S+))?')
+          .firstMatch(releaseYml);
   return m == null ? null : WorkflowPin(m[1]!, m[2]);
 }
 

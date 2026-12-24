@@ -353,8 +353,12 @@ Próximos passos (o ship NÃO edita seu main.dart):
   // textos, bateria/carregador e armazenamento: @@settings_path@@
   // (fora do modal, os textos são appUpdateTexts(context).xxx)
 
-  // onde quiser o botão "Atualização disponível" / "Verificar atualização":
-  const UpdateFooter()
+  // onde quiser o acesso à atualização ("Verificar atualização" /
+  // "Atualização disponível"), quantos quiser:
+  const UpdateAccess()          // rodapé: versão + botão
+  const UpdateAccess.icon()     // AppBar
+  const UpdateAccess.tile()     // menu lateral, configurações
+  const UpdateAccess.banner()   // faixa no topo, só com versão nova
 
   // aparência e widgets próprios: @@ui_file@@ (modo @@ui@@)
   // (@@kit_docs@@/13-interface-personalizada.md)

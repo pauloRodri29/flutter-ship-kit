@@ -2,6 +2,120 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.6.0 — 2026-12-23
+
+Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)),
+no Windows e num tablet Android (emulador):
+- 0.0.10: instalar o `.apk` da release;
+- 0.0.11: atualização com Permitir, cancelar e instalar;
+- 0.0.12: crítica sem contagem, sem pedir a permissão de novo; sem
+  internet; Windows 0.0.9 → 0.0.12;
+- 0.0.13 a 0.0.15: um manifesto por plataforma e `platforms` (só Windows,
+  só Android);
+- 0.0.16 a 0.0.19: os presets do `UpdateAccess` em cada estado.
+
+Achados e corrigidos na validação: a conferência do `apksigner` com o
+formato novo do build-tools, e o botão "Atualização disponível" do
+`UpdateAccess()` cobrindo a tela no `bottomNavigationBar`.
+
+Atualização interna no Android. Plano e decisões:
+[pendents/18](pendents/18-atualizacao-android.md); guia:
+[docs/18-android.md](docs/18-android.md).
+
+- **O app Android se atualiza pelo app.** O `.apk` sai na mesma release do
+  `.exe`, com as mesmas notas e um manifesto próprio (`version-android.json`,
+  chave `android` em `installers`). A instalação **não é silenciosa**: o app baixa e confere o `.apk` e
+  abre a confirmação do Android (sessão do `PackageInstaller`). Na primeira
+  vez, o modal pede a permissão "Instalar apps desconhecidos" (**Permitir**)
+  e continua sozinho quando o usuário volta. Cancelar mantém o app aberto. A
+  crítica bloqueia o app, sem contagem regressiva.
+- **Motor:** `InstallerLauncher.run` devolve um `LaunchResult` (`started`,
+  `installed`, `canceled`, `permissionRequired`). O padrão chama o `launch`
+  de antes, então os launchers existentes continuam funcionando.
+  `InstallerLauncher.requiresUserConfirmation` tira a contagem da crítica.
+  `install()` devolve o resultado e só encerra o app com `started`.
+  `UpdateReady.lastAttempt` guarda a tentativa cancelada ou sem permissão.
+  `DeviceProbe.freeDiskBytesAsync` é opcional. Correção: uma checagem que
+  termina durante a instalação não sobrescreve mais o estado.
+- **`desktop_updater_flutter` vira plugin com código Android** (Kotlin, sem
+  dependências), com `INTERNET` e `REQUEST_INSTALL_PACKAGES`. O Windows
+  continua sem código nativo. Dependência nova: `path_provider` (pasta do kit
+  no Android). Novos: `AndroidInstaller`, `AndroidInstallerLauncher`,
+  `controller.allowInstall`, `recheckInstallPermission`, `installAttempt` e
+  `installRequiresUserConfirmation`. `UpdateStatusReady.attempt` é novo, e
+  `UpdateTexts` ganha `confirmInstall`, `installPermissionNeeded`,
+  `allowInstall`, `installCanceled` e `reopenNotice`, todos opcionais, com
+  padrão em português. **`beforeExit` não roda no Android.**
+- **Ponto de acesso: `UpdateAccess`** (até a 0.5.x, `UpdateFooter`). Não tem
+  lugar fixo, e ganhou presets: `UpdateAccess()` (o rodapé de sempre),
+  `.icon()` (AppBar: ponto de aviso e anel de progresso), `.tile()` (menu,
+  configurações: `ListTile` com o status) e `.banner()` (faixa no topo, só
+  com versão nova). Novos nomes: `UpdateAccessView`, `UpdateAccessAction`
+  (`UpdateAccessHidden`, `UpdateAccessAvailable`, `UpdateAccessManualCheck`),
+  `UpdateAccessBuilder`, `DefaultUpdateAccess`, `UpdateOverlay(accessBuilder:)`
+  e, no modelo `custom`, `buildUpdateAccess`. Os nomes antigos continuam
+  funcionando como apelidos. Texto novo opcional: `UpdateTexts.openUpdate`
+  ("Ver"), o botão do `.banner()`.
+- **Correção:** o botão "Atualização disponível" do `UpdateAccess()` ocupava
+  toda a altura disponível. Como `bottomNavigationBar` do `Scaffold`, cobria
+  a tela inteira quando havia versão nova; agora tem só a altura do botão.
+- **Um manifesto por plataforma:** o Windows continua no `version.json` e o
+  Android lê o `version-android.json`. Cada um tem o histórico de notas só
+  da sua plataforma.
+- **Versão só para uma plataforma (raro):** `"platforms": ["windows"]` ou
+  `["android"]` nas notas. Sem o campo, a versão sai para todas. A outra
+  plataforma não é gerada e o manifesto dela é copiado da release anterior
+  sem mudar nada, então os aparelhos dela continuam vendo a última versão
+  que saiu para eles. `ci-check` exporta `windows`, `android` e
+  `android_enabled`; `manifest` gera um manifesto por chamada.
+- **`ship android-keygen`:** cria a chave de release do Android no
+  computador de quem cuida das releases. Pede a senha sem mostrar, grava o
+  `.jks` fora do projeto (nunca dentro de um repositório git nem por cima de
+  outro), grava o `android/key.properties`, mostra a impressão SHA-256 e
+  copia o `.jks` em base64 para o secret, limpando a área de transferência
+  depois.
+- **`ship`:**
+  - `android.enabled` no `ship.yaml`;
+  - `manifest --installer-android`;
+  - `ci-check` exporta `android`/`apk` e recusa `versionCode` fixo;
+  - `doctor` confere o Gradle (um só, chave de release com volta para
+    debug), o `key.properties` apontando para uma chave que existe, o HTTP
+    só no debug e chaves no git;
+  - `add release` gera o workflow novo e a configuração de rede do ensaio;
+  - `ship build apk` aceita o Gradle com volta para debug quando há
+    `key.properties`.
+- **Pipeline:** workflow reutilizável novo, `app-release.yml`, com 4 jobs:
+  - `build` (Windows) e `build_android` (sem segredos);
+  - `sign_android` (keystore, sem código do projeto);
+  - `publish` (gera e assina um manifesto por plataforma).
+
+  O `windows-release.yml` continua para quem só tem Windows.
+
+**Ação nos projetos:**
+
+- **Só Windows:** atualizar o `kit.ref` e rodar `ship add release` e
+  `ship add updater`. Nada mais muda: o workflow continua o
+  `windows-release.yml`.
+- **Com Android:** seguir o [guia](docs/18-android.md):
+  - chave de release;
+  - Gradle com volta para debug;
+  - `android.enabled: true`;
+  - `add release` e `add updater`;
+  - secrets `ANDROID_*` e a variável `ANDROID_CERT_SHA256`.
+
+  A primeira versão com a chave de release exige reinstalar em cada
+  aparelho.
+- **Interface `custom`:** compila sem mudança. O `ship add updater`
+  reconhece o `buildUpdateFooter` do `update_ui.dart` e continua ligando-o
+  pelo `footerBuilder`. Para passar ao nome novo, renomeie para
+  `buildUpdateAccess` (e, se quiser, os tipos `UpdateFooter*` para
+  `UpdateAccess*`) e rode `ship add updater`. Para mostrar "Permitir" e
+  "Instalação cancelada", veja [docs/18 §6](docs/18-android.md#6-no-código-do-projeto).
+- **`UpdateFooter` no código:** nada muda. Para os nomes novos, troque por
+  `UpdateAccess` (ou por um preset, como `UpdateAccess.icon()`).
+- **Testes com `implements UpdateController`:** acrescentar os membros
+  novos.
+
 ## 0.5.0 — 2026-12-11
 
 Pendências encontradas ao usar o kit no AmorimPCP.

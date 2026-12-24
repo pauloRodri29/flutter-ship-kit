@@ -11,6 +11,7 @@
 | Resolver um erro | [09](09-problemas.md) |
 | Consultar um campo, arquivo ou comando | [03](03-ship-yaml.md), [08](08-referencia-arquivos.md), [11](11-referencia-cli.md) |
 | Gerar APK/IPA sem publicar (celular) | [17. Build mobile](17-build-mobile.md) |
+| Atualizar o app Android pelo app | [18. Android](18-android.md) |
 | Manter ou publicar o kit | [10](10-manter-o-kit.md) e [14. Biblioteca e geração](14-biblioteca-e-geracao.md) |
 
 ## O problema
@@ -131,7 +132,7 @@ Todos os riscos, de ataque e de operação: [16-riscos.md](16-riscos.md).
 | **kit** | este repositório: os três pacotes, o workflow reutilizável e a documentação |
 | **ship** | o CLI do kit. Gera arquivos no projeto e roda os passos da release |
 | **`ship.yaml`** | a configuração única do projeto ([03](03-ship-yaml.md)) |
-| **manifesto** | o `version.json` publicado: versão, urgência, notas e o instalador com tamanho e SHA-256 ([15 §2.4](15-como-funciona.md#24-o-manifesto-versionjson-schema-1)) |
+| **manifesto** | o `version.json` publicado (no Android, o `version-android.json`): versão, urgência, notas e o instalador com tamanho e SHA-256 ([15 §2.4](15-como-funciona.md#24-o-manifesto-versionjson-schema-1)) |
 | **assinatura** | o `version.json.sig`: Ed25519 sobre os bytes do manifesto, feita com a chave privada |
 | **chave pública / privada** | o par Ed25519. A pública vai dentro do app; a privada fica só no secret `UPDATE_SIGNING_KEY` e na sua cópia offline ([02](02-seguranca.md)) |
 | **repositório de distribuição** | repositório público do GitHub só com releases (`.exe`, manifesto, assinatura). O app baixa de lá |

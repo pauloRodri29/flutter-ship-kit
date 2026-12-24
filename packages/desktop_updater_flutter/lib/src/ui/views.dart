@@ -163,7 +163,8 @@ class UpdateModalView {
           ? UpdateChecklistView.from(c, t, state.blockers)
           : null,
       countdown: countdown == null ? null : t.countdown(countdown),
-      restartNotice: t.restartNotice,
+      restartNotice:
+          c.installRequiresUserConfirmation ? t.reopenNotice : t.restartNotice,
       primary: primary,
       secondary: showLater
           ? UpdateAction(
@@ -200,6 +201,10 @@ class UpdateModalView {
               ? null
               : c.download,
         ),
+      // Android: falta a permissão de instalar; "Permitir" abre a tela do
+      // sistema e a instalação continua ao voltar.
+      UpdateReady(lastAttempt: LaunchResult.permissionRequired) =>
+        UpdateAction(label: t.allowInstall, onTap: c.allowInstall),
       UpdateReady(:final isBlocked, :final needsAcknowledgement) =>
         UpdateAction(
           label: t.updateNow,
@@ -402,7 +407,8 @@ sealed class UpdateStatusView {
   factory UpdateStatusView.from(UpdateController c, UpdateTexts t) {
     final state = c.state;
     if (c.installing || state is UpdateInstalling) {
-      return UpdateStatusInstalling(t.installing);
+      return UpdateStatusInstalling(
+          c.installRequiresUserConfirmation ? t.confirmInstall : t.installing);
     }
     if (c.lastError != null) {
       final step = c.failedStep;
@@ -417,7 +423,13 @@ sealed class UpdateStatusView {
       UpdateUpToDate() => UpdateStatusUpToDate(t.upToDate),
       UpdateDownloading(:final progress) =>
         UpdateStatusDownloading.of(t, progress.fraction),
-      UpdateReady() => UpdateStatusReady(t.downloaded),
+      UpdateReady(:final lastAttempt) => UpdateStatusReady(
+          switch (lastAttempt) {
+            LaunchResult.permissionRequired => t.installPermissionNeeded,
+            LaunchResult.canceled => t.installCanceled,
+            _ => t.downloaded,
+          },
+          attempt: lastAttempt),
       UpdateFailed(:final kind) => kind == UpdateErrorKind.rejected
           ? UpdateStatusError(t.invalid, rejected: true)
           : UpdateStatusError(t.error, rejected: false),
@@ -463,7 +475,12 @@ final class UpdateStatusDownloading extends UpdateStatusView {
 
 /// Instalador baixado e conferido.
 final class UpdateStatusReady extends UpdateStatusView {
-  const UpdateStatusReady(super.text);
+  /// Android: por que a última tentativa não terminou
+  /// ([LaunchResult.canceled] ou [LaunchResult.permissionRequired]); o
+  /// [text] já explica. `null`: ainda não tentou.
+  final LaunchResult? attempt;
+
+  const UpdateStatusReady(super.text, {this.attempt});
 }
 
 /// Falhou.
@@ -607,12 +624,13 @@ class UpdateAcknowledgeView {
 }
 
 // ---------------------------------------------------------------------------
-// Rodapé
+// Ponto de acesso (UpdateAccess; até a 0.5.x, "rodapé")
 // ---------------------------------------------------------------------------
 
-/// Tudo o que o rodapé mostra.
+/// Tudo o que o ponto de acesso mostra, em qualquer desenho (rodapé, ícone,
+/// item de menu, faixa).
 @immutable
-class UpdateFooterView {
+class UpdateAccessView {
   /// `texts.versionLabel(texts.formatVersion(version, build))`: o mesmo
   /// formato de versão do modal.
   final String versionText;
@@ -620,31 +638,31 @@ class UpdateFooterView {
   /// Versão e build instalados, para quem monta o próprio texto.
   final String version;
   final int build;
-  final UpdateFooterAction action;
+  final UpdateAccessAction action;
 
-  const UpdateFooterView({
+  const UpdateAccessView({
     required this.versionText,
     this.version = '',
     this.build = 0,
     required this.action,
   });
 
-  factory UpdateFooterView.from(UpdateController c, UpdateTexts t) {
-    UpdateFooterView view(UpdateFooterAction action) => UpdateFooterView(
+  factory UpdateAccessView.from(UpdateController c, UpdateTexts t) {
+    UpdateAccessView view(UpdateAccessAction action) => UpdateAccessView(
           versionText: t.versionLabel(
               t.formatVersion(c.installedVersion, c.installedBuild)),
           version: c.installedVersion,
           build: c.installedBuild,
           action: action,
         );
-    if (!c.enabled) return view(const UpdateFooterHidden());
+    if (!c.enabled) return view(const UpdateAccessHidden());
     if (c.hasUpdate) {
       final state = c.state;
       final percent = state is UpdateDownloading
           ? (state.progress.fraction * 100).floor()
           : null;
       return view(
-        UpdateFooterAvailable(
+        UpdateAccessAvailable(
           label: switch (state) {
             UpdateDownloading() => t.downloadingPercent(percent!),
             UpdateReady() => t.readyToInstall,
@@ -658,7 +676,7 @@ class UpdateFooterView {
     }
     final check = c.manualCheck;
     return view(
-      UpdateFooterManualCheck(
+      UpdateAccessManualCheck(
         check: check,
         text: switch (check) {
           ManualCheck.idle => t.checkUpdate,
@@ -677,20 +695,27 @@ class UpdateFooterView {
   }
 }
 
-/// O que o rodapé mostra ao lado da versão. Selado: `switch` exaustivo.
+// Nomes de até a 0.5.x (o "rodapé"): continuam funcionando.
+typedef UpdateFooterView = UpdateAccessView;
+typedef UpdateFooterAction = UpdateAccessAction;
+typedef UpdateFooterHidden = UpdateAccessHidden;
+typedef UpdateFooterAvailable = UpdateAccessAvailable;
+typedef UpdateFooterManualCheck = UpdateAccessManualCheck;
+
+/// O que o ponto de acesso mostra. Selado: `switch` exaustivo.
 @immutable
-sealed class UpdateFooterAction {
-  const UpdateFooterAction();
+sealed class UpdateAccessAction {
+  const UpdateAccessAction();
 }
 
 /// Atualização desligada (ex.: `flutter run` sem `--dart-define`): só a
 /// versão.
-final class UpdateFooterHidden extends UpdateFooterAction {
-  const UpdateFooterHidden();
+final class UpdateAccessHidden extends UpdateAccessAction {
+  const UpdateAccessHidden();
 }
 
 /// Há versão nova: botão de destaque que abre o modal.
-final class UpdateFooterAvailable extends UpdateFooterAction {
+final class UpdateAccessAvailable extends UpdateAccessAction {
   /// `available`, `downloadingPercent` ou `readyToInstall`.
   final String label;
 
@@ -701,7 +726,7 @@ final class UpdateFooterAvailable extends UpdateFooterAction {
   final int? percent;
   final VoidCallback onTap;
 
-  const UpdateFooterAvailable({
+  const UpdateAccessAvailable({
     required this.label,
     required this.pulsing,
     this.percent,
@@ -710,7 +735,7 @@ final class UpdateFooterAvailable extends UpdateFooterAction {
 }
 
 /// Sem versão nova: "Verificar atualização" e o resultado.
-final class UpdateFooterManualCheck extends UpdateFooterAction {
+final class UpdateAccessManualCheck extends UpdateAccessAction {
   final ManualCheck check;
 
   /// `checkUpdate`, `checkingShort`, `upToDateShort` ou `checkFailed`.
@@ -720,7 +745,7 @@ final class UpdateFooterManualCheck extends UpdateFooterAction {
   /// Só em [ManualCheck.idle].
   final VoidCallback? onCheck;
 
-  const UpdateFooterManualCheck({
+  const UpdateAccessManualCheck({
     required this.check,
     required this.text,
     required this.tone,

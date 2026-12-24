@@ -156,7 +156,7 @@ commit ou a branch, como na validação manual.
   do `update_ui.dart` (`packages/ship/lib/src/templates/update_ui.dart`):
   esqueleto comentado no `components`, desenho no `custom`.
 - **Status ou ação nova** numa classe selada (`UpdateStatusView`,
-  `UpdateFooterAction`) quebra a compilação do `custom` dos projetos, de
+  `UpdateAccessAction`) quebra a compilação do `custom` dos projetos, de
   propósito: trate no modelo `custom` e diga no `CHANGELOG.md` o que os
   projetos precisam acrescentar.
 - **Token novo** entra no `UpdateStyle` (opcional, com o valor de hoje como

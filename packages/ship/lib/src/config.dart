@@ -59,6 +59,11 @@ class ShipConfig {
   final String publicKeys;
   final List<String> dartPackages;
   final String firebaseRtdbPath;
+  // android
+
+  /// O `.apk` entra na release (mesma tag e mesmo manifesto do Windows) e o
+  /// app Android se atualiza pelo app. Ver docs/18-android.md.
+  final bool androidEnabled;
   // updater
   final String state;
   final String updaterDir;
@@ -84,6 +89,7 @@ class ShipConfig {
     this.publicKeys = 'assets/update/public_keys.json',
     this.dartPackages = const [],
     this.firebaseRtdbPath = '',
+    this.androidEnabled = false,
     this.state = 'none',
     this.updaterDir = 'lib/app_update',
     this.ui = 'default',
@@ -98,6 +104,9 @@ class ShipConfig {
   /// Nome do instalador gerado para [version].
   String setupName(String version) =>
       '$appName-Setup-$version.exe'.replaceAll(' ', '');
+
+  /// Nome do `.apk` publicado para [version] (com `android.enabled`).
+  String apkName(String version) => '$appName-$version.apk'.replaceAll(' ', '');
 
   /// Lê `ship.yaml` de [root]. Lança [ShipConfigException] com TODOS os
   /// problemas de uma vez.
@@ -170,6 +179,7 @@ class ShipConfig {
           'vazio ou começando com releases/ (só lá as regras do Firebase '
               'liberam leitura), ex.: releases/app/stable',
           fallback: ''),
+      androidEnabled: r.boolean('android.enabled', fallback: false),
       state: r.oneOf('updater.state', stateManagers, fallback: 'none'),
       updaterDir: r.path('updater.dir', fallback: 'lib/app_update'),
       ui: r.oneOf('updater.ui', updaterUiModes, fallback: 'default'),
@@ -222,6 +232,16 @@ class _Reader {
       errors.add('$key: "$v" inválido (use: ${options.join(' | ')})');
     }
     return '$v';
+  }
+
+  bool boolean(String key, {required bool fallback}) {
+    final v = _get(key);
+    if (v == null) return fallback;
+    if (v is! bool) {
+      errors.add('$key: "$v" inválido (use true ou false)');
+      return fallback;
+    }
+    return v;
   }
 
   int integer(String key,

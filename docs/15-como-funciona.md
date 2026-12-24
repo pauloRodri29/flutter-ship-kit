@@ -124,6 +124,13 @@ Se o passo 5 já criou a release e um passo seguinte falhou, a release
 | `installers.<arq>` | `ship manifest` | `url` HTTPS absoluta, `size` > 0, `sha256` com 64 hex minúsculos |
 | `history` (opcional, desde a 0.5.0) | `release-notes/` das versões anteriores com tag, até `release.notes_history` | só exibição e urgência: entra quem está entre a versão instalada e a nova. Entrada inválida é ignorada (não recusa o manifesto). Ver [06](06-fazer-release.md#histórico-de-versões) |
 
+- Com o Android ligado (desde a 0.6.0), há **um manifesto por
+  plataforma**, no mesmo formato: `version.json` (Windows, `x64`/`arm64`) e
+  `version-android.json` (`android`). Cada um tem a última versão publicada
+  para a sua plataforma e o histórico só dela. Numa versão só para uma
+  plataforma (`platforms` nas notas), o manifesto da outra é copiado da
+  release anterior sem mudar nada. Ver
+  [18 §4.1](18-android.md#41-versão-só-para-uma-plataforma).
 - `history` é campo novo, sem mudar o schema: apps de até a 0.4.0 o
   ignoram e mostram só a versão nova. Sem histórico (`notes_history: 0` ou
   nenhuma nota anterior), o campo nem aparece.
@@ -175,7 +182,8 @@ deve ser.
 
    | Motivo no log | Causa |
    |---|---|
-   | `plataforma não suportada (só Windows)` | não é Windows |
+   | `plataforma não suportada (só Windows e Android)` | nem Windows nem Android |
+   | `pasta do app indisponível` | Android: `path_provider` não devolveu a pasta de suporte |
    | `build sem UPDATE_DIST_REPO` | `flutter run` ou build sem `-DistRepo` |
    | `UPDATE_REHEARSAL_URL não é local` | ensaio com host que não é a própria máquina |
    | `nenhuma chave pública válida` | asset ausente, vazio ou com chave inválida |
@@ -196,7 +204,7 @@ Com `UPDATE_DIST_REPO = dono/meu-app-dist`:
 
 | Para | URL |
 |---|---|
-| manifesto | `https://github.com/dono/meu-app-dist/releases/latest/download/version.json` |
+| manifesto | `https://github.com/dono/meu-app-dist/releases/latest/download/version.json` (Android: `version-android.json`) |
 | assinatura | o mesmo + `.sig` |
 | instalador (permitido) | precisa começar por `https://github.com/dono/meu-app-dist/releases/download/` |
 
@@ -360,6 +368,17 @@ A tabela de comportamento por urgência está em
 7. Roda as etapas `beforeExit` com **10 s** no total (a que passar do tempo
    é abandonada, com log) e encerra o processo (`exit(0)`).
 
+No Android os passos 1 a 5 são iguais; depois, o app não sai sozinho:
+
+6. Confere a permissão "Instalar apps desconhecidos". Sem ela, volta para
+   `Ready` com `lastAttempt = permissionRequired` e o modal mostra
+   "Permitir".
+7. Abre uma sessão do `PackageInstaller` com o `.apk` e espera a resposta do
+   Android: confirmação do usuário (`installed`, o sistema fecha o app e
+   instala) ou cancelamento (`canceled`, volta para `Ready` com o aviso).
+   Ao voltar para o app sem resposta (a sessão sumiu), conta como cancelado.
+8. `beforeExit` não roda: quem fecha o app é o sistema.
+
 ### 5.8 O instalador (Inno Setup)
 
 | Fase | O que faz |
@@ -392,6 +411,7 @@ Ao ligar, o controlador lê o "Novidades" gravado no passo 5.7:
 | `%LOCALAPPDATA%\Programs\<app.name>\` | o app |
 | `%LOCALAPPDATA%\<data_folder>\updates\` | instalador baixado e o `.part` |
 | `%LOCALAPPDATA%\<data_folder>\state.json` | `postpone` (`version`, `first_prompt_at`, `count`) e `whats_new` (`version`, `build`, `notes`) |
+| Android: `<pasta de suporte do app>/<data_folder>/` | o mesmo: `updates/` (o `.apk` baixado) e `state.json`. Some ao desinstalar |
 
 - O `state.json` é gravado num `.tmp` e trocado de uma vez: desligar no meio
   não corrompe. Arquivo ilegível é ignorado (começa do zero).

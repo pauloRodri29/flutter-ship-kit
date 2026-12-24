@@ -68,7 +68,7 @@ void main() {
       final custom = updaterUiTemplates['custom']!;
       expect(custom, contains('Widget buildUpdateModal(BuildContext'));
       expect(custom, contains('Widget buildWhatsNew(BuildContext'));
-      expect(custom, contains('Widget buildUpdateFooter(BuildContext'));
+      expect(custom, contains('Widget buildUpdateAccess(BuildContext'));
       expect(custom, contains('// TROQUE:'));
       expect(custom, isNot(contains('_ =>'))); // switch sem caso genérico
     });
@@ -156,7 +156,27 @@ void main() {
       expect(core('components'), contains('components: appUpdateComponents,'));
       expect(core('custom'), contains('modalBuilder: buildUpdateModal,'));
       expect(core('custom'), contains('whatsNewBuilder: buildWhatsNew,'));
-      expect(core('custom'), contains('footerBuilder: buildUpdateFooter,'));
+      expect(core('custom'), contains('accessBuilder: buildUpdateAccess,'));
+      // update_ui.dart custom de até a 0.5.x: continua com o buildUpdateFooter
+      final legacy = render(
+          updaterCoreTemplate,
+          appUpdateValues(
+              ShipConfig.parse(withUi('custom')), UpdaterNames.english, true));
+      expect(legacy, contains('footerBuilder: buildUpdateFooter,'));
+      expect(legacy, isNot(contains('accessBuilder')));
+    });
+
+    test('reconhece o update_ui.dart custom de até a 0.5.x', () {
+      const old = 'Widget buildUpdateFooter(BuildContext context, '
+          'UpdateFooterView v,\n    {required bool showVersion}) {}';
+      expect(usesLegacyFooterBuilder(old), isTrue);
+      expect(usesLegacyFooterBuilder(updaterUiTemplates['custom']!), isFalse);
+      expect(
+          usesLegacyFooterBuilder(
+              '$old\nWidget buildUpdateAccess(BuildContext c) {}'),
+          isFalse);
+      // só declaração no nível de cima (sem recuo), não exemplo comentado
+      expect(usesLegacyFooterBuilder('// Widget buildUpdateFooter('), isFalse);
     });
 
     test('nome do exemplo passa no lint file_names (sem ponto)', () {

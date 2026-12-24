@@ -34,6 +34,19 @@ class UrgencyPolicy {
     this.autoInstallCountdown,
     this.blockNewWork = false,
   });
+
+  /// A mesma política sem [autoInstallCountdown]: usada quando a instalação
+  /// depende de o usuário confirmar (Android), onde contar não adianta.
+  UrgencyPolicy withoutCountdown() => autoInstallCountdown == null
+      ? this
+      : UrgencyPolicy(
+          downloadInBackground: downloadInBackground,
+          allowMeteredDownload: allowMeteredDownload,
+          minBatteryPercent: minBatteryPercent,
+          maxPostpones: maxPostpones,
+          postponeWindow: postponeWindow,
+          blockNewWork: blockNewWork,
+        );
 }
 
 class UrgencyPolicies {
@@ -101,16 +114,14 @@ class PostponeTracker {
 
   /// Versão encontrada, mas o aviso ainda não apareceu: o prazo só começa
   /// em [prompted]. Continua [previous] se for a mesma versão.
-  factory PostponeTracker.pending(String version,
-      {PostponeTracker? previous}) {
+  factory PostponeTracker.pending(String version, {PostponeTracker? previous}) {
     if (previous != null && previous.version == version) return previous;
     return PostponeTracker._(version, null, 0);
   }
 
   /// O aviso apareceu em [now]: começa o prazo, se ainda não tinha começado.
-  PostponeTracker prompted(DateTime now) => firstPromptAt != null
-      ? this
-      : PostponeTracker._(version, now, count);
+  PostponeTracker prompted(DateTime now) =>
+      firstPromptAt != null ? this : PostponeTracker._(version, now, count);
 
   bool canPostpone(UrgencyPolicy policy, DateTime now) {
     final max = policy.maxPostpones;

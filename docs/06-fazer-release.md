@@ -100,6 +100,14 @@ funcionando (ex.: o servidor mudou).
 | Erro frequente, dado errado | `urgent` |
 | Perda de dados, segurança, app parando o trabalho | `critical` |
 
+## Plataformas (Windows e Android)
+
+Com o Android ligado ([18](18-android.md)), cada tag sai para as duas
+plataformas, com a mesma versão e as mesmas notas. Para uma versão só de uma
+delas (raro), acrescente `"platforms": ["windows"]` ou `["android"]` às
+notas: a outra plataforma não recebe esta versão e continua com a anterior.
+Detalhes: [18 §4.1](18-android.md#41-versão-só-para-uma-plataforma).
+
 ## Avisos (`warnings`)
 
 ```json
@@ -127,7 +135,7 @@ da 1.1.0. Depois de instalar, o "Novidades" mostra o mesmo.
 | Regra | Como funciona |
 |---|---|
 | De onde vem | `ship manifest` lê os `release-notes/X.Y.Z.json` anteriores à versão nova e põe no campo `history` do `version.json` |
-| Quais versões | só as que têm tag `vX.Y.Z` no git (as lançadas); uma nota preparada e nunca lançada fica de fora. Sem nenhuma tag (ex.: rodando local num clone raso), usa todas as notas anteriores e avisa |
+| Quais versões | só as da plataforma do manifesto (`platforms` das notas; sem o campo, todas) e que têm tag `vX.Y.Z` no git (as lançadas); uma nota preparada e nunca lançada fica de fora. Sem nenhuma tag (ex.: rodando local num clone raso), usa todas as notas anteriores e avisa |
 | Quantas | as 10 mais novas; troque em `release.notes_history` no [ship.yaml](03-ship-yaml.md) (`0` desliga) |
 | Urgência | vale a **maior** entre a nova e as puladas. Na 1.0.0, com uma 1.1.0 `critical` pulada, a 1.2.0 `normal` chega como `critical`, e o modal explica: "Inclui uma correção crítica da versão 1.1.0". Quem já está na 1.1.0 recebe a 1.2.0 como `normal` |
 | Avisos | os das versões puladas aparecem só para ler; "Estou ciente" é só para o `check` da versão nova |

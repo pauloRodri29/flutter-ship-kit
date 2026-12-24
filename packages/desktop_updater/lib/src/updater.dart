@@ -16,12 +16,52 @@ import 'validator.dart';
 typedef AppBlockers = Future<List<UpdateBlocker>> Function(
     UpdateCandidate candidate);
 
-/// Inicia o instalador desacoplado do app.
+/// O que aconteceu ao entregar o instalador ao sistema.
+///
+/// Falhas não são um resultado: o launcher lança a exceção e o estado vira
+/// `UpdateFailed(install)` seguido de `UpdateReady`.
+enum LaunchResult {
+  /// O instalador foi iniciado à parte (Windows). O app sai para ele
+  /// substituir os arquivos.
+  started,
+
+  /// O sistema instalou a versão nova (Android). Em geral o app é encerrado
+  /// pelo sistema antes de receber este resultado.
+  installed,
+
+  /// O usuário cancelou a confirmação do sistema. O app continua aberto e o
+  /// instalador baixado continua valendo.
+  canceled,
+
+  /// Falta a permissão para instalar (Android: "Instalar apps
+  /// desconhecidos"). O app pede a permissão e tenta de novo.
+  permissionRequired,
+}
+
+/// Entrega o instalador ao sistema.
+///
+/// Padrão (Windows): inicia o `.exe` desacoplado do app e responde
+/// [LaunchResult.started]. Outras plataformas sobrescrevem [run].
 class InstallerLauncher {
   const InstallerLauncher();
+
+  /// A instalação depende de o usuário confirmar numa tela do sistema
+  /// (Android). Com `true`, a urgência crítica não tem contagem regressiva
+  /// (`UrgencyPolicy.autoInstallCountdown` vira `null`).
+  bool get requiresUserConfirmation => false;
+
+  /// Inicia o instalador desacoplado do app (Windows).
   Future<void> launch(File installer, List<String> arguments) async {
     await Process.start(installer.path, arguments,
         mode: ProcessStartMode.detached);
+  }
+
+  /// Entrega o instalador e diz o que aconteceu. Padrão: [launch] e
+  /// [LaunchResult.started], o que mantém compatíveis os launchers que só
+  /// sobrescrevem [launch].
+  Future<LaunchResult> run(File installer, List<String> arguments) async {
+    await launch(installer, arguments);
+    return LaunchResult.started;
   }
 }
 
@@ -53,6 +93,7 @@ class DesktopUpdater {
   Future<UpdateState>? _checking;
   Future<void>? _downloading;
   CancelToken? _cancel;
+  bool _installBusy = false;
 
   DesktopUpdater({
     required this.config,
@@ -76,23 +117,32 @@ class DesktopUpdater {
   UpdateState get state => _state;
   UpdateCandidate? get candidate => _candidate;
 
-  /// Política da versão encontrada (`null` sem versão nova).
+  /// Política da versão encontrada (`null` sem versão nova). Sem contagem
+  /// regressiva quando a instalação depende do usuário
+  /// ([InstallerLauncher.requiresUserConfirmation]).
   UrgencyPolicy? get policy {
     final c = _candidate;
-    return c == null
-        ? null
-        : policies.of(c.urgency, belowMinimum: c.belowMinimum);
+    if (c == null) return null;
+    final p = policies.of(c.urgency, belowMinimum: c.belowMinimum);
+    return _launcher.requiresUserConfirmation ? p.withoutCountdown() : p;
   }
+
+  /// A instalação depende de o usuário confirmar numa tela do sistema
+  /// (Android): o app não sai sozinho e pode continuar depois de cancelar.
+  bool get installRequiresUserConfirmation =>
+      _launcher.requiresUserConfirmation;
 
   /// Busca e valida o manifesto. Não interrompe download nem instalação.
   Future<UpdateState> check() => _checking ??= _check().whenComplete(() {
         _checking = null;
       });
 
+  /// Download ou instalação em andamento: a checagem não mexe no estado.
+  bool get _busy =>
+      _installBusy || _state is UpdateDownloading || _state is UpdateInstalling;
+
   Future<UpdateState> _check() async {
-    if (_state is UpdateDownloading || _state is UpdateInstalling) {
-      return _state;
-    }
+    if (_busy) return _state;
     if (_candidate == null) _emit(const UpdateChecking());
 
     final UpdateCandidate? found;
@@ -104,12 +154,17 @@ class DesktopUpdater {
         config: config,
       );
     } on UpdateRejectedException catch (e) {
+      if (_busy) return _state;
       return _emit(UpdateFailed(UpdateErrorKind.rejected, e.toString(),
           candidate: _candidate));
     } on Object catch (e) {
+      if (_busy) return _state;
       return _emit(
           UpdateFailed(UpdateErrorKind.network, '$e', candidate: _candidate));
     }
+    // Começou a baixar ou a instalar enquanto buscava (ex.: a confirmação do
+    // Android aberta): não sobrescreve.
+    if (_busy) return _state;
 
     if (found == null) {
       _candidate = null;
@@ -155,7 +210,8 @@ class DesktopUpdater {
       return _emit(UpdateAvailable(c, blockers));
     }
     if (now is UpdateReady && file != null) {
-      return _emit(UpdateReady(c, now.installer, blockers));
+      return _emit(UpdateReady(c, now.installer, blockers,
+          lastAttempt: now.lastAttempt));
     }
     return now;
   }
@@ -203,15 +259,32 @@ class DesktopUpdater {
   void cancelDownload() => _cancel?.cancel();
 
   /// Instala: reavalia os bloqueios, confere o hash de novo, roda
-  /// [beforeLaunch] (fechar o Hive, backup), inicia o instalador e encerra
-  /// o app. [acknowledged] = o operador confirmou os avisos "Estou ciente".
+  /// [beforeLaunch] (fechar o Hive, backup) e entrega o instalador ao
+  /// sistema. [acknowledged] = o operador confirmou os avisos "Estou ciente".
+  ///
+  /// Depois, conforme o [LaunchResult]:
+  /// - `started` (Windows): encerra o app;
+  /// - `installed`: fica em `UpdateInstalling` (o sistema encerra o app);
+  /// - `canceled` / `permissionRequired`: volta para `UpdateReady` com
+  ///   `lastAttempt`, e o app continua.
   ///
   /// Lança [UpdateBlockedException] se algo impede. Se [beforeLaunch]
   /// falhar, nada é executado e o estado volta a `UpdateReady`.
-  Future<void> install({
+  Future<LaunchResult> install({
     bool acknowledged = false,
     Future<void> Function()? beforeLaunch,
   }) async {
+    if (_installBusy) throw StateError('instalação já em andamento');
+    _installBusy = true;
+    try {
+      return await _install(acknowledged, beforeLaunch);
+    } finally {
+      _installBusy = false;
+    }
+  }
+
+  Future<LaunchResult> _install(
+      bool acknowledged, Future<void> Function()? beforeLaunch) async {
     final ready = await refreshBlockers();
     if (ready is! UpdateReady) {
       throw StateError('nada pronto para instalar (${ready.runtimeType})');
@@ -229,15 +302,25 @@ class DesktopUpdater {
     }
 
     _emit(UpdateInstalling(c));
+    final LaunchResult result;
     try {
       await beforeLaunch?.call();
-      await _launcher.launch(file, config.installerArguments);
+      result = await _launcher.run(file, config.installerArguments);
     } on Object catch (e) {
       _emit(UpdateFailed(UpdateErrorKind.install, '$e', candidate: c));
       _emit(UpdateReady(c, file, await _blockers(c, file)));
       rethrow;
     }
-    _exitApp();
+    switch (result) {
+      case LaunchResult.started:
+        _exitApp();
+      case LaunchResult.installed:
+        break;
+      case LaunchResult.canceled || LaunchResult.permissionRequired:
+        _emit(UpdateReady(c, file, await _blockers(c, file),
+            lastAttempt: result));
+    }
+    return result;
   }
 
   Future<void> dispose() async {
@@ -273,10 +356,11 @@ class DesktopUpdater {
       b.code == BlockerCodes.lowDiskSpace;
 
   File _targetFile(UpdateCandidate c) {
+    final ext = c.architecture == androidArchitecture ? 'apk' : 'exe';
     final last = c.installer.url.pathSegments.lastOrNull ?? '';
-    final safe = RegExp(r'^[A-Za-z0-9._-]+\.exe$').hasMatch(last)
+    final safe = RegExp('^[A-Za-z0-9._-]+\\.$ext\$').hasMatch(last)
         ? last
-        : 'update-${c.version}.exe';
+        : 'update-${c.version}.$ext';
     return File('${config.downloadDir.path}${Platform.pathSeparator}$safe');
   }
 

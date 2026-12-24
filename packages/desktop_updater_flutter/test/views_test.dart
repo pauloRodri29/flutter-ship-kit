@@ -12,6 +12,42 @@ void main() {
 
   UpdateModalView modal() => UpdateModalView.from(c, t);
 
+  group('Android (instalação confirmada pelo usuário)', () {
+    test('instalando: pede para confirmar; aviso de reabrir o app', () {
+      c.installRequiresUserConfirmation = true;
+      c.state = UpdateInstalling(fakeCandidate());
+      final v = modal();
+      expect(v.status, isA<UpdateStatusInstalling>());
+      expect(v.status.text, t.confirmInstall);
+      expect(v.restartNotice, t.reopenNotice);
+      expect(v.primary, isNull);
+    });
+
+    test('sem permissão: Permitir; cancelada: Atualizar agora com aviso', () {
+      c.installRequiresUserConfirmation = true;
+      c.state = UpdateReady(fakeCandidate(), File('x.apk'), const [],
+          lastAttempt: LaunchResult.permissionRequired);
+      var v = modal();
+      expect((v.status as UpdateStatusReady).attempt,
+          LaunchResult.permissionRequired);
+      expect(v.status.text, t.installPermissionNeeded);
+      v.primary!.onTap!();
+      expect(c.calls, ['allowInstall']);
+
+      c.state = UpdateReady(fakeCandidate(), File('x.apk'), const [],
+          lastAttempt: LaunchResult.canceled);
+      v = modal();
+      expect(v.status.text, t.installCanceled);
+      expect(v.primary!.label, t.updateNow);
+    });
+
+    test('Windows: textos de sempre', () {
+      c.state = UpdateInstalling(fakeCandidate());
+      expect(modal().status.text, t.installing);
+      expect(modal().restartNotice, t.restartNotice);
+    });
+  });
+
   group('modal: botão principal', () {
     test('disponível: Baixar', () {
       c.state = UpdateAvailable(fakeCandidate(), const []);

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import 'commands/android_keygen_command.dart';
 import 'commands/base.dart';
 import 'commands/build_command.dart';
 import 'commands/doctor_command.dart';
@@ -37,17 +38,20 @@ class ShipRunner extends CommandRunner<int> {
   ShipRunner()
       : super(
             'ship',
-            'flutter-ship-kit $kitVersion: release Windows com atualização '
+            'flutter-ship-kit $kitVersion: release Windows e Android com atualização '
                 'interna.\n\n'
                 'Configurar um projeto: init → add release → add updater → '
                 'keygen → doctor.\n'
                 'Cada release: prepare X.Y.Z → commit → tag vX.Y.Z.\n'
+                'Android: android-keygen (chave de release, uma vez) e '
+                'android.enabled no ship.yaml.\n'
                 'Build local de Android/iOS, sem publicar: build.') {
     argParser.addFlag('version',
         negatable: false, help: 'Mostra a versão do kit.');
     addCommand(InitCommand());
     addCommand(AddCommand());
     addCommand(KeygenCommand());
+    addCommand(AndroidKeygenCommand());
     addCommand(DoctorCommand());
     addCommand(PrepareCommand());
     addCommand(BuildCommand());

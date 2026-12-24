@@ -16,8 +16,26 @@ class FakeLauncher extends InstallerLauncher {
   }
 }
 
+/// Simula o Android: a confirmação do sistema responde [results] em ordem.
+/// Com [hold], espera o teste completar antes de responder.
+class FakeAndroidLauncher extends InstallerLauncher {
+  final List<LaunchResult> results;
+  final launched = <String>[];
+  Completer<void>? hold;
+  FakeAndroidLauncher(this.results);
+  @override
+  bool get requiresUserConfirmation => true;
+  @override
+  Future<LaunchResult> run(File installer, List<String> arguments) async {
+    launched.add(installer.path);
+    await hold?.future;
+    return results.removeAt(0);
+  }
+}
+
 void main() {
   final installer = List<int>.generate(64 * 1024, (i) => i % 251);
+  final apk = List<int>.generate(48 * 1024, (i) => (i * 7) % 253);
   late TestKeys keys;
   late TestServer server;
   late Directory dir;
@@ -33,6 +51,7 @@ void main() {
     exits = 0;
     server.routes['/dl/v1.1.0/App-Setup-1.1.0.exe'] =
         TestServer.file(installer);
+    server.routes['/dl/v1.1.0/App-1.1.0.apk'] = TestServer.file(apk);
   });
 
   tearDown(() async {
@@ -47,6 +66,7 @@ void main() {
     List<Map<String, String>> warnings = const [],
     Map<String, Object?> extra = const {},
     bool badSignature = false,
+    bool withApk = false,
   }) async {
     final bytes = manifestBytes(
       version: version,
@@ -60,6 +80,12 @@ void main() {
           'size': installer.length,
           'sha256': sha256Hex(installer),
         },
+        if (withApk)
+          'android': {
+            'url': server.url('/dl/v$version/App-$version.apk').toString(),
+            'size': apk.length,
+            'sha256': sha256Hex(apk),
+          },
       },
     );
     final sig =
@@ -71,6 +97,8 @@ void main() {
   DesktopUpdater updater({
     AppBlockers? appBlockers,
     DeviceProbe device = const DeviceProbe(freeDiskBytes: _plenty),
+    List<String> architectures = const ['x64'],
+    InstallerLauncher? using,
   }) =>
       DesktopUpdater(
         config: testConfig(
@@ -79,12 +107,13 @@ void main() {
           prefixes: [server.url('/dl/').toString()],
           downloadDir: dir,
           allowHttp: true,
+          architectures: architectures,
         ),
         device: device,
         appBlockers: appBlockers,
         downloader:
             InstallerDownloader(allowHttpForTesting: true, delay: (_) async {}),
-        launcher: launcher,
+        launcher: using ?? launcher,
         exitApp: () => exits++,
       );
 
@@ -237,6 +266,113 @@ void main() {
     });
     expect(order, ['before:0']);
     expect(launcher.launched, hasLength(1));
+  });
+
+  group('Android', () {
+    test('app Windows ignora a entrada android do manifesto', () async {
+      await publish(withApk: true);
+      final u = updater();
+      await u.check();
+      expect(u.candidate!.architecture, 'x64');
+      await u.download();
+      expect((u.state as UpdateReady).installer.path, endsWith('.exe'));
+      expect(await u.install(), LaunchResult.started);
+      expect(exits, 1);
+    });
+
+    test('app Android escolhe o .apk e baixa com a extensão certa', () async {
+      await publish(withApk: true);
+      final android = FakeAndroidLauncher([LaunchResult.installed]);
+      final u = updater(architectures: [androidArchitecture], using: android);
+      await u.check();
+      expect(u.candidate!.architecture, androidArchitecture);
+      expect(u.installRequiresUserConfirmation, isTrue);
+      await u.download();
+      final file = (u.state as UpdateReady).installer;
+      expect(file.path, endsWith('App-1.1.0.apk'));
+      expect(await file.readAsBytes(), apk);
+    });
+
+    test('manifesto sem .apk: o app Android recusa, nada baixado', () async {
+      await publish();
+      final u = updater(
+          architectures: [androidArchitecture], using: FakeAndroidLauncher([]));
+      expect(
+          await u.check(),
+          isA<UpdateFailed>()
+              .having((f) => f.kind, 'kind', UpdateErrorKind.rejected));
+    });
+
+    test('cancelar e negar permissão: o app continua e pode tentar de novo',
+        () async {
+      await publish(withApk: true);
+      final android = FakeAndroidLauncher([
+        LaunchResult.permissionRequired,
+        LaunchResult.canceled,
+        LaunchResult.installed,
+      ]);
+      final u = updater(architectures: [androidArchitecture], using: android);
+      await u.check();
+      await u.download();
+      expect((u.state as UpdateReady).lastAttempt, isNull);
+
+      expect(await u.install(), LaunchResult.permissionRequired);
+      expect(u.state, isA<UpdateReady>());
+      expect((u.state as UpdateReady).lastAttempt,
+          LaunchResult.permissionRequired);
+      // reavaliar os motivos mantém o resultado para o modal
+      await u.refreshBlockers();
+      expect((u.state as UpdateReady).lastAttempt,
+          LaunchResult.permissionRequired);
+
+      expect(await u.install(), LaunchResult.canceled);
+      expect((u.state as UpdateReady).lastAttempt, LaunchResult.canceled);
+
+      expect(await u.install(), LaunchResult.installed);
+      expect(u.state, isA<UpdateInstalling>());
+      expect(android.launched, hasLength(3));
+      expect(exits, 0, reason: 'no Android o app não sai sozinho');
+    });
+
+    test('checar com a confirmação aberta não muda o estado', () async {
+      await publish(withApk: true);
+      final android = FakeAndroidLauncher([LaunchResult.canceled])
+        ..hold = Completer<void>();
+      final u = updater(architectures: [androidArchitecture], using: android);
+      await u.check();
+      await u.download();
+
+      final installing = u.install();
+      for (var i = 0; i < 300 && android.launched.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(u.state, isA<UpdateInstalling>());
+      // ex.: o app voltou ao primeiro plano e o agendador checou
+      expect(await u.check(), isA<UpdateInstalling>());
+      await expectLater(u.install(), throwsStateError);
+
+      android.hold!.complete();
+      expect(await installing, LaunchResult.canceled);
+      expect((u.state as UpdateReady).lastAttempt, LaunchResult.canceled);
+    });
+
+    test('crítica sem contagem regressiva quando o usuário confirma', () async {
+      await publish(urgency: 'critical', withApk: true);
+      final android = updater(
+          architectures: [androidArchitecture], using: FakeAndroidLauncher([]));
+      await android.check();
+      final p = android.policy!;
+      expect(p.autoInstallCountdown, isNull);
+      expect(p.maxPostpones, 0);
+      expect(p.blockNewWork, isTrue);
+
+      final windows = updater();
+      await windows.check();
+      expect(windows.policy!.autoInstallCountdown, isNotNull);
+      // a crítica baixa em segundo plano: espera antes de apagar a pasta
+      await settle(android);
+      await settle(windows);
+    });
   });
 
   test('assinatura inválida: recusado, nada baixado', () async {

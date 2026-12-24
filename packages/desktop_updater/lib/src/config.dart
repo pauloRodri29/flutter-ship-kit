@@ -1,5 +1,9 @@
 import 'dart:io';
 
+/// Chave do instalador Android (`.apk`) em `installers` do manifesto. No
+/// app Android, [UpdaterConfig.architectures] é `[androidArchitecture]`.
+const androidArchitecture = 'android';
+
 /// Configuração de um app. É a única coisa que muda entre projetos.
 class UpdaterConfig {
   /// Deve bater com o `app_id` do manifesto (ex.: `com.empresa.app`).
@@ -29,12 +33,14 @@ class UpdaterConfig {
 
   /// Ordem de preferência das arquiteturas. Num Windows ARM use
   /// `['arm64', 'x64']`: o x64 roda por emulação se não houver build ARM.
+  /// No Android: `['android']` ([androidArchitecture]).
   final List<String> architectures;
 
   /// Pasta dos instaladores baixados (fora da pasta de dados do app).
   final Directory downloadDir;
 
-  /// Argumentos do instalador (Inno Setup em modo silencioso).
+  /// Argumentos do instalador (Inno Setup em modo silencioso). Não usados
+  /// no Android.
   final List<String> installerArguments;
 
   /// Só para testes com servidor local. Nunca ligue em produção.

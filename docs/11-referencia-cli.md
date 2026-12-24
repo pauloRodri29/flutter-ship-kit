@@ -53,7 +53,8 @@ Instalador, pipeline, notas, chaves e ajustes no runner Windows.
 
 | Entrada | `ship.yaml` (todo), `pubspec.yaml`, `windows/`, `git` (branch padrão) |
 |---|---|
-| Cria/atualiza | `.github/workflows/release.yml` (chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`), `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
+| Cria/atualiza | `.github/workflows/release.yml` (chama o workflow do kit `@<commit do ship no pubspec.lock> # <tag>`: o `windows-release.yml` ou, com `android.enabled`, o `app-release.yml`), `installer/setup.iss`, `installer/build_installer.ps1`, `.ship/generated.json` |
+| Com `android.enabled` | só cria `android/app/src/debug/res/xml/network_security_config.xml` (HTTP só para `127.0.0.1`, para o ensaio) e liga no `android/app/src/debug/AndroidManifest.xml` ([18](18-android.md)) |
 | Sem o `ship` no `pubspec.lock` | grava o resto, **pula só o `release.yml`** e sai com código `1` ("rode `flutter pub get` e depois `add release`"). Com o `ship` por `path:` (override), mantém o commit que já está no `release.yml` e avisa |
 | Só cria | `installer/setup.extra.iss` (extras do instalador, seu; UTF-8 com BOM), `release-notes/_modelo.json`, `release-notes/README.md`, `assets/update/public_keys.json` |
 | Altera | `pubspec.yaml` (dev_dependency `ship`, asset das chaves), `windows/runner/main.cpp` (mutex), `windows/CMakeLists.txt` (só com `webview_windows`), `.gitignore` |
@@ -115,6 +116,28 @@ Novo par Ed25519.
 | terminal | só a pública |
 | Erro | lista não vazia sem `--add`/`--replace`; `--backup` dentro do projeto e não ignorado pelo git; git ausente com backup dentro do projeto |
 
+## android-keygen
+
+Chave de release do Android. Roda no computador de quem cuida das releases.
+
+| Entrada | Descrição |
+|---|---|
+| senha | digitada duas vezes, sem aparecer; sem terminal, da variável `ANDROID_KEYSTORE_PASSWORD`. Mínimo 8 caracteres, ASCII sem espaço. Vale para o `.jks` e para a chave |
+| `--keystore <arquivo.jks>` | onde criar (padrão: `chaves-android/<projeto>-release.jks` na pasta do usuário) |
+| `--alias <nome>` | padrão `release` |
+| `--dname <dono>` | padrão `CN=<app.name>` (ou o nome do pacote, sem `ship.yaml`) |
+| `--keytool <caminho>` | padrão: `JAVA_HOME`, PATH ou o Java do Android Studio |
+| `--[no-]clipboard` | copiar o `.jks` em base64 (padrão: sim, se houver terminal) |
+
+| Saída | |
+|---|---|
+| cria | o `.jks` (RSA 4096, PKCS12, validade de 10000 dias) e `android/key.properties` |
+| terminal | a impressão SHA-256 e os secrets a cadastrar; **nunca** a senha |
+| área de transferência | o `.jks` em base64; espera Enter e limpa |
+| Erro | sem a pasta `android`; `key.properties` já existe ou fora do `.gitignore`; `.jks` dentro do projeto ou de um repositório git, ou já existente; senha fraca; `keytool` não encontrado. O que fazer em cada um: [09](09-problemas.md#na-sua-máquina) |
+
+Chave perdida, senha esquecida ou chave vazada: [18 §10](18-android.md#10-chave-perdida-ou-vazada).
+
 ## doctor
 
 Confere tudo; não grava nada.
@@ -130,6 +153,7 @@ Confere tudo; não grava nada.
 | ajustes | depois do `add updater`: `app_update.dart` de versão antiga, sem o `settings.dart` (aviso); `settings.dart` ausente (erro); `app_update.dart` que não usa os nomes de arquivo e de símbolo do projeto (aviso); nomes de até a 0.4.0 em uso (informação); `appUpdateTexts.xxx` no código do app (erro com o `app_update.dart` novo, que não compila; aviso com o antigo) |
 | aparência | depois do `add updater`: `update_ui.dart` existe, tem a marca `// ship:ui=` e ela bate com `updater.ui`; nenhum `update_ui_*_example.dart` esquecido (só avisos); no modo `custom`, aparência que ainda vem do kit: `s.icons`, `.tone(`, `UpdatePulse` ou `.resolve(context)` (aviso, [doc 13](13-interface-personalizada.md#o-que-é-do-kit-e-o-que-é-do-projeto-no-custom)) |
 | gerados | algum arquivo gerado editado à mão (hash diferente do `.ship/generated.json`): aviso "será substituído no próximo `add`" |
+| Android | só com `android.enabled` ([18](18-android.md)): um Gradle só em `android/app` (erro com os dois); release com a chave do `key.properties` e volta para debug sem ele (erro: só debug; aviso: sem a volta, o build do pipeline pode falhar); `versionCode` fixo (erro); `usesCleartextTraffic` no manifesto principal (erro); configuração de rede do ensaio no debug (aviso se faltar); `key.properties`, `*.jks` ou `*.keystore` no git (erro) |
 | notas | modelo e notas da versão atual |
 | git | remote; nenhum `chave-assinatura*`/`*.private` versionado; `.txt` da chave esquecido no projeto; `.gitignore` |
 
@@ -148,7 +172,7 @@ Saída: `[ok]`, `[!]` (aviso), `[ERRO]` com `→ correção`. Código `1` se hou
 
 Valida `release-notes/X.Y.Z.json`: `urgency`, `auto_open` (booleano),
 `notes` (lista não vazia), `warnings` (`level` + `text`),
-`min_supported_version` (≤ versão), sem campos desconhecidos. Lista todos os
+`min_supported_version` (≤ versão), `platforms` (opcional: `windows` e/ou `android`), sem campos desconhecidos. Lista todos os
 erros.
 
 ## manifest
@@ -157,15 +181,17 @@ erros.
 |---|---|
 | `--version X.Y.Z`, `--build N` | versão |
 | `--installer-x64 <arquivo>` | instalador (calcula tamanho e SHA-256) |
+| `--installer-android <arquivo>` | `.apk` já assinado, na chave `android` do manifesto ([18](18-android.md)). Um manifesto por plataforma: informe **um** dos dois |
 | `--dist-repo DONO/NOME` | monta a URL `https://github.com/DONO/NOME/releases/download/vX.Y.Z/<arquivo>` |
 | `--base-url http://127.0.0.1:<porta>` | **só ensaio**: no lugar do `--dist-repo`, monta `<base>/download/vX.Y.Z/<arquivo>`. Só aceita `127.0.0.1` ou `localhost`, e avisa que o manifesto não pode ser publicado ([15 §10](15-como-funciona.md#10-ensaio-local--rehearsalurl)) |
-| `--out` | padrão `dist/version.json` |
+| `--out` | padrão `dist/version.json` (Windows) ou `dist/version-android.json` (Android) |
 | lê | `app.id`, `release.channel`, `release.notes_history`, `release-notes/X.Y.Z.json` e as notas anteriores, as tags `vX.Y.Z` do git |
 
-Saída: `version.json` (JSON indentado + `\n`; esses bytes exatos são assinados).
+Saída: o manifesto da plataforma (JSON indentado + `\n`; esses bytes exatos são assinados).
+Recusa os dois instaladores juntos e uma plataforma fora do `platforms` das notas.
 
 Com notas anteriores, o manifesto ganha o campo `history` (as versões
-lançadas antes desta, até `release.notes_history`; ver
+lançadas antes desta para a mesma plataforma, até `release.notes_history`; ver
 [06](06-fazer-release.md#histórico-de-versões)). Avisa, sem falhar: nota
 antiga inválida (fica de fora), nenhuma tag no git (usa todas as notas) e
 histórico cortado por tamanho.
@@ -199,9 +225,9 @@ Primeiro passo do pipeline (rode local para simular).
 | `--default-branch` | se informado, exige a tag num commit dessa branch (`git merge-base`) |
 | `--github-output <arquivo>` | onde escrever as saídas (`$GITHUB_OUTPUT`) |
 
-| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas — **todos os erros de uma vez**. Notas **anteriores** inválidas só geram AVISO (ficam fora do histórico) |
+| Confere | tag = pubspec (`X.Y.Z+N`), `dist-repo` válido, branch, ≥ 1 chave pública, notas existem e são válidas; com `android.enabled`, o Gradle existe e usa o build do pubspec como `versionCode` — **todos os erros de uma vez**. Notas **anteriores** inválidas só geram AVISO (ficam fora do histórico) |
 |---|---|
-| Saídas | `version`, `build`, `setup`, `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
+| Saídas | `version`, `build`, `setup`, `windows` e `android` (`true`/`false`: a versão sai para a plataforma, conforme `platforms` das notas), `android_enabled`, `apk` (nome do `.apk`, vazio quando a versão não sai para o Android), `notes`, `channel`, `app_name`, `rtdb_path`, `dart_packages` |
 
 ## build `[apk|appbundle|ipa]`
 

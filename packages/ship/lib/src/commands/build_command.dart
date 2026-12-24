@@ -353,7 +353,15 @@ class BuildCommand extends ShipCommand {
     for (final name in ['build.gradle.kts', 'build.gradle']) {
       final file = File(path('android/app/$name'));
       if (!file.existsSync()) continue;
-      if (!usesDebugSigning(file.readAsStringSync())) return;
+      final gradle = file.readAsStringSync();
+      if (!usesDebugSigning(gradle)) return;
+      // Chave de release pelo key.properties, debug só sem ele (padrão para
+      // o pipeline do kit): com o arquivo aqui, sai com a chave de release.
+      if (hasReleaseKeyFallback(gradle) &&
+          File(path('android/key.properties')).existsSync()) {
+        out('Assinatura: chave de release (android/key.properties)');
+        return;
+      }
       final why = 'o release do Android é assinado com a chave de debug '
           '(android/app/$name). Ela é de cada máquina: um APK gerado em outro '
           'PC não instala por cima, o usuário precisa desinstalar e perde os '

@@ -8,6 +8,7 @@ import 'package:yaml/yaml.dart';
 
 import '../config.dart';
 import '../kit_pin.dart';
+import '../mobile_build.dart';
 import '../release.dart';
 import 'base.dart';
 
@@ -36,24 +37,30 @@ class CheckNotesCommand extends ShipCommand {
   }
 }
 
-/// `ship manifest` — gera dist/version.json (sem assinatura).
+/// `ship manifest` — gera o manifesto de UMA plataforma (sem assinatura):
+/// `--installer-x64` → dist/version.json (Windows); `--installer-android` →
+/// dist/version-android.json.
 class ManifestCommand extends ShipCommand {
   ManifestCommand() {
     argParser
       ..addOption('version', help: 'X.Y.Z')
       ..addOption('build', help: 'Build number (o +N do pubspec)')
       ..addOption('installer-x64', help: 'Caminho do instalador x64')
+      ..addOption('installer-android',
+          help: 'Caminho do .apk assinado (com android.enabled no ship.yaml)')
       ..addOption('dist-repo', help: 'DONO/NOME do repositório de distribuição')
       ..addOption('base-url',
           help: 'SÓ ENSAIO: http://127.0.0.1:<porta> (o mesmo -RehearsalUrl '
               'do build). Troca o GitHub e dispensa o --dist-repo.')
-      ..addOption('out', defaultsTo: 'dist/version.json');
+      ..addOption('out',
+          help: 'Padrão: dist/version.json (Windows) ou '
+              'dist/version-android.json (Android).');
   }
   @override
   final name = 'manifest';
   @override
-  final description =
-      'Gera o version.json (manifesto, ainda sem assinatura) a partir das '
+  final description = 'Gera o manifesto de uma plataforma (version.json do '
+      'Windows ou version-android.json), ainda sem assinatura, a partir das '
       'notas e do instalador.';
 
   @override
@@ -81,12 +88,41 @@ class ManifestCommand extends ShipCommand {
       releases = 'https://github.com/$distRepo/releases';
     }
 
-    final installer = File(p.absolute(root, option('installer-x64')));
-    if (!installer.existsSync()) {
-      fail('instalador não existe: ${installer.path}');
+    final installers = <String, Map<String, dynamic>>{};
+    for (final (key, option) in [
+      ('x64', 'installer-x64'),
+      (androidInstallerKey, 'installer-android'),
+    ]) {
+      final given = (argResults![option] as String? ?? '').trim();
+      if (given.isEmpty) continue;
+      final file = File(p.absolute(root, given));
+      if (!file.existsSync()) fail('instalador não existe: ${file.path}');
+      final digest = await crypto.sha256.bind(file.openRead()).first;
+      installers[key] = {
+        'url': '$releases/download/v$version/${p.basename(file.path)}',
+        'size': file.lengthSync(),
+        'sha256': digest.toString(),
+      };
     }
-    final digest = await crypto.sha256.bind(installer.openRead()).first;
-    final setup = p.basename(installer.path);
+    if (installers.isEmpty) {
+      fail('informe --installer-x64 (Windows) ou --installer-android');
+    }
+    if (installers.length > 1) {
+      fail('um manifesto por plataforma: gere um com --installer-x64 '
+          '(${manifestNames[windowsPlatform]}) e outro com '
+          '--installer-android (${manifestNames[androidPlatform]})');
+    }
+    final platform = installers.containsKey(androidInstallerKey)
+        ? androidPlatform
+        : windowsPlatform;
+    if (platform == androidPlatform && !c.androidEnabled) {
+      warn('--installer-android sem android.enabled no ship.yaml');
+    }
+    final notes = readNotes(path('${c.notesDir}/$version.json'));
+    if (!notesPlatforms(notes).contains(platform)) {
+      fail('${c.notesDir}/$version.json tem "platforms": '
+          '${jsonEncode(notes['platforms'])}, sem "$platform"');
+    }
 
     try {
       final manifest = buildManifest(
@@ -94,19 +130,14 @@ class ManifestCommand extends ShipCommand {
         channel: c.channel,
         version: version,
         build: build,
-        notes: readNotes(path('${c.notesDir}/$version.json')),
-        installers: {
-          'x64': {
-            'url': '$releases/download/v$version/$setup',
-            'size': installer.lengthSync(),
-            'sha256': digest.toString(),
-          },
-        },
+        notes: notes,
+        installers: installers,
         allowLoopbackHttp: baseUrl.isNotEmpty,
-        history: collectHistory(this, c, version).entries,
+        history: collectHistory(this, c, version, platform: platform).entries,
         onWarning: warn,
       );
-      final outFile = File(p.absolute(root, argResults!['out'] as String));
+      final outFile = File(p.absolute(root,
+          argResults!['out'] as String? ?? 'dist/${manifestNames[platform]}'));
       outFile.parent.createSync(recursive: true);
       outFile.writeAsBytesSync(encodeManifest(manifest));
       out('Manifesto gerado: ${outFile.path}');
@@ -297,13 +328,26 @@ class CiCheckCommand extends ShipCommand {
       errors.add('${pin.message}${pin.fix == null ? '' : ' → ${pin.fix}'}');
     }
 
+    if (c.androidEnabled) errors.addAll(_androidErrors());
+
     final notesFile = '${c.notesDir}/$version.json';
+    var platforms = releasePlatforms;
     if (!File(path(notesFile)).existsSync()) {
       errors.add('faltou $notesFile');
     } else {
-      errors.addAll(
-          validateNotes(readNotes(path(notesFile)), Version.parse(version))
-              .map((e) => '$notesFile: $e'));
+      final notes = readNotes(path(notesFile));
+      final notesErrors = validateNotes(notes, Version.parse(version));
+      errors.addAll(notesErrors.map((e) => '$notesFile: $e'));
+      if (notesErrors.isEmpty) platforms = notesPlatforms(notes);
+    }
+    // Sem o campo, a versão sai para todas as plataformas do projeto.
+    final windows = platforms.contains(windowsPlatform);
+    final android = c.androidEnabled && platforms.contains(androidPlatform);
+    if (platforms.contains(androidPlatform) &&
+        !c.androidEnabled &&
+        platforms.length == 1) {
+      errors.add('$notesFile: "platforms" só com "android", mas '
+          'android.enabled está desligado no ship.yaml');
     }
     // Notas antigas inválidas só ficam fora do histórico (avisa, não recusa).
     collectHistory(this, c, Version.parse(version));
@@ -316,6 +360,11 @@ class CiCheckCommand extends ShipCommand {
       'version': version,
       'build': build,
       'setup': c.setupName(version),
+      // Plataformas desta versão (a de fora mantém o manifesto anterior).
+      'windows': '$windows',
+      'android': '$android',
+      'android_enabled': '${c.androidEnabled}',
+      'apk': android ? c.apkName(version) : '',
       'notes': notesFile,
       'channel': c.channel,
       'app_name': c.appName,
@@ -334,10 +383,38 @@ class CiCheckCommand extends ShipCommand {
   }
 }
 
+extension on CiCheckCommand {
+  /// Com Android: o Gradle precisa existir e usar o build do pubspec como
+  /// versionCode (o Android recusa instalar por cima com um versionCode
+  /// igual ou menor).
+  List<String> _androidErrors() {
+    final gradle = [
+      'android/app/build.gradle.kts',
+      'android/app/build.gradle',
+    ].map((f) => File(path(f))).where((f) => f.existsSync()).toList();
+    if (gradle.isEmpty) {
+      return [
+        'android.enabled sem android/app/build.gradle(.kts): crie com '
+            '"flutter create --platforms=android ."'
+      ];
+    }
+    final errors = <String>[];
+    for (final f in gradle) {
+      final fixed = hardcodedVersionCode(f.readAsStringSync());
+      if (fixed != null) {
+        errors.add('${p.relative(f.path, from: root)}: versionCode fixo '
+            '($fixed). Use flutter.versionCode (o build do pubspec)');
+      }
+    }
+    return errors;
+  }
+}
+
 /// Lê o release-notes/ e as tags do git e monta o `history` de [version].
 /// Os avisos saem pelo [ShipCommand.warn] de [cmd]; nada aqui falha a
 /// release.
-NotesHistory collectHistory(ShipCommand cmd, ShipConfig c, Version version) {
+NotesHistory collectHistory(ShipCommand cmd, ShipConfig c, Version version,
+    {String? platform}) {
   if (c.notesHistory <= 0) return const NotesHistory([], []);
   final dir = Directory(cmd.path(c.notesDir));
   final notes = <Version, Object?>{};
@@ -364,6 +441,7 @@ NotesHistory collectHistory(ShipCommand cmd, ShipConfig c, Version version) {
     published: published,
     limit: c.notesHistory,
     notesDir: c.notesDir,
+    platform: platform,
   );
   if (hasPrevious && published == null) {
     cmd.warn('sem tags vX.Y.Z no git: o histórico usa todas as notas '

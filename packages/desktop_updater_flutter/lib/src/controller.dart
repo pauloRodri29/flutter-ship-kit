@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:desktop_updater/desktop_updater.dart';
 import 'package:flutter/foundation.dart';
 
+import 'android_installer.dart';
 import 'blocker_codes.dart';
 import 'criteria.dart';
 import 'resume_notifier.dart';
@@ -101,6 +102,7 @@ class UpdateController extends ChangeNotifier {
   })  : _criteria = [...criteria],
         steps = steps ?? UpdateSteps(),
         _storage = storage,
+        _android = const AndroidInstaller(),
         _exitProcess = (() => exit(0)) {
     _checkIds();
   }
@@ -119,9 +121,11 @@ class UpdateController extends ChangeNotifier {
     UpdateSteps? steps,
     this.device = const UpdateDeviceInfo(),
     required void Function() exitProcess,
+    AndroidInstaller android = const AndroidInstaller(),
   })  : _criteria = [...criteria],
         steps = steps ?? UpdateSteps(),
         _storage = storage,
+        _android = android,
         _exitProcess = exitProcess {
     _checkIds();
     _version = version;
@@ -134,6 +138,7 @@ class UpdateController extends ChangeNotifier {
   final UpdateSteps steps;
   final UpdateDeviceInfo device;
   UpdateStorage? _storage;
+  final AndroidInstaller _android;
   final void Function() _exitProcess;
 
   /// "Lembrar mais tarde": quanto tempo o modal fica fechado.
@@ -175,6 +180,7 @@ class UpdateController extends ChangeNotifier {
   ManualCheck? _lastManualResult;
   DateTime? _lastManualAt;
   WhatsNew? _whatsNew;
+  bool _awaitingPermission = false;
 
   // --------------------------------------------------------------- critérios
 
@@ -252,6 +258,20 @@ class UpdateController extends ChangeNotifier {
   ManualCheck get manualCheck => _manualCheck;
   WhatsNew? get whatsNew => _whatsNew;
 
+  /// A instalação depende de o usuário confirmar numa tela do sistema
+  /// (Android): o app não fecha sozinho, não há contagem regressiva e o
+  /// usuário abre o app de novo depois de instalar.
+  bool get installRequiresUserConfirmation =>
+      _updater?.installRequiresUserConfirmation ?? false;
+
+  /// Por que a última tentativa de instalar não terminou (Android):
+  /// [LaunchResult.canceled] ou [LaunchResult.permissionRequired]. `null`
+  /// fora disso.
+  LaunchResult? get installAttempt {
+    final s = state;
+    return s is UpdateReady ? s.lastAttempt : null;
+  }
+
   /// Há versão nova (rodapé).
   bool get hasUpdate => candidate != null && state is! UpdateUpToDate;
 
@@ -287,21 +307,27 @@ class UpdateController extends ChangeNotifier {
         return;
       }
 
+      final android = Platform.isAndroid;
+      final disk = device.checkDiskSpace;
       final scheduler = _attach(DesktopUpdater(
         config: config,
         device: DeviceProbe(
           batteryPercent: device.batteryPercent,
           charging: device.charging,
           metered: device.metered,
-          freeDiskBytes:
-              device.checkDiskSpace ? windowsFreeDiskBytes : (_) => null,
+          freeDiskBytes: disk && !android ? windowsFreeDiskBytes : (_) => null,
+          freeDiskBytesAsync: disk && android ? _android.freeDiskBytes : null,
         ),
         appBlockers: _appBlockers,
+        launcher: android
+            ? AndroidInstallerLauncher(_android)
+            : const InstallerLauncher(),
         exitApp: _exit,
       ));
 
       final resume = _resume = ResumeNotifier()..start();
       _subs.add(resume.onResume.listen((reason) {
+        unawaited(recheckInstallPermission());
         if (reason == ResumeReason.wakeFromSleep) _hints?.reconnect();
         scheduler.trigger(reason == ResumeReason.wakeFromSleep
             ? CheckTrigger.wakeFromSleep
@@ -499,6 +525,37 @@ class UpdateController extends ChangeNotifier {
       _installing = false;
       _sync();
     }
+  }
+
+  /// "Permitir" (Android): abre a tela do sistema "Instalar apps
+  /// desconhecidos". Quando o usuário volta ao app com a permissão dada,
+  /// [recheckInstallPermission] continua a instalação.
+  Future<void> allowInstall() async {
+    try {
+      _awaitingPermission = await _android.openInstallSettings();
+    } catch (e) {
+      log('desktop_updater_flutter: não abriu a tela de permissão: $e');
+    }
+    if (!_awaitingPermission) {
+      _lastError = 'não foi possível abrir a tela de permissão';
+      _sync();
+    }
+  }
+
+  /// Voltou da tela de permissão ([allowInstall]): com a permissão dada,
+  /// instala. Chamado ao voltar ao primeiro plano; não faz nada se não
+  /// estava esperando a permissão.
+  Future<void> recheckInstallPermission() async {
+    if (!_awaitingPermission) return;
+    bool granted;
+    try {
+      granted = await _android.canInstall();
+    } catch (e) {
+      granted = false;
+    }
+    if (!granted) return;
+    _awaitingPermission = false;
+    await install();
   }
 
   /// "Entendi" no modal "Novidades".

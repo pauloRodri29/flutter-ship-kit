@@ -39,6 +39,14 @@ class FakeController implements UpdateController {
   ManualCheck manualCheck = ManualCheck.idle;
   @override
   WhatsNew? whatsNew;
+  @override
+  bool installRequiresUserConfirmation = false;
+  @override
+  LaunchResult? get installAttempt {
+    final s = state;
+    return s is UpdateReady ? s.lastAttempt : null;
+  }
+
   final fixing = <String>{};
 
   final calls = <String>[];
@@ -53,6 +61,10 @@ class FakeController implements UpdateController {
   Future<void> download() async => calls.add('download');
   @override
   Future<void> install() async => calls.add('install');
+  @override
+  Future<void> allowInstall() async => calls.add('allowInstall');
+  @override
+  Future<void> recheckInstallPermission() async => calls.add('recheck');
   @override
   Future<void> retry() async => calls.add('retry');
   @override

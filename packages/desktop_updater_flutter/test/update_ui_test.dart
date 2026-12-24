@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:desktop_updater_flutter/desktop_updater_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// "GitHub" falso: devolve o manifesto assinado em memória.
@@ -109,7 +109,9 @@ void main() {
           {String version = '1.0.0',
           int build = 8,
           List<UpdateCriterion> criteria = const [],
-          UpdateSteps? steps}) =>
+          UpdateSteps? steps,
+          InstallerLauncher? using,
+          AndroidInstaller android = const AndroidInstaller()}) =>
       UpdateController.test(
         (appBlockers, exitApp) => DesktopUpdater(
           config: UpdaterConfig(
@@ -129,7 +131,7 @@ void main() {
           appBlockers: appBlockers,
           fetcher: fetcher,
           downloader: _FakeDownloader(installer),
-          launcher: launcher,
+          launcher: using ?? launcher,
           exitApp: exitApp,
         ),
         storage: storage,
@@ -138,6 +140,7 @@ void main() {
         criteria: criteria,
         steps: steps,
         exitProcess: () => exits++,
+        android: android,
       );
 
   Future<void> pumpApp(WidgetTester tester, UpdateController c) async {
@@ -751,6 +754,97 @@ void main() {
       expect(find.text('Versão 1.0.0+8'), findsOneWidget);
       expect(find.text('Verificar atualização'), findsNothing);
       await finish(tester, c);
+    });
+  });
+
+  group('Android', () {
+    const channel = MethodChannel('test/desktop_updater_flutter/android');
+    const android = AndroidInstaller(channel);
+    late bool canInstall;
+    late List<String> answers;
+    late List<String> calls;
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      canInstall = false;
+      answers = [];
+      calls = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'canInstall' => canInstall,
+          'openInstallSettings' => true,
+          // o Kotlin responde permissionRequired sem a permissão
+          'install' => canInstall ? answers.removeAt(0) : 'permissionRequired',
+          _ => null,
+        };
+      });
+    });
+
+    tearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 300 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    test(
+        'crítica: sem contagem; Permitir, volta com permissão e instala; '
+        'cancelar mantém o app aberto e não roda beforeExit', () async {
+      await publish('critical');
+      var closed = 0;
+      final c = controller(
+        using: const AndroidInstallerLauncher(android),
+        android: android,
+        steps: UpdateSteps(
+            beforeExit: [UpdateStep('Fechar banco', () async => closed++)]),
+      );
+      await c.checkNow();
+      await until(() => c.state is UpdateReady);
+      expect(c.installRequiresUserConfirmation, isTrue);
+      expect(c.policy!.autoInstallCountdown, isNull);
+      expect(c.countdown, isNull);
+      expect(c.canPostpone, isFalse);
+
+      // 1ª tentativa: sem permissão
+      await c.install();
+      expect(c.installAttempt, LaunchResult.permissionRequired);
+      var view = UpdateModalView.from(c, texts);
+      expect(view.primary!.label, texts.allowInstall);
+      expect(view.status.text, texts.installPermissionNeeded);
+      expect(view.restartNotice, texts.reopenNotice);
+
+      // Permitir: abre a tela do sistema; voltou sem dar a permissão
+      view.primary!.onTap!();
+      await until(() => calls.contains('openInstallSettings'));
+      await c.recheckInstallPermission();
+      expect(calls.where((m) => m == 'install'), hasLength(1));
+
+      // voltou com a permissão: instala sozinho; o usuário cancela
+      canInstall = true;
+      answers.add('canceled');
+      await c.recheckInstallPermission();
+      expect(calls.where((m) => m == 'install'), hasLength(2));
+      expect(c.installAttempt, LaunchResult.canceled);
+      view = UpdateModalView.from(c, texts);
+      expect(view.primary!.label, texts.updateNow);
+      expect(view.status.text, texts.installCanceled);
+
+      // já não espera a permissão: voltar ao app não instala de novo
+      await c.recheckInstallPermission();
+      expect(calls.where((m) => m == 'install'), hasLength(2));
+
+      // tenta de novo e instala
+      answers.add('installed');
+      await c.install();
+      expect(c.state, isA<UpdateInstalling>());
+      expect(exits, 0, reason: 'o Android encerra o app, não o kit');
+      expect(closed, 0, reason: 'beforeExit não roda no Android');
+      c.dispose();
     });
   });
 }

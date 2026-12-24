@@ -52,8 +52,8 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 
 | Sintoma | Causa provável | Como conferir / resolver |
 |---|---|---|
-| Rodapé mostra só a versão, sem "Verificar atualização" | atualização desligada: `flutter run`, build sem `-DistRepo`, sem chave pública no asset, ou não é Windows | log `desktop_updater_flutter: desligado (motivo)` |
-| "Não foi possível verificar" | sem internet, firewall, ou repositório de distribuição sem release | abrir `https://github.com/DONO/DIST/releases/latest/download/version.json` no navegador da máquina |
+| Rodapé mostra só a versão, sem "Verificar atualização" | atualização desligada: `flutter run`, build sem `-DistRepo`, sem chave pública no asset, ou não é Windows nem Android | log `desktop_updater_flutter: desligado (motivo)` |
+| "Não foi possível verificar" | sem internet, firewall, ou repositório de distribuição sem release | abrir `https://github.com/DONO/DIST/releases/latest/download/version.json` (no Android, `version-android.json`) no navegador do aparelho |
 | Nunca acha a versão nova | release com versão/build não maior; outro `app_id`/canal; chave do app não é par do secret | conferir `version.json` publicado; `ship doctor` |
 | "não passou na verificação de segurança" | assinatura não confere com as chaves embutidas (app construído com outro `public_keys.json`) | instalar manualmente um build com a chave atual |
 | Botão "Atualizar agora" desabilitado | critério de aceite recusado (✗), `acknowledge` ou aviso `check` sem "Estou ciente", bateria, rede limitada | o modal lista o motivo em "Antes de atualizar" ([12](12-criterios-de-aceite.md)) |
@@ -68,6 +68,8 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | Abre duas janelas do app | `main.cpp` sem o mutex | `ship doctor` / `ship add release` |
 | Mudei `updater.ui` e a aparência não mudou | o `update_ui.dart` é do projeto: o ship não sobrescreve | o modelo novo está em `update_ui_<modo>_example.dart`: copie o que quiser, troque a 1ª linha para `// ship:ui=<modo>` e apague o exemplo ([13](13-interface-personalizada.md)) |
 | `Undefined name 'buildUpdateModal'` (ou `appUpdateComponents`, `appUpdateStyle`) no `app_update.dart` | o `app_update.dart` já está no modo novo e o `update_ui.dart` ainda no antigo | passe para o `update_ui.dart` o que o aviso do `add updater` listou (estão no exemplo) |
+| Android: problemas da instalação (permissão, cancelamento, "app não instalado", assinatura, aviso do Play Protect) ou versão nova que só aparece ao tocar em "Verificar atualização" | ver a tabela do guia | [18 §9](18-android.md#9-problemas) |
+| Android: chave de release perdida, senha esquecida ou chave vazada | troca da chave, com reinstalação em cada aparelho | [18 §10](18-android.md#10-chave-perdida-ou-vazada) |
 | Erro de compilação num `switch` do `update_ui.dart` depois de atualizar o kit | o kit ganhou um status ou ação novos, e os `switch` do modelo `custom` não têm caso genérico de propósito | trate o caso novo (veja o `CHANGELOG.md`) |
 
 ## Na sua máquina
@@ -77,6 +79,16 @@ No GitHub: Actions → execução → job vermelho → passo vermelho → leia a
 | `ship: command not found` | adicionar `%LOCALAPPDATA%\Pub\Cache\bin` ao PATH, ou `dart pub global run ship:ship` |
 | `keygen`: `... NÃO está no .gitignore` | `ship add release` (adiciona `/chave-assinatura*.txt`) ou `--backup` fora do projeto |
 | `keygen`: `já tem N chave(s)` | escolha `--add` (rotação) ou `--replace` ([02](02-seguranca.md#trocar-a-chave)) |
+| `android-keygen`: `o projeto não tem a pasta android` | `flutter create --platforms=android .` na pasta do projeto |
+| `android-keygen`: `android/key.properties já existe` | o projeto já tem chave, e é ela que os aparelhos instalados aceitam: não troque. Trocar obriga todos a reinstalar ([18 §7](18-android.md#7-primeira-versão-com-a-chave-de-release)). Para trocar mesmo assim (chave perdida ou vazada), siga o [18 §10](18-android.md#10-chave-perdida-ou-vazada) |
+| `android-keygen`: `android/key.properties NÃO está no .gitignore` | acrescente `key.properties` ao `android/.gitignore` (o do Flutter já traz) e rode de novo |
+| `android-keygen`: `não consigo conferir o .gitignore` / `git não encontrado` | o projeto precisa estar num repositório git, com o git no PATH |
+| `android-keygen`: `... está dentro do projeto` / `fica dentro do repositório git` | a chave fica fora de qualquer repositório: `--keystore` com uma pasta fora (o padrão, `chaves-android` na pasta do usuário, já é) |
+| `android-keygen`: `... já existe: nunca sobrescrevo uma chave` | já há um `.jks` com esse nome. Se for a chave do projeto, guarde-a e não crie outra. Para outra chave, use outro `--keystore` |
+| `android-keygen`: `A senha precisa de 8 caracteres ou mais` / só ASCII sem espaço | o Gradle lê o `key.properties` em ISO-8859-1: use letras sem acento, números e símbolos, sem espaço |
+| `android-keygen`: `sem terminal para digitar a senha` | rode num terminal de verdade, ou defina `ANDROID_KEYSTORE_PASSWORD` só nessa sessão |
+| `android-keygen`: `keytool não encontrado` | o `keytool` vem com o Java e com o Android Studio: defina `JAVA_HOME` ou use `--keytool <caminho>` |
+| `android-keygen`: `o keytool falhou` | a mensagem do `keytool` vem junto. Nada foi gravado no projeto: corrija e rode de novo |
 | `prepare`: `o build (N) precisa ser maior` | o build já está à frente: use `--build` com um número maior |
 | `~ substituído ... (havia edição sua)` / perdi uma mudança num gerado | os gerados são sempre substituídos (sem `.bak`): `git diff` mostra o que mudou; leve para o `ship.yaml` ou os arquivos seus ([08](08-referencia-arquivos.md#como-o-ship-trata-o-que-gera)). Antes do próximo `add`, o `doctor` avisa quais gerados têm edição |
 | PowerShell: erro estranho em `#` ou `param` no `.ps1` | arquivo salvo com BOM duplicado/sem BOM por um editor: `ship doctor` detecta; `ship add release` regrava |

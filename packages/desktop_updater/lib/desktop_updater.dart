@@ -1,4 +1,4 @@
-/// Atualização interna para apps desktop Windows.
+/// Atualização interna para apps Windows (`.exe`) e Android (`.apk`).
 ///
 /// Peças:
 /// - [UpdaterConfig]: o que muda por app (app_id, URLs, chaves públicas).

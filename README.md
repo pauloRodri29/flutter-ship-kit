@@ -37,7 +37,7 @@ Pré-requisitos e detalhes: [docs/01-instalacao.md](docs/01-instalacao.md).
 
 ```powershell
 # 1. Instalar o CLI (uma vez por máquina)
-dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.5.0
+dart pub global activate --source git https://github.com/pauloRodri29/flutter-ship-kit.git --git-path packages/ship --git-ref v0.6.0
 
 # 2. Na raiz do projeto Flutter (com a pasta windows/)
 ship init                 # cria o ship.yaml (pergunta o que não detectar)
@@ -84,10 +84,13 @@ o que ler em cada situação e traz o glossário.
 | 15 | [Como funciona por dentro](docs/15-como-funciona.md) | Cada etapa da tag ao app reaberto: pipeline, manifesto, validação, estados, download, instalador, arquivos na máquina, rede, tempos e limites |
 | 16 | [Riscos e modelo de ameaças](docs/16-riscos.md) | O que o kit protege e o que não protege, raízes de confiança, riscos de operação e checklist antes de produção |
 | 17 | [Build mobile](docs/17-build-mobile.md) | `ship build`: APK/AAB/IPA local com versão, histórico e arquivo versionado em `release-project/`, sem publicar |
+| 18 | [Atualização no Android](docs/18-android.md) | O `.apk` na mesma release do Windows e a atualização pelo app (o usuário confirma): chave de release (`ship android-keygen`), Gradle, secrets, pipeline, ensaio |
 
 ## Limites atuais
 
-- **Windows** (x64; ARM por emulação). Android, macOS e Linux: release manual
+- **Windows** (x64; ARM por emulação) e **Android** (`.apk`, desde a 0.6.0;
+  a instalação pede a confirmação do usuário: [docs/18](docs/18-android.md)).
+  iOS, macOS e Linux: release manual
   (ver [docs/06](docs/06-fazer-release.md#outras-plataformas)).
 - **GitHub** para código, pipeline e distribuição.
 - Instalação **por usuário** (sem admin), em `%LOCALAPPDATA%\Programs\<App>`.
