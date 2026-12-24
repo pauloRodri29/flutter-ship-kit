@@ -336,7 +336,9 @@ do kit. O app Android lê o `version-android.json`.
 
 Por padrão, toda tag sai para Windows e Android, com a mesma versão. Para
 publicar só numa (raro: uma correção que só existe numa delas), use
-`platforms` nas notas:
+`platforms` nas notas. Com o Android ligado, o `prepare` já cria as notas com
+`"platforms": ["windows", "android"]`: basta apagar a que não sai. Sem o
+campo (notas antigas ou feitas à mão), a versão sai para todas.
 
 ```json
 {

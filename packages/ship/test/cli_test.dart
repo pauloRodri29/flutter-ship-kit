@@ -704,6 +704,9 @@ void main() {
     expect(prep.exitCode, 0, reason: '${prep.stdout}${prep.stderr}');
     expect(read('pubspec.yaml'), contains('version: 1.0.1+2'));
     expect(exists('release-notes/1.0.1.json'), isTrue);
+    // Só Windows: as notas não trazem "platforms".
+    expect(read('release-notes/1.0.1.json'), isNot(contains('platforms')));
+    expect(prep.stdout, isNot(contains('platforms:')));
     expect(prep.stdout, contains('git tag v1.0.1'));
 
     expect((await ship(['prepare', '1.0.0'])).exitCode, 1); // versão menor
@@ -1107,6 +1110,17 @@ android {
     expect(doctor.stdout, contains('dois Gradle em android/app'));
     expect(doctor.stdout, contains('versionCode fixo (7)'));
     expect(doctor.stdout, contains('libera HTTP (usesCleartextTraffic)'));
+
+    // prepare com o Android ligado: notas já com as duas plataformas
+    final pubspecBefore = read('pubspec.yaml');
+    final prep = await ship(['prepare', '1.0.9']);
+    expect(prep.exitCode, 0, reason: '${prep.stdout}${prep.stderr}');
+    final prepared = jsonDecode(read('release-notes/1.0.9.json')) as Map;
+    expect(prepared['platforms'], ['windows', 'android']);
+    expect(prepared.keys.take(2), ['urgency', 'platforms']);
+    expect(prep.stdout, contains('platforms: sai para windows e android'));
+    File(p.join(dir.path, 'release-notes', '1.0.9.json')).deleteSync();
+    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync(pubspecBefore);
 
     // volta ao projeto só Windows
     File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(yaml);

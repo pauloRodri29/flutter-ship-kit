@@ -74,6 +74,38 @@ void main() {
     });
   });
 
+  group('notesFromModel (prepare)', () {
+    const model = '{\n  "urgency": "normal",\n  "auto_open": false,\n'
+        '  "notes": [\n    "x"\n  ],\n  "warnings": []\n}\n';
+
+    test('duas plataformas: "platforms" preenchido logo depois do urgency', () {
+      final out = notesFromModel(model, releasePlatforms);
+      final m = jsonDecode(out) as Map<String, dynamic>;
+      expect(m.keys.toList(),
+          ['urgency', 'platforms', 'auto_open', 'notes', 'warnings']);
+      expect(m['platforms'], ['windows', 'android']);
+      // Notas válidas para a mesma versão, e sai para as duas.
+      expect(validateNotes(m, Version.parse('1.0.0')), isEmpty);
+      expect(notesPlatforms(m), releasePlatforms);
+    });
+
+    test('uma plataforma, campo já no modelo ou JSON inválido: sem mudança',
+        () {
+      expect(notesFromModel(model, const ['windows']), model);
+      const own = '{"urgency": "normal", "platforms": ["windows"], '
+          '"notes": ["x"]}';
+      expect(notesFromModel(own, releasePlatforms), own);
+      expect(notesFromModel('{ quebrado', releasePlatforms), '{ quebrado');
+    });
+
+    test('mantém o fim de linha do modelo (CRLF)', () {
+      final out =
+          notesFromModel(model.replaceAll('\n', '\r\n'), releasePlatforms);
+      expect(out, contains('\r\n'));
+      expect(out.replaceAll('\r\n', ''), isNot(contains('\n')));
+    });
+  });
+
   group('buildManifest', () {
     test('monta o schema esperado pelo app', () {
       final m = buildManifest(

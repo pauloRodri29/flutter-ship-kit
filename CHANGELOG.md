@@ -12,6 +12,11 @@ Formato: versão, data, o que mudou e **se exige ação nos projetos**.
   Android (sem contagem, "Permitir", "Instalação cancelada"). No pacote:
   `UpdatePreviewPage`, `UpdatePreviewController` e
   `UpdatePreviewScenario` ([13 §7](docs/13-interface-personalizada.md#7-ver-na-tela-pré-visualização)).
+- **`prepare` com o Android ligado:** as notas novas já vêm com
+  `"platforms": ["windows", "android"]`, logo depois do `urgency`. Para uma
+  versão só de uma plataforma, basta apagar a outra da lista. Sem o Android,
+  as notas continuam sem o campo. Notas sem o campo continuam saindo para
+  todas.
 - **`app_update.dart`:** a montagem do `UpdateOverlay` passou para o
   `appUpdateOverlay(context, controller, child)`; o `appUpdateBuilder`
   continua igual para o app.

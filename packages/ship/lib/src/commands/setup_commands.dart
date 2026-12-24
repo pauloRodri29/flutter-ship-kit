@@ -10,6 +10,7 @@ import '../kit_pin.dart';
 import '../mobile_build.dart';
 import '../patches.dart';
 import '../project.dart';
+import '../release.dart';
 import '../templates/project.dart';
 import '../templates/render.dart';
 import '../templates/update_ui.dart';
@@ -671,15 +672,25 @@ class PrepareCommand extends ShipCommand with _Writes {
     out('Versão: ${project.version ?? '-'}+$currentBuild → $version+$build');
     applyPatch('pubspec.yaml', (s) => setVersion(s, version.toString(), build));
 
+    // Com o Android ligado, as notas já vêm com "platforms" preenchido com
+    // as duas: numa versão só para uma, apague a outra.
+    final platforms = [windowsPlatform, if (c.androidEnabled) androidPlatform];
     final model = File(path('${c.notesDir}/_modelo.json'));
-    writer().createOnly('${c.notesDir}/$version.json',
-        model.existsSync() ? model.readAsStringSync() : releaseNotesModel);
+    writer().createOnly(
+        '${c.notesDir}/$version.json',
+        notesFromModel(
+            model.existsSync() ? model.readAsStringSync() : releaseNotesModel,
+            platforms));
+    final platformsHint = platforms.length > 1
+        ? '     platforms: sai para ${platforms.join(' e ')}; numa versão só '
+            'para uma, apague a outra\n'
+        : '';
 
     out('''
 
 Agora:
   1. Escreva as notas em ${c.notesDir}/$version.json (urgency, auto_open, notes)
-  2. dart run ship:ship check-notes $version
+$platformsHint  2. dart run ship:ship check-notes $version
   3. git add -A && git commit -m "release $version" && git push
   4. git tag v$version && git push origin v$version   (dispara o pipeline)
 O ship não cria a tag: ela publica para todos os usuários.''');

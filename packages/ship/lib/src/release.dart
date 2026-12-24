@@ -67,6 +67,37 @@ List<String> notesPlatforms(Map<String, dynamic> notes) {
   return list is List ? list.whereType<String>().toList() : releasePlatforms;
 }
 
+/// Notas novas (o `prepare`) a partir do [model]: com mais de uma plataforma
+/// ligada, já vêm com `"platforms": [...]` preenchido com todas, logo depois
+/// do `urgency`, para a pessoa só apagar a que fica fora desta versão. Sem
+/// mudança se o modelo já tem o campo, se há uma plataforma só ou se o
+/// modelo não é um objeto JSON (o `check-notes` aponta o erro).
+String notesFromModel(String model, List<String> platforms) {
+  if (platforms.length < 2) return model;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(model);
+  } on FormatException {
+    return model;
+  }
+  if (decoded is! Map<String, dynamic> || decoded.containsKey('platforms')) {
+    return model;
+  }
+  final out = <String, dynamic>{};
+  var placed = false;
+  for (final e in decoded.entries) {
+    out[e.key] = e.value;
+    if (e.key == 'urgency') {
+      out['platforms'] = platforms;
+      placed = true;
+    }
+  }
+  final notes = placed ? out : {'platforms': platforms, ...out};
+  final eol = model.contains('\r\n') ? '\r\n' : '\n';
+  final text = '${const JsonEncoder.withIndent('  ').convert(notes)}\n';
+  return eol == '\n' ? text : text.replaceAll('\n', eol);
+}
+
 class ReleaseException implements Exception {
   final String message;
   const ReleaseException(this.message);
