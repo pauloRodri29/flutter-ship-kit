@@ -42,6 +42,9 @@ Atualização interna no Android. Plano e decisões:
   e, no modelo `custom`, `buildUpdateAccess`. Os nomes antigos continuam
   funcionando como apelidos. Texto novo opcional: `UpdateTexts.openUpdate`
   ("Ver"), o botão do `.banner()`.
+- **Correção:** o botão "Atualização disponível" do `UpdateAccess()` ocupava
+  toda a altura disponível. Como `bottomNavigationBar` do `Scaffold`, cobria
+  a tela inteira quando havia versão nova; agora tem só a altura do botão.
 - **Um manifesto por plataforma:** o Windows continua no `version.json` e o
   Android lê o `version-android.json`. Cada um tem o histórico de notas só
   da sua plataforma.

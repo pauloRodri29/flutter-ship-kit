@@ -32,6 +32,25 @@ void main() {
             : UpdateDownloading(
                 fakeCandidate(), DownloadProgress(percent, 100));
 
+  testWidgets(
+      'UpdateAccess() no bottomNavigationBar: só a altura do botão, não '
+      'cobre a tela', (tester) async {
+    for (final c in [available(), available(percent: 30), FakeController()]) {
+      await tester.pumpWidget(MaterialApp(
+        home: UpdateOverlay(
+          controller: c,
+          texts: t,
+          child: const Scaffold(
+            body: Text('corpo'),
+            bottomNavigationBar: UpdateAccess(),
+          ),
+        ),
+      ));
+      expect(tester.getSize(find.byType(UpdateAccess)).height,
+          lessThanOrEqualTo(56));
+    }
+  });
+
   group('UpdateAccess.icon()', () {
     testWidgets('desligada: nada', (tester) async {
       await pump(

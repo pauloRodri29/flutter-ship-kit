@@ -214,8 +214,11 @@ class _UpdateButton extends StatelessWidget {
     // Área de toque de 48 px (tablet), com o botão centralizado.
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
+      // heightFactor: sem ele o Center ocupa toda a altura que recebe (no
+      // bottomNavigationBar do Scaffold, a tela inteira).
       child: Center(
         widthFactor: 1,
+        heightFactor: 1,
         child: UpdatePulse(
             active: view.pulsing, borderRadius: radius, child: button),
       ),
