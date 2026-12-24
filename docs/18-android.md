@@ -47,6 +47,17 @@ estão fora do kit.
 
 ## 3. Configurar (uma vez por projeto)
 
+| Passo | Quem faz | Quando |
+|---|---|---|
+| [3.1](#31-criar-a-chave-de-release) Criar a chave (`ship android-keygen`) | **o responsável pelas releases**, no próprio computador | uma vez |
+| [3.2](#32-gradle-chave-de-release-com-keyproperties-debug-sem-ele) Gradle: um formato só, chave de release com volta para debug | quem desenvolve | uma vez |
+| [3.3](#33-ligar-o-android-no-shipyaml) `android.enabled: true` no `ship.yaml` | quem desenvolve | uma vez |
+| [3.4](#34-regenerar-os-arquivos) `add release`, `add updater`, `doctor` | quem desenvolve | uma vez (e a cada versão do kit) |
+| [3.5](#35-github) Secrets e variável no GitHub | **o responsável pelas releases** | **antes da primeira tag** com o Android ligado |
+| [7](#7-primeira-versão-com-a-chave-de-release) Reinstalar o app em cada aparelho | quem cuida dos aparelhos | uma vez, na primeira versão com a chave de release |
+
+Depois disso, cada release sai como sempre (seção 4).
+
 ### 3.1 Criar a chave de release
 
 **A chave é criada e guardada por quem é responsável pelas releases, no
@@ -97,6 +108,55 @@ Depois, o `android/key.properties` do passo 3.2 e o base64 do passo 3.5.
 </details>
 
 ### 3.2 Gradle: chave de release com `key.properties`, debug sem ele
+
+**Antes: um formato só.** Se o projeto tem os dois arquivos em algum par
+abaixo, unifique primeiro (logo a seguir, "Dois Gradle no projeto").
+
+| Pasta | Par |
+|---|---|
+| `android/` | `settings.gradle` e `settings.gradle.kts` |
+| `android/` | `build.gradle` e `build.gradle.kts` |
+| `android/app/` | `build.gradle` e `build.gradle.kts` (o `doctor` recusa) |
+
+<details>
+<summary>Dois Gradle no projeto: como unificar</summary>
+
+Projetos que passaram por versões diferentes do Flutter às vezes ficam com
+o arquivo antigo (Groovy, `.gradle`) ao lado do novo (Kotlin, `.kts`). Uma
+mudança feita no arquivo que o Gradle não lê não vale, sem erro nenhum.
+
+1. Faça commit de tudo antes: o git é a cópia de segurança.
+2. Para cada par, mantenha o `.kts` (o formato do Flutter atual). Compare
+   os dois e leve para o `.kts` o que só existe no `.gradle`. Confira
+   principalmente:
+   - `applicationId` e `namespace`;
+   - `minSdk`, `targetSdk`, `compileSdk`;
+   - plugins (ex.: `com.google.gms.google-services`, do Firebase) e
+     dependências;
+   - `signingConfigs`, `buildTypes`, flavors e `resValue`.
+3. Diferenças de escrita mais comuns:
+
+   | Groovy (`.gradle`) | Kotlin (`.kts`) |
+   |---|---|
+   | `minSdkVersion 21` | `minSdk = 21` |
+   | `applicationId 'com.exemplo.app'` | `applicationId = "com.exemplo.app"` |
+   | `implementation 'grupo:nome:1.0'` | `implementation("grupo:nome:1.0")` |
+   | `apply plugin: 'com.google.gms.google-services'` | `plugins { id("com.google.gms.google-services") }` |
+   | `signingConfigs.release` | `signingConfigs.getByName("release")` |
+
+4. Apague o `.gradle` de cada par.
+5. Confira:
+   - `flutter clean` e `flutter build apk --debug` terminam sem erro;
+   - o `applicationId` continua **o mesmo**. Se mudar, o Android trata
+     como outro app: não atualiza o instalado e fica com os dois;
+   - instalado por cima do debug anterior, o app abre com os dados de
+     antes;
+   - `dart run ship:ship doctor` não acusa "dois Gradle".
+
+Prefere manter o Groovy? Também funciona: apague o `.kts` de cada par e use
+o trecho em Groovy abaixo. O importante é sobrar um formato só.
+
+</details>
 
 `android/key.properties`, ignorado pelo git (o `.gitignore` do Flutter já
 ignora). O `android-keygen` grava este arquivo; à mão:
@@ -150,6 +210,48 @@ android {
 }
 ```
 
+<details>
+<summary>O mesmo em Groovy (<code>android/app/build.gradle</code>)</summary>
+
+```groovy
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+android {
+    // ...
+    defaultConfig {
+        // ...
+        versionCode flutter.versionCode
+        versionName flutter.versionName
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Com key.properties: chave de release. Sem ele (pipeline):
+            // debug, e o kit reassina o .apk num job separado.
+            signingConfig keystorePropertiesFile.exists() ?
+                signingConfigs.release : signingConfigs.debug
+        }
+    }
+}
+```
+
+</details>
+
 Por que a volta para debug: no pipeline, o job que compila o projeto **não
 recebe segredos**. Ele gera o `.apk` com a chave de debug do runner. Um job
 separado, que não roda código do projeto, troca essa assinatura pela de
@@ -192,6 +294,11 @@ Com `android.enabled`, o `doctor` confere:
 - nenhum `key.properties`, `.jks` ou `.keystore` no git.
 
 ### 3.5 GitHub
+
+**Cadastre antes da primeira tag com `android.enabled: true`.** Sem eles, o
+job `sign_android` para com `secret ANDROID_... não configurado` e nada é
+publicado, nem o Windows. Cadastre os secrets e rode o pipeline de novo
+(**Re-run jobs** na página da execução).
 
 Em **Settings > Secrets and variables > Actions**. Se o projeto usa um
 environment (`release`), os secrets podem ficar nele:
@@ -333,7 +440,8 @@ kit.
 | "App não instalado" / "o pacote entra em conflito" | Assinatura diferente da instalada (debug × release): seção 7 |
 | O Android recusa por versão | `versionCode` igual ou menor que o instalado: suba o `+N` (`ship prepare` já faz) e use `flutter.versionCode` |
 | O modal fica em "Permitir" | O usuário não ligou "Permitir desta fonte". Toque em **Permitir** de novo |
-| `sign_android`: "o apk ficou com a chave de debug" | Os secrets do Android estão vazios ou errados |
+| `sign_android`: `secret ANDROID_... não configurado` | O secret não existe ou tem outro nome (3.5). Cadastre e rode o pipeline de novo; nada foi publicado |
+| `sign_android`: "o apk ficou com a chave de debug" | Os secrets do Android estão errados (ex.: o base64 de outro arquivo) |
 | `sign_android`: "certificado diferente do esperado" | A keystore dos secrets não é a da `ANDROID_CERT_SHA256`. Não publique: confira qual chave está nos aparelhos |
 | `publish`: "a release anterior não tem version-android.json" | Versão com `"platforms": ["windows"]` antes de alguma versão com Android publicada pelo kit 0.6.0. Publique esta versão para as duas plataformas |
 | `build_android` falha no Gradle sem `key.properties` | O Gradle exige a chave. Use a volta para debug (3.2) |
