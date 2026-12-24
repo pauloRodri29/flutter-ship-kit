@@ -2,7 +2,11 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
-## Não lançada (próxima 0.7.0)
+## 0.7.0 — 2026-12-24
+
+Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)):
+a pré-visualização aberta pelo menu lateral (só debug), e o `prepare` e o
+`check-notes` com o Android ligado.
 
 - **Pré-visualização da interface:** o `app_update.dart` ganha o
   `appUpdatePreview()`, uma tela com o modal, o "Novidades" e o ponto de

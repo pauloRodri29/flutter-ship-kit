@@ -12,7 +12,7 @@ Todo arquivo que o ship escreve é de um destes três tipos:
 
 **Links para a doc.** Os comentários dos arquivos gerados e dos modelos
 apontam para a doc do kit no GitHub, **na tag do `kit.ref`** (ex.:
-`https://github.com/<dono>/flutter-ship-kit/blob/v0.6.0/docs/06-fazer-release.md`),
+`https://github.com/<dono>/flutter-ship-kit/blob/v0.7.0/docs/06-fazer-release.md`),
 e não para um caminho `docs/...` que não existe no projeto. Os gerados
 acompanham a tag a cada `add`; os seus ficam com a tag de quando foram
 criados.
