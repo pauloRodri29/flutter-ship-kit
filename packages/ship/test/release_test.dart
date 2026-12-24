@@ -74,6 +74,30 @@ void main() {
     });
   });
 
+  test(
+      'platformsLeftOutWarning: avisa só da plataforma habilitada que ficou de fora',
+      () {
+    final both = enabledPlatforms(android: true);
+    final onlyWindows = enabledPlatforms(android: false);
+    expect(onlyWindows, ['windows']);
+    expect(
+        platformsLeftOutWarning({
+          'platforms': ['windows']
+        }, both),
+        contains('não sai para android'));
+    expect(
+        platformsLeftOutWarning({
+          'platforms': ['windows']
+        }, onlyWindows),
+        isNull);
+    expect(platformsLeftOutWarning(<String, dynamic>{}, both), isNull);
+    expect(
+        platformsLeftOutWarning({
+          'platforms': ['windows', 'android']
+        }, both),
+        isNull);
+  });
+
   group('notesFromModel (prepare)', () {
     const model = '{\n  "urgency": "normal",\n  "auto_open": false,\n'
         '  "notes": [\n    "x"\n  ],\n  "warnings": []\n}\n';
@@ -89,9 +113,13 @@ void main() {
       expect(notesPlatforms(m), releasePlatforms);
     });
 
-    test('uma plataforma, campo já no modelo ou JSON inválido: sem mudança',
-        () {
-      expect(notesFromModel(model, const ['windows']), model);
+    test('só Windows: "platforms" com uma, para ver para onde sai', () {
+      final m = jsonDecode(notesFromModel(model, const ['windows'])) as Map;
+      expect(m['platforms'], ['windows']);
+      expect(validateNotes(m.cast(), Version.parse('1.0.0')), isEmpty);
+    });
+
+    test('campo já no modelo ou JSON inválido: sem mudança', () {
       const own = '{"urgency": "normal", "platforms": ["windows"], '
           '"notes": ["x"]}';
       expect(notesFromModel(own, releasePlatforms), own);

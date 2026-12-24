@@ -194,7 +194,7 @@ recusa a tag se o arquivo faltar ou estiver inválido; confira antes com
 | `min_supported_version` | não | `"X.Y.Z"` ou `null` | quem estiver abaixo trata a versão como crítica |
 | `notes` | sim | lista de textos | aparece no modal e no "Novidades" depois de atualizar |
 | `warnings` | não | `[{"level": "info" \| "action_required" \| "check", "text": "..."}]` | `check` exige "Estou ciente" antes de instalar |
-| `platforms` | não | `["windows"]`, `["android"]` (padrão: todas) | com o Android ligado, o `prepare` já preenche com as duas; apague a que não sai e ela continua com a anterior |
+| `platforms` | não | `["windows"]`, `["windows", "android"]` (sem o campo: todas) | o `prepare` já preenche com as plataformas habilitadas; com as duas, apague a que não sai e ela continua com a anterior |
 
 Mantenha os arquivos antigos no git: quem pula versões vê as notas delas no
 modal (até `release.notes_history` versões com tag, no ship.yaml).

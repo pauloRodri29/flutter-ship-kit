@@ -672,9 +672,9 @@ class PrepareCommand extends ShipCommand with _Writes {
     out('Versão: ${project.version ?? '-'}+$currentBuild → $version+$build');
     applyPatch('pubspec.yaml', (s) => setVersion(s, version.toString(), build));
 
-    // Com o Android ligado, as notas já vêm com "platforms" preenchido com
-    // as duas: numa versão só para uma, apague a outra.
-    final platforms = [windowsPlatform, if (c.androidEnabled) androidPlatform];
+    // As notas já vêm com "platforms" preenchido com as plataformas ligadas;
+    // com as duas, numa versão só para uma, apague a outra.
+    final platforms = enabledPlatforms(android: c.androidEnabled);
     final model = File(path('${c.notesDir}/_modelo.json'));
     writer().createOnly(
         '${c.notesDir}/$version.json',
@@ -684,7 +684,7 @@ class PrepareCommand extends ShipCommand with _Writes {
     final platformsHint = platforms.length > 1
         ? '     platforms: sai para ${platforms.join(' e ')}; numa versão só '
             'para uma, apague a outra\n'
-        : '';
+        : '     platforms: sai para ${platforms.single}\n';
 
     out('''
 
