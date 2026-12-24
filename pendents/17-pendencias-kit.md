@@ -12,10 +12,10 @@
 | 2 | [Arquivos gerados apontam para docs que não estão no projeto](#2-arquivos-gerados-apontam-para-docs-que-não-estão-no-projeto) | Média | Quem abre o projeto não encontra o guia citado | ✅ 0.5.0 |
 | 3 | [Versão com build no rodapé](#3-versão-com-build-no-rodapé) | Média | Rodapé e modal mostram a versão em formatos diferentes | ✅ 0.5.0 |
 | 4 | [Histórico de notas quando o usuário pula versões](#4-histórico-de-notas-quando-o-usuário-pula-versões) | Média | Quem pula versões só vê as notas da última | ✅ 0.5.0 (propostas 1, 2 e 3; a 4 fica aberta) |
-| 5 | [Pré-visualização da interface](#5-pré-visualização-da-interface) | Média | Não dá para ver o modal com hot reload sem um ensaio inteiro | Aberta (próximo lote, 0.6.0) |
+| 5 | [Pré-visualização da interface](#5-pré-visualização-da-interface) | Média | Não dá para ver o modal com hot reload sem um ensaio inteiro | Aberta (não entrou na 0.6.0; candidata à próxima) |
 | 6 | [Ensaio local trabalhoso](#6-ensaio-local-trabalhoso) | Média | São 7 passos manuais, com um ajuste à mão no manifesto | 🟡 0.5.0 em parte (`--base-url`, `--key-file`, `UPDATE_REHEARSAL_VERSION`); `ship rehearsal` aberto |
 | 7 | [Modos de interface: o que falta](#7-modos-de-interface-o-que-falta) | Baixa | Pontos de melhoria nos três modos | 🟡 0.5.0 em parte (ver o item) |
-| 8 | [Outros pontos conhecidos](#8-outros-pontos-conhecidos) | Baixa | Rede limitada, Android, teste instável | 🟡 teste instável resolvido na 0.4.0; o resto aberto |
+| 8 | [Outros pontos conhecidos](#8-outros-pontos-conhecidos) | Baixa | Rede limitada, Android, teste instável | 🟡 teste instável (0.4.0) e Android (0.6.0) resolvidos; o resto aberto |
 | 9 | [Modo `custom`: o que é do kit e o que deveria ser do projeto](#9-modo-custom-o-que-é-do-kit-e-o-que-deveria-ser-do-projeto) | Média | Ícones, tons e pulsar ainda vêm do kit no `custom` e podem mudar ao atualizar o kit | ✅ 0.5.0 (validado; ver respostas no item) |
 | 10 | [Atualização interna no Android (APK)](18-atualizacao-android.md) | Média | O app Android só recebe versão nova por `.apk` manual | ✅ 0.6.0 (validado no app de teste) |
 
@@ -211,10 +211,10 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | Ponto | Situação | Proposta |
 |---|---|---|
 | Rede limitada (4G) no Windows | Não é detectada: `metered` fica desconhecido e não bloqueia. Uma versão `normal` não espera o Wi-Fi | Detectar pela API do Windows (`NetworkCostType`) ou deixar o projeto informar pelo `UpdateDeviceInfo` |
-| Android | `ship build` recusa versões de entrega com a chave de debug e exige `--allow-debug-signing` | Coerente com a decisão atual. Revisar quando o AmorimPCP tiver chave de release ([docs-release/06-android.md](docs-release/06-android.md)) |
+| ~~Android: `ship build` com a chave de debug~~ | ✅ **Resolvido na 0.6.0:** com o `android/key.properties` (o `ship android-keygen` grava) e o Gradle com volta para debug, o `ship build` assina com a chave de release. O `--allow-debug-signing` fica só para quem ainda não tem chave ([18-android.md](../docs/18-android.md)) | — |
 | ~~Teste instável no `desktop_updater`~~ | ✅ **Resolvido na 0.4.0** (commit `e878fb0`): era a "reavaliação lenta não desfaz o download que terminou no meio" (o download chegava antes da reavaliação sob carga); no `ship`, o `update_ui_compile_test` agora repete quando outro `flutter` segura o cache | — |
 | Release pela metade no `amorimpcp-dist` | Se a publicação falha no meio, sobra uma release sem os 3 arquivos, e a limpeza é manual | O pipeline conferir antes e apagar a release incompleta, ou o `ship` ter um comando de limpeza |
-| Restaurar o backup do Hive | O kit faz o backup antes de instalar, mas restaurar é manual | Etapa opcional de "restaurar backup" no kit, ou instruções geradas |
+| Restaurar o backup do Hive | O backup é do projeto, não do kit: o AmorimPCP o faz numa etapa `beforeInstall` (`hive_backup.dart`), e o kit só roda as etapas. Restaurar é manual | No AmorimPCP: uma tela ou instrução de restauração. No kit, só se virar uma etapa genérica de backup e restauração |
 | `validateNotes` recusa campo desconhecido | Bom para pegar erro de digitação, mas exige versão nova do kit para cada campo novo das notas | Manter. Avisar no `CHANGELOG.md` quando surgir campo novo |
 
 ## 9. Modo `custom`: o que é do kit e o que deveria ser do projeto
@@ -287,3 +287,4 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | 2026-12-10 | Item 4 resolvido na 0.5.0 (não lançada): histórico de versões no manifesto, no modal e no "Novidades" |
 | 2026-12-11 | 0.5.0 lançada (tag `v0.5.0`) depois da validação no app de teste |
 | 2026-12-23 | 0.6.0 lançada (tag `v0.6.0`): item 10 (Android) resolvido, validado no app de teste |
+| 2026-12-24 | Status revistos depois da 0.6.0: item 5 segue aberto; no 8, o Android com a chave de debug está resolvido e o backup do Hive é do projeto |
