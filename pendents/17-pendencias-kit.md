@@ -195,7 +195,7 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | `custom` | Modal, "Novidades" e rodapé inteiros (`update_ui.dart`) | O que mostrar e quando (visões), barreira, pulsar, ícones | **Usado pelo AmorimPCP**, com os componentes do app |
 
 **Pendências:**
-- **Pré-visualização** ([item 5](#5-pré-visualização-da-interface)): vale para os três modos.
+- ~~**Pré-visualização**~~ ✅ **Resolvido na 0.7.0** ([item 5](#5-pré-visualização-da-interface)): o `appUpdatePreview()` vale para os três modos.
 - **Barreira escura fixa:** a barreira atrás do modal é sempre do kit, sem opção de desfoque no modo `custom`. Ícones, tons e pulsar: ver [item 9](#9-modo-custom-o-que-é-do-kit-e-o-que-deveria-ser-do-projeto).
 - **Ícones:** vêm do `UpdateStyle.icons`. No `custom`, um ícone próprio exige trocar o `Icon(s.icons...)` no desenho. Um token de ícone por estado ajudaria.
 - **Formato da versão** ([item 3](#3-versão-com-build-no-rodapé)): decidido pelo kit no modal e pelo projeto no rodapé.
@@ -292,3 +292,4 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | 2026-12-24 | Status revistos depois da 0.6.0: item 5 segue aberto; no 8, o Android com a chave de debug está resolvido e o backup do Hive é do projeto |
 | 2026-12-24 | Item 5 validado no app de teste (branch `release/0.7.0`), falta lançar a 0.7.0 |
 | 2026-12-24 | 0.7.0 lançada (tag `v0.7.0`): item 5 resolvido |
+| 2026-12-24 | Item 7: pré-visualização marcada como resolvida na 0.7.0 |
