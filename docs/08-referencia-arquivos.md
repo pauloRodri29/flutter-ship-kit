@@ -12,7 +12,7 @@ Todo arquivo que o ship escreve é de um destes três tipos:
 
 **Links para a doc.** Os comentários dos arquivos gerados e dos modelos
 apontam para a doc do kit no GitHub, **na tag do `kit.ref`** (ex.:
-`https://github.com/<dono>/flutter-ship-kit/blob/v0.6.0/docs/06-fazer-release.md`),
+`https://github.com/<dono>/flutter-ship-kit/blob/v0.7.0/docs/06-fazer-release.md`),
 e não para um caminho `docs/...` que não existe no projeto. Os gerados
 acompanham a tag a cada `add`; os seus ficam com a tag de quando foram
 criados.
@@ -79,7 +79,7 @@ Onde vai cada personalização:
 
 | Arquivo | Tipo | Para quê |
 |---|---|---|
-| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder` (liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`; os textos, o aparelho e o armazenamento vêm do `settings.dart`). **Não edite**: substituído a cada `add updater` |
+| `lib/app_update/app_update.dart` | gerado | `appUpdate`, `startAppUpdate()`, `appUpdateBuilder`, `appUpdateOverlay` e `appUpdatePreview()` (a pré-visualização, só para debug; o overlay liga o estilo e, conforme `updater.ui`, as peças ou os builders de `update_ui.dart`; os textos, o aparelho e o armazenamento vêm do `settings.dart`). **Não edite**: substituído a cada `add updater` |
 | `lib/app_update/settings.dart` | criado uma vez, **do projeto** | `appUpdateTexts(context)` (textos), `appUpdateDevice` (bateria, carregador, rede limitada) e `appUpdateStorage()` (onde guardar o estado) ([doc 05 §4](05-integrar-no-app.md#4-textos-aparelho-e-armazenamento-settingsdart)). O ship nunca sobrescreve; mantenha os três nomes e tipos |
 | `lib/app_update/update_ui.dart` | criado uma vez, **do projeto** | aparência da atualização: `appUpdateStyle(context)` e, conforme `updater.ui`, `appUpdateComponents` ou `buildUpdateModal`/`buildWhatsNew`/`buildUpdateAccess` ([doc 13](13-interface-personalizada.md)). A 1ª linha (`// ship:ui=<modo>`) diz o modo. O ship nunca sobrescreve |
 | `lib/app_update/update_ui_<modo>_example.dart` | gerado só ao trocar `updater.ui` | o modelo do modo novo, para copiar para o `update_ui.dart`. Apague depois (o `doctor` avisa enquanto existir) |

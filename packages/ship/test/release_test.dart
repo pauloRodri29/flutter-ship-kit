@@ -74,6 +74,66 @@ void main() {
     });
   });
 
+  test(
+      'platformsLeftOutWarning: avisa só da plataforma habilitada que ficou de fora',
+      () {
+    final both = enabledPlatforms(android: true);
+    final onlyWindows = enabledPlatforms(android: false);
+    expect(onlyWindows, ['windows']);
+    expect(
+        platformsLeftOutWarning({
+          'platforms': ['windows']
+        }, both),
+        contains('não sai para android'));
+    expect(
+        platformsLeftOutWarning({
+          'platforms': ['windows']
+        }, onlyWindows),
+        isNull);
+    expect(platformsLeftOutWarning(<String, dynamic>{}, both), isNull);
+    expect(
+        platformsLeftOutWarning({
+          'platforms': ['windows', 'android']
+        }, both),
+        isNull);
+  });
+
+  group('notesFromModel (prepare)', () {
+    const model = '{\n  "urgency": "normal",\n  "auto_open": false,\n'
+        '  "notes": [\n    "x"\n  ],\n  "warnings": []\n}\n';
+
+    test('duas plataformas: "platforms" preenchido logo depois do urgency', () {
+      final out = notesFromModel(model, releasePlatforms);
+      final m = jsonDecode(out) as Map<String, dynamic>;
+      expect(m.keys.toList(),
+          ['urgency', 'platforms', 'auto_open', 'notes', 'warnings']);
+      expect(m['platforms'], ['windows', 'android']);
+      // Notas válidas para a mesma versão, e sai para as duas.
+      expect(validateNotes(m, Version.parse('1.0.0')), isEmpty);
+      expect(notesPlatforms(m), releasePlatforms);
+    });
+
+    test('só Windows: "platforms" com uma, para ver para onde sai', () {
+      final m = jsonDecode(notesFromModel(model, const ['windows'])) as Map;
+      expect(m['platforms'], ['windows']);
+      expect(validateNotes(m.cast(), Version.parse('1.0.0')), isEmpty);
+    });
+
+    test('campo já no modelo ou JSON inválido: sem mudança', () {
+      const own = '{"urgency": "normal", "platforms": ["windows"], '
+          '"notes": ["x"]}';
+      expect(notesFromModel(own, releasePlatforms), own);
+      expect(notesFromModel('{ quebrado', releasePlatforms), '{ quebrado');
+    });
+
+    test('mantém o fim de linha do modelo (CRLF)', () {
+      final out =
+          notesFromModel(model.replaceAll('\n', '\r\n'), releasePlatforms);
+      expect(out, contains('\r\n'));
+      expect(out.replaceAll('\r\n', ''), isNot(contains('\n')));
+    });
+  });
+
   group('buildManifest', () {
     test('monta o schema esperado pelo app', () {
       final m = buildManifest(

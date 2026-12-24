@@ -102,10 +102,20 @@ funcionando (ex.: o servidor mudou).
 
 ## Plataformas (Windows e Android)
 
-Com o Android ligado ([18](18-android.md)), cada tag sai para as duas
-plataformas, com a mesma versão e as mesmas notas. Para uma versão só de uma
-delas (raro), acrescente `"platforms": ["windows"]` ou `["android"]` às
-notas: a outra plataforma não recebe esta versão e continua com a anterior.
+O `prepare` sempre cria as notas com `platforms` preenchido com as
+plataformas habilitadas no projeto: `["windows"]` ou, com o Android ligado
+([18](18-android.md)), `["windows", "android"]`. Assim você vê para onde a
+versão sai; o `check-notes` também mostra ("sai para: …").
+
+Com as duas, cada tag sai para as duas, com a mesma versão e as mesmas
+notas. Para uma versão só de uma delas (raro), apague a outra da lista: ela
+não recebe esta versão e continua com a anterior. Sem o campo (notas
+antigas ou feitas à mão), a versão sai para todas.
+
+Se a lista deixa de fora uma plataforma habilitada, o `check-notes` e o
+`ci-check` avisam (sem recusar): "esta versão não sai para android". O caso
+comum é preparar a versão antes de ligar o Android: as notas ficaram com
+`["windows"]`; acrescente `"android"` antes da tag.
 Detalhes: [18 §4.1](18-android.md#41-versão-só-para-uma-plataforma).
 
 ## Avisos (`warnings`)

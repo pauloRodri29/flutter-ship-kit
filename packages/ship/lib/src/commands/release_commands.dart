@@ -31,8 +31,12 @@ class CheckNotesCommand extends ShipCommand {
       fail('notas da versão $version inválidas:\n'
           '${errors.map((e) => '  - $e').join('\n')}');
     }
+    final left = platformsLeftOutWarning(
+        notes, enabledPlatforms(android: config.androidEnabled));
+    if (left != null) warn(left);
     out('Notas da versão $version OK (urgency: ${notes['urgency']}, '
-        'auto_open: ${notes['auto_open'] ?? false})');
+        'auto_open: ${notes['auto_open'] ?? false}, sai para: '
+        '${notesPlatforms(notes).where(enabledPlatforms(android: config.androidEnabled).contains).join(', ')})');
     return 0;
   }
 }
@@ -338,7 +342,18 @@ class CiCheckCommand extends ShipCommand {
       final notes = readNotes(path(notesFile));
       final notesErrors = validateNotes(notes, Version.parse(version));
       errors.addAll(notesErrors.map((e) => '$notesFile: $e'));
-      if (notesErrors.isEmpty) platforms = notesPlatforms(notes);
+      if (notesErrors.isEmpty) {
+        platforms = notesPlatforms(notes);
+        final left = platformsLeftOutWarning(
+            notes, enabledPlatforms(android: c.androidEnabled));
+        if (left != null) {
+          warn('$notesFile: $left');
+          // Anotação no resumo do pipeline do GitHub.
+          if (Platform.environment['GITHUB_ACTIONS'] == 'true') {
+            out('::warning file=$notesFile::$left');
+          }
+        }
+      }
     }
     // Sem o campo, a versão sai para todas as plataformas do projeto.
     final windows = platforms.contains(windowsPlatform);

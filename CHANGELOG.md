@@ -2,6 +2,36 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
+## 0.7.0 — 2026-12-24
+
+Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)):
+a pré-visualização aberta pelo menu lateral (só debug), e o `prepare` e o
+`check-notes` com o Android ligado.
+
+- **Pré-visualização da interface:** o `app_update.dart` ganha o
+  `appUpdatePreview()`, uma tela com o modal, o "Novidades" e o ponto de
+  acesso em cada estado, com a aparência do app (os três modos), os
+  critérios e etapas do projeto e dados de exemplo. Funciona com hot
+  reload, sem servidor, chave ou versão publicada; tem os estados do
+  Android (sem contagem, "Permitir", "Instalação cancelada"). No pacote:
+  `UpdatePreviewPage`, `UpdatePreviewController` e
+  `UpdatePreviewScenario` ([13 §7](docs/13-interface-personalizada.md#7-ver-na-tela-pré-visualização)).
+- **`prepare`:** as notas novas sempre vêm com `platforms` preenchido com as
+  plataformas habilitadas, logo depois do `urgency`: `["windows"]` ou
+  `["windows", "android"]`. Para uma versão só de uma plataforma, basta
+  apagar a outra da lista. Notas sem o campo continuam saindo para todas.
+- **Aviso de plataforma de fora:** `check-notes` e `ci-check` avisam (sem
+  recusar) quando `platforms` deixa de fora uma plataforma habilitada, como
+  notas preparadas antes de ligar o Android. O `check-notes` mostra também
+  "sai para: …".
+- **`app_update.dart`:** a montagem do `UpdateOverlay` passou para o
+  `appUpdateOverlay(context, controller, child)`; o `appUpdateBuilder`
+  continua igual para o app.
+
+**Ação nos projetos:** atualizar o `kit.ref` e rodar `ship add release` e
+`ship add updater` (doc 10). Para usar a pré-visualização, um botão só em
+debug que abra o `appUpdatePreview()`. Nada mais muda.
+
 ## 0.6.0 — 2026-12-23
 
 Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)),

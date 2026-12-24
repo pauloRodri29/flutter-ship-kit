@@ -704,6 +704,10 @@ void main() {
     expect(prep.exitCode, 0, reason: '${prep.stdout}${prep.stderr}');
     expect(read('pubspec.yaml'), contains('version: 1.0.1+2'));
     expect(exists('release-notes/1.0.1.json'), isTrue);
+    // Só Windows: as notas já dizem para onde a versão sai.
+    expect((jsonDecode(read('release-notes/1.0.1.json')) as Map)['platforms'],
+        ['windows']);
+    expect(prep.stdout, contains('platforms: sai para windows\n'));
     expect(prep.stdout, contains('git tag v1.0.1'));
 
     expect((await ship(['prepare', '1.0.0'])).exitCode, 1); // versão menor
@@ -1006,6 +1010,19 @@ android {
         contains('Android: chave de release pelo key.properties'));
     expect(doctor.stdout, contains('Android: HTTP do ensaio só no debug'));
 
+    // Notas preparadas antes de ligar o Android (["windows"]): o check-notes
+    // avisa que a versão não sai para o Android; com as duas, sem aviso.
+    final early = await ship(['check-notes', '1.0.1']);
+    expect(early.exitCode, 0, reason: '${early.stdout}${early.stderr}');
+    expect(early.stderr, contains('esta versão não sai para android'));
+    expect(early.stdout, contains('sai para: windows)'));
+    final both0 = (jsonDecode(read('release-notes/1.0.1.json')) as Map)
+      ..['platforms'] = ['windows', 'android'];
+    write('release-notes/1.0.1.json', jsonEncode(both0));
+    final ok = await ship(['check-notes', '1.0.1']);
+    expect(ok.stderr, isNot(contains('AVISO')));
+    expect(ok.stdout, contains('sai para: windows, android)'));
+
     // ci-check exporta o .apk
     final outFile = p.join(dir.path, 'gh_android.txt');
     final ci = await ship([
@@ -1076,6 +1093,7 @@ android {
     final out2 = File(outFile).readAsStringSync();
     expect(out2, contains('windows=true\n'));
     expect(out2, contains('android=false\n'));
+    expect(ci2.stderr, contains('esta versão não sai para android'));
     expect(out2, contains('android_enabled=true\n'));
     expect(out2, contains('apk=\n'));
     final refused =
@@ -1107,6 +1125,17 @@ android {
     expect(doctor.stdout, contains('dois Gradle em android/app'));
     expect(doctor.stdout, contains('versionCode fixo (7)'));
     expect(doctor.stdout, contains('libera HTTP (usesCleartextTraffic)'));
+
+    // prepare com o Android ligado: notas já com as duas plataformas
+    final pubspecBefore = read('pubspec.yaml');
+    final prep = await ship(['prepare', '1.0.9']);
+    expect(prep.exitCode, 0, reason: '${prep.stdout}${prep.stderr}');
+    final prepared = jsonDecode(read('release-notes/1.0.9.json')) as Map;
+    expect(prepared['platforms'], ['windows', 'android']);
+    expect(prepared.keys.take(2), ['urgency', 'platforms']);
+    expect(prep.stdout, contains('platforms: sai para windows e android'));
+    File(p.join(dir.path, 'release-notes', '1.0.9.json')).deleteSync();
+    File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync(pubspecBefore);
 
     // volta ao projeto só Windows
     File(p.join(dir.path, 'ship.yaml')).writeAsStringSync(yaml);

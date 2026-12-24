@@ -52,6 +52,11 @@ const Set<String> installerKeys = {...architectures, androidInstallerKey};
 /// Plataformas de uma versão (`platforms` nas notas; sem o campo, todas).
 const String windowsPlatform = 'windows';
 const String androidPlatform = 'android';
+
+/// Plataformas habilitadas no projeto: o Windows sempre; o Android com
+/// `android.enabled` no ship.yaml.
+List<String> enabledPlatforms({required bool android}) =>
+    [windowsPlatform, if (android) androidPlatform];
 const List<String> releasePlatforms = [windowsPlatform, androidPlatform];
 
 /// Nome do manifesto de cada plataforma, na release de distribuição. O
@@ -65,6 +70,51 @@ const Map<String, String> manifestNames = {
 List<String> notesPlatforms(Map<String, dynamic> notes) {
   final list = notes['platforms'];
   return list is List ? list.whereType<String>().toList() : releasePlatforms;
+}
+
+/// Aviso quando as notas deixam de fora uma plataforma habilitada no projeto
+/// ([enabled]): ex. notas preparadas só com `["windows"]` e o Android ligado
+/// depois. Pode ser de propósito (versão só para uma), então avisa, não
+/// recusa. `null` quando a versão sai para todas as habilitadas.
+String? platformsLeftOutWarning(
+    Map<String, dynamic> notes, List<String> enabled) {
+  final out = notesPlatforms(notes);
+  final missing = enabled.where((e) => !out.contains(e)).toList();
+  if (missing.isEmpty) return null;
+  return '"platforms" sem ${missing.map((e) => '"$e"').join(' e ')}, que está '
+      'habilitado no ship.yaml: esta versão não sai para '
+      '${missing.join(' e ')}. Se não for de propósito, acrescente à lista';
+}
+
+/// Notas novas (o `prepare`) a partir do [model]: já vêm com
+/// `"platforms": [...]` preenchido com as plataformas ligadas, logo depois do
+/// `urgency`, para a pessoa ver para onde a versão sai e, com duas, só apagar
+/// a que fica fora. Sem mudança se o modelo já tem o campo, se a lista está
+/// vazia ou se o modelo não é um objeto JSON (o `check-notes` aponta o erro).
+String notesFromModel(String model, List<String> platforms) {
+  if (platforms.isEmpty) return model;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(model);
+  } on FormatException {
+    return model;
+  }
+  if (decoded is! Map<String, dynamic> || decoded.containsKey('platforms')) {
+    return model;
+  }
+  final out = <String, dynamic>{};
+  var placed = false;
+  for (final e in decoded.entries) {
+    out[e.key] = e.value;
+    if (e.key == 'urgency') {
+      out['platforms'] = platforms;
+      placed = true;
+    }
+  }
+  final notes = placed ? out : {'platforms': platforms, ...out};
+  final eol = model.contains('\r\n') ? '\r\n' : '\n';
+  final text = '${const JsonEncoder.withIndent('  ').convert(notes)}\n';
+  return eol == '\n' ? text : text.replaceAll('\n', eol);
 }
 
 class ReleaseException implements Exception {
