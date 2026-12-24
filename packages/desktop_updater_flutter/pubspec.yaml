@@ -4,7 +4,7 @@ description: >-
   "Atualização disponível", "Novidades" depois de atualizar), no Windows e no
   Android. Sem gerência de
   estado imposta: o UpdateController é um ChangeNotifier.
-version: 0.5.0
+version: 0.6.0
 publish_to: none
 
 environment:

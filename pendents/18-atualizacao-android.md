@@ -176,7 +176,7 @@ O gatilho continua só nas tags `vX.Y.Z`: as tags `android/...` criadas pelo `sh
 - **Atualização sem a confirmação (Android 12+):** quando o próprio app é o instalador de registro, a sessão pode pedir `USER_ACTION_NOT_REQUIRED` e o Android dispensa o toque em **Instalar**. Validar em aparelho real antes de prometer; a regra "não silenciosa" da 0.6.0 continua.
 - APK por ABI (menor), notificação ao terminar o download em segundo plano.
 
-## 9. Andamento (branch `release/0.6.0`)
+## 9. Andamento (lançada na 0.6.0)
 
 | Fase | Estado em 2026-12-23 |
 |---|---|
@@ -187,7 +187,7 @@ O gatilho continua só nas tags `vX.Y.Z`: as tags `android/...` criadas pelo `sh
 | 4. CLI | ✅ `android.enabled`, `manifest --installer-android`, `ci-check`, `doctor`, `add release`, `ship build apk` com volta para debug e `android-keygen` (chave de release no computador do responsável) |
 | 5. Pipeline | ✅ rodou no ship-teste (0.0.10 a 0.0.12). Correção: a conferência do `apksigner` aceita o formato novo do build-tools (`V3.0 Signer: ...`) |
 | 6. Validação | ✅ ship-teste: instalar o `.apk` da release (0.0.10); atualização normal com Permitir, cancelar e instalar (0.0.11); crítica sem contagem e sem pedir a permissão de novo (0.0.12); sem internet; Windows 0.0.9 → 0.0.12 com a contagem e as versões anteriores |
-| 7. Docs e lançamento | 🟡 docs completas (guia 18, 00, 03, 04, 05, 06, 09, 11, 13, 15, README e README do pacote, CHANGELOG "Não lançada"). Falta validar os manifestos por plataforma no ship-teste e lançar |
+| 7. Docs e lançamento | ✅ docs completas (guia 18, 00, 02, 03, 04, 05, 06, 09, 11, 13, 15, README e README do pacote). Validado no ship-teste: manifestos por plataforma e `platforms` (0.0.13 a 0.0.15), presets do `UpdateAccess` (0.0.16 a 0.0.19). **0.6.0 lançada em 2026-12-23** (tag `v0.6.0`) |
 
 **Diferenças em relação ao plano (decididas na implementação):**
 

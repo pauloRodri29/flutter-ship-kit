@@ -17,10 +17,11 @@
 | 7 | [Modos de interface: o que falta](#7-modos-de-interface-o-que-falta) | Baixa | Pontos de melhoria nos três modos | 🟡 0.5.0 em parte (ver o item) |
 | 8 | [Outros pontos conhecidos](#8-outros-pontos-conhecidos) | Baixa | Rede limitada, Android, teste instável | 🟡 teste instável resolvido na 0.4.0; o resto aberto |
 | 9 | [Modo `custom`: o que é do kit e o que deveria ser do projeto](#9-modo-custom-o-que-é-do-kit-e-o-que-deveria-ser-do-projeto) | Média | Ícones, tons e pulsar ainda vêm do kit no `custom` e podem mudar ao atualizar o kit | ✅ 0.5.0 (validado; ver respostas no item) |
-| 10 | [Atualização interna no Android (APK)](18-atualizacao-android.md) | Média | O app Android só recebe versão nova por `.apk` manual | Aberta (plano para a 0.6.0) |
+| 10 | [Atualização interna no Android (APK)](18-atualizacao-android.md) | Média | O app Android só recebe versão nova por `.apk` manual | ✅ 0.6.0 (validado no app de teste) |
 
-> **0.5.0 lançada em 2026-12-11** (tag `v0.5.0`), validada no app de teste
-> (releases 0.0.7 a 0.0.9). No AmorimPCP: `kit.ref: v0.5.0` no `ship.yaml` e
+> **0.6.0 lançada em 2026-12-23** (tag `v0.6.0`), validada no app de teste
+> (releases 0.0.10 a 0.0.19, Windows e Android). Antes: 0.5.0 em 2026-12-11,
+> releases 0.0.7 a 0.0.9. No AmorimPCP: `kit.ref: v0.6.0` no `ship.yaml` e
 > nos pubspecs, depois `ship add release` e `ship add updater`.
 
 ## 1. Nomes gerados em português × projeto em inglês
@@ -285,3 +286,4 @@ Funcionaria com hot reload e nos três modos (`default`, `components`, `custom`)
 | 2026-12-10 | Validação no código do kit e correções da 0.5.0 (não lançada): itens 1, 2, 3 e 9 resolvidos; 6, 7 e 8 em parte; respostas da validação do item 9 |
 | 2026-12-10 | Item 4 resolvido na 0.5.0 (não lançada): histórico de versões no manifesto, no modal e no "Novidades" |
 | 2026-12-11 | 0.5.0 lançada (tag `v0.5.0`) depois da validação no app de teste |
+| 2026-12-23 | 0.6.0 lançada (tag `v0.6.0`): item 10 (Android) resolvido, validado no app de teste |

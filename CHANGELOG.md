@@ -2,7 +2,21 @@
 
 Formato: versão, data, o que mudou e **se exige ação nos projetos**.
 
-## Não lançada (próxima 0.6.0)
+## 0.6.0 — 2026-12-23
+
+Validada no app de teste antes da tag ([10](docs/10-manter-o-kit.md#publicar-uma-versão-do-kit)),
+no Windows e num tablet Android (emulador):
+- 0.0.10: instalar o `.apk` da release;
+- 0.0.11: atualização com Permitir, cancelar e instalar;
+- 0.0.12: crítica sem contagem, sem pedir a permissão de novo; sem
+  internet; Windows 0.0.9 → 0.0.12;
+- 0.0.13 a 0.0.15: um manifesto por plataforma e `platforms` (só Windows,
+  só Android);
+- 0.0.16 a 0.0.19: os presets do `UpdateAccess` em cada estado.
+
+Achados e corrigidos na validação: a conferência do `apksigner` com o
+formato novo do build-tools, e o botão "Atualização disponível" do
+`UpdateAccess()` cobrindo a tela no `bottomNavigationBar`.
 
 Atualização interna no Android. Plano e decisões:
 [pendents/18](pendents/18-atualizacao-android.md); guia:
